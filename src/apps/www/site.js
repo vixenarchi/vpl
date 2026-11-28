@@ -72,6 +72,36 @@ document.getElementById('theme')?.addEventListener('click', () => {
   draw();
 })();
 
+
+/* ── articles, which are notes ───────────────────────────────────────
+ * The list is a file, `articles.json`, and every entry is a code from a shared
+ * vn note: the reader at /read/?s=<code> asks the database for that one code and
+ * paints the note. The page ships with the first entry written out by hand, so
+ * the list is never empty — this only fills it in when the file has more.
+ */
+(() => {
+  const list = document.getElementById('article-list');
+  if (!list) return;
+  const day = (iso) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  fetch('articles.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((items) => {
+      if (!Array.isArray(items) || !items.length) return;
+      list.innerHTML = items.map((a) => `
+        <li>
+          <p class="news-meta"><time datetime="${esc(a.date)}">${esc(day(a.date))}</time></p>
+          <h3><a href="/read/?s=${esc(a.code)}">${esc(a.title)}</a></h3>
+          <p>${esc(a.blurb || '')}</p>
+          <p class="news-acts"><a href="/read/?s=${esc(a.code)}">read it →</a></p>
+        </li>`).join('');
+    })
+    .catch(() => { /* the hand-written entry stays; a list that cannot load says nothing */ });
+})();
+
 /* ── the menus in the bar ────────────────────────────────────────────
  * Every item with a panel is a <details>; the browser opens it on click. Three
  * rules make them feel like menus rather than five accordions: only one is open

@@ -4,17 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>News — Terg</title>
-<meta name="description" content="What was built, and when. The last five entries, newest first.">
+<meta name="description" content="Articles shared from the notes, and the record of what was built.">
 <link rel="canonical" href="https://www.terg.hr/news">
-<link rel="alternate" hreflang="en" href="https://www.terg.hr/news">
-<link rel="alternate" hreflang="x-default" href="https://www.terg.hr/news">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Terg">
 <meta property="og:url" content="https://www.terg.hr/news">
 <meta property="og:title" content="News — Terg">
-<meta property="og:description" content="What was built, and when. Five at a time, nothing else.">
 <meta property="og:image" content="https://www.terg.hr/og.png">
-<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/tokens.css">
@@ -29,16 +25,16 @@
       <span class="mark-word">terg</span>
     </a>
     <nav class="nav" aria-label="sections">
-      <a href="/">apps</a>
+      <a href="/#list">apps</a>
       <a href="/news" aria-current="page">news</a>
-      <a href="/#philosophy">philosophy</a>
-      <a href="/#process">process</a>
-      <a href="/#resources">resources</a>
-      <a href="/#about">about</a>
+      <a href="/philosophy">philosophy</a>
+      <a href="/process">process</a>
+      <a href="/resources">resources</a>
+      <a href="/about">about</a>
     </nav>
     <div class="bar-acts">
       <button id="theme" class="ghost" type="button" title="change the theme" aria-label="change the theme">◐</button>
-      <a class="go" id="btn-signin" href="https://vn.terg.hr/" target="_blank" rel="noopener">sign in <span aria-hidden="true">↗</span></a>
+      <a class="go" href="https://vn.terg.hr/" target="_blank" rel="noopener">open notes <span aria-hidden="true">↗</span></a>
     </div>
   </div>
 </header>
@@ -47,28 +43,37 @@
   <section class="block news-block">
     <p class="kicker">the record</p>
     <h1 class="page-h1">News</h1>
-    <p class="lede">What was built, and when. Five at a time, newest first. No feed
-      and no newsletter: the page is the page.</p>
+    <p class="lede">Articles are notes. A note is written in
+      <a href="https://vn.terg.hr/" target="_blank" rel="noopener">vn</a>, shared with a link, and the link is
+      listed here — newest first, one after another. Below them, what was built and when.</p>
 
+    <h2>Articles</h2>
+    <ol class="news" id="article-list">
+      <li>
+        <p class="news-meta"><time datetime="2026-11-28">28 November 2026</time></p>
+        <h3><a href="/read/?s=b017d36e641c48da">Why Terg exists</a></h3>
+        <p>A project in two streams, and a rule about what a tool owes you: the tool owes you leaving.</p>
+        <p class="news-acts"><a href="/read/?s=b017d36e641c48da">read it →</a></p>
+      </li>
+    </ol>
+    <p class="fine" id="article-note" hidden></p>
+
+    <h2>From the build</h2>
     <ol class="news" id="news-list">
       <li data-date="2026-11-27">
         <p class="news-meta"><time datetime="2026-11-27">27 November 2026</time><span>first entry</span></p>
-        <h2>Projekt Terg has started, and Vixen arrived in a week</h2>
-        <p>Terg exists as a project in two streams. The first stream, Vixen, is a
-          set of small tools that share one account and one look: notes, ideas,
-          requirements, a dictionary, documents, compliance, keys and codes,
-          architecture. The ninth is Eva-B, the first piece of the second stream:
-          an open source autonomous core system for small businesses and solo
-          proprietors.</p>
-        <p>What is unusual is the time. A week ago there was a specification and a
-          pair of hands; today they are live, tested, and readable — written in the
-          open at <a href="https://github.com/vixenarchi/vpl" target="_blank" rel="noopener">github.com/vixenarchi/vpl</a>.
-          They are not natural. They have no face, no body, and they are one
-          hundred per cent artificial. That is the point, and it is the start of the
-          second stream rather than the end of the first.</p>
+        <h3>Projekt Terg has started, and Vixen arrived in a week</h3>
+        <p>Terg exists as a project in two streams. The first stream, Vixen, is a set of small tools that share
+          one account and one look: notes, ideas, requirements, a dictionary, documents, compliance, keys and
+          codes, architecture. The second stream is Eva-B: an open source autonomous core system for small
+          businesses and solo proprietors.</p>
+        <p>What is unusual is the time. A week ago there was a specification and a pair of hands; today they
+          are live, tested, and readable — written in the open at
+          <a href="https://github.com/vixenarchi/vpl" target="_blank" rel="noopener">github.com/vixenarchi/vpl</a>.
+          They are not natural. They have no face, no body, and they are one hundred per cent artificial.</p>
         <p class="news-acts">
           <a href="https://vn.terg.hr/" target="_blank" rel="noopener">start with notes</a>
-          <a href="/#apps">the list</a>
+          <a href="/#list">the list</a>
         </p>
       </li>
     </ol>

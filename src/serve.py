@@ -96,6 +96,48 @@ class NoCache(SimpleHTTPRequestHandler):
         self.send_header('Content-Security-Policy', CSP)
         super().end_headers()
 
+    # ── an address without a suffix, the way the static host answers it ──
+    # Cloudflare Pages serves /news from news.html; python serves 404. A local
+    # server that disagrees with production about where a page lives sends you
+    # hunting a bug that only exists on your machine.
+    def _clean_url(self):
+        head, _, query = self.path.partition('?')
+        path = head.rstrip('/')
+        if not path or '.' in os.path.basename(path) or path.startswith('/api/'):
+            return False
+        for suffix in ('.html', '/index.html'):
+            if os.path.isfile(os.path.join(self.directory, (path + suffix).lstrip('/'))):
+                self.path = path + suffix + (('?' + query) if query else '')
+                return True
+        return False
+
+    # `/read/` and `/read` are two addresses for one page, and only one of them
+    # can be the base for relative links. The static host answers with a
+    # redirect; so does this, or the stylesheet is fetched from /read/style.css
+    # and the page renders naked — a bug that exists only locally.
+    def _drop_trailing_slash(self):
+        head, _, query = self.path.partition('?')
+        path = head.rstrip('/')
+        if not path or path == head:
+            return False
+        if not any(os.path.isfile(os.path.join(self.directory, (path + x).lstrip('/')))
+                   for x in ('.html', '/index.html')):
+            return False
+        self.send_response(301)
+        self.send_header('Location', path + (('?' + query) if query else ''))
+        self.end_headers()
+        return True
+
+    def do_GET(self):
+        if self._drop_trailing_slash():
+            return
+        self._clean_url()
+        return super().do_GET()
+
+    def do_HEAD(self):
+        self._clean_url()
+        return super().do_HEAD()
+
     def log_message(self, fmt, *args):
         sys.stderr.write('%s %s\n' % (self.address_string(), fmt % args))
 

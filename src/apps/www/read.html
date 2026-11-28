@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading — Terg</title>
+<meta name="description" content="A note, shared with a link, shown as an article.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="style.css">
+<!-- where the database is, and the anon key that may ask it one question -->
+<script src="config.local.js"></script>
+</head>
+<body class="site site-text">
+
+<header class="bar">
+  <div class="bar-in">
+    <a class="mark" href="/" aria-label="Terg">
+      <span class="mark-glyph" aria-hidden="true">V</span>
+      <span class="mark-word">terg</span>
+    </a>
+    <nav class="nav" aria-label="sections">
+      <a href="/#list">apps</a>
+      <a href="/news">news</a>
+      <a href="/philosophy">philosophy</a>
+      <a href="/process">process</a>
+      <a href="/resources">resources</a>
+      <a href="/about">about</a>
+    </nav>
+    <div class="bar-acts">
+      <button id="theme" class="ghost" type="button" title="change the theme" aria-label="change the theme">◐</button>
+      <a class="go" href="https://vn.terg.hr/" target="_blank" rel="noopener">open notes <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <article class="block article" id="article" hidden>
+    <p class="kicker" id="article-kicker">a note, shared</p>
+    <h1 class="article-h1" id="article-title"></h1>
+    <p class="article-meta" id="article-meta"></p>
+    <div class="article-body" id="article-body"></div>
+    <div class="article-more" id="article-more"></div>
+    <p class="article-foot">
+      Written in <a href="https://vn.terg.hr/" target="_blank" rel="noopener">vn</a> and shared with a
+      link. <a href="/news">more like this</a> · <a href="mailto:req@terg.hr">req@terg.hr</a>
+    </p>
+  </article>
+
+  <section class="block article-empty" id="article-empty">
+    <p class="kicker">the reader</p>
+    <h1 class="page-h1" id="empty-title">Nothing to read yet</h1>
+    <p class="lede" id="empty-say">A link to a shared note looks like
+      <span class="mono">/read/?s=4f3c…</span> — paste one, or open a note in
+      <a href="https://vn.terg.hr/" target="_blank" rel="noopener">vn</a> and press share.</p>
+    <p class="hero-acts">
+      <a class="go big" href="https://vn.terg.hr/" target="_blank" rel="noopener">open notes <span aria-hidden="true">↗</span></a>
+      <a class="quiet as-link" href="/news">the record</a>
+    </p>
+  </section>
+</main>
+
+<script type="module" src="read.js"></script>
+</body>
+</html>

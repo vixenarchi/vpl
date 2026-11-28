@@ -96,3 +96,22 @@ A Croatian `.hr` site must show an imprint. Placeholders must not be published.
 - a browser on the page logs **nothing** (no CSP refusal, no failed request)
 - the eight links go to the eight apps and each answers 200
 - the imprint shows real fields, not placeholders
+
+## The reader: a shared note, shown as an article
+
+`/read/?s=<code>` — a code from `vn` (`https://vn.terg.hr/#/s/<code>`), or the
+whole vn link pasted into the same place. `lib/share.js` normalises it and calls
+`vn_read_share(code)`, a `security definer` function that answers one code with
+the rows behind it and nothing else; asking for a list of codes is refused by the
+database, not by this page. `lib/md.js` renders the note (headings, lists, quotes,
+code, links — escaped first, http(s) links only), so a shared note is a capability
+to show one page, never to run script on it.
+
+`articles.json` is the order of the record: `[{code, date, title, blurb}]`. `/news`
+renders it newest first above the build log, and the front page shows the latest
+one. A list that cannot load leaves the hand-written first entry in place, so the
+page never shows an empty hole where the record should be.
+
+The only page on the site that talks to the database is this one, which is why
+`_headers` allows `connect-src` to exactly one host — the project's own — and
+`www-read.mjs` fails the gate if any other host is contacted.

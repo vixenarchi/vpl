@@ -110,6 +110,7 @@ printed.
 | `door-check`, `csp-check`, `fetch-check` | 26 / 128 / 15 — the door, the policy, the redirect walk |
 | `authz-matrix`, `authz-confirm` | the whole grid, one proof per finding |
 | `shared-rail-check` | a project that is not mine says `shared` and has no ✕ (42) |
+| `www-read` | the front door walked: one heading, eight cards, four proofs, the article list from `articles.json`, a real shared code rendered as an article, a code that opens nothing, and no request to anybody but the database (19) |
 | `ux-sniff` | hits under 30 px, type under 10.5 px, unnamed controls, sideways scroll |
 
 ## 5. The agent's surface
