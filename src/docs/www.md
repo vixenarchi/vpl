@@ -115,3 +115,23 @@ page never shows an empty hole where the record should be.
 The only page on the site that talks to the database is this one, which is why
 `_headers` allows `connect-src` to exactly one host — the project's own — and
 `www-read.mjs` fails the gate if any other host is contacted.
+
+## Where the front door is, and where the reader is
+
+`www.terg.hr` sends a visitor to the page built at `terg.lovable.app` with a
+Cloudflare Redirect Rule (`www` → 301 → the new front page). The rule excludes
+the reader and everything it needs — `/read`, `/lib/`, `/vendor/`, `/fonts/`,
+`/style.css`, `/config.local.js`, `/articles.json`, `/mark.svg`, `/og.png`,
+`/robots.txt`, `/sitemap.xml` — so a shared note still opens at
+`https://www.terg.hr/read/?s=<code>`, served by the same static deployment as
+before. `terg.hr` still 301s to `www.terg.hr`, which means the apex follows the
+same path.
+
+Both directions are checked from outside by `WWW_PUBLIC=1 node
+www-read.mjs` (a group in the gate): four requests, no browser. A redirect rule
+nobody verifies is a story about a rule.
+
+**Published notes live in their own account** (`notes@terg.hr`, credentials in
+`~/.config/vpl/content.env`, outside the repository). The suite signs in as the
+test account and does what tests do; content is not a test fixture, and a note
+that a test can delete is a page that can disappear.

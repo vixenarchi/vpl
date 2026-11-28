@@ -211,7 +211,10 @@ fi
 run "settings" ./src/tools/test-settings.sh
 # the front door and the reader: a page of words, and one shared note shown as an
 # article. Runs against a local copy of the site, staged the same way it deploys.
-run "www · the door and the reader" env WWW_URL="${WWW_URL:-http://127.0.0.1:${PORT[www]}}" node www-read.mjs
+run "www · the door and the reader" env WWW_URL="${WWW_URL:-http://127.0.0.1:${PORT[www]}}" node src/apps/vn/test/www-read.mjs
+# the address other people use: the front door is elsewhere now, the reader is
+# still here, and the apex still points at www
+run "www · the public address" env WWW_PUBLIC=1 node src/apps/vn/test/www-read.mjs
 
 # ── 3. each app's own suite ─────────────────────────────────────────
 cd src/apps/vn/test

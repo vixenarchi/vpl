@@ -11,6 +11,56 @@
  */
 import { chromium } from 'playwright';
 
+/* ── the public address ─────────────────────────────────────────────
+ *   WWW_PUBLIC=1 node www-read.mjs
+ *
+ * The front door moved: www.terg.hr now sends a visitor to the page built
+ * elsewhere, and keeps the reader and its assets here. That is a rule in
+ * Cloudflare, so it is checked from outside — a rule nobody verifies is a story
+ * about a rule. No browser: this is four requests and a redirect.
+ */
+if (process.env.WWW_PUBLIC === '1') {
+  const HOME = 'https://www.terg.hr';
+  const FDOOR = 'https://terg.lovable.app/';
+  let pass = 0, fail = 0;
+  const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
+  const go = (u) => fetch(u, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') || '' }));
+
+  const home = await go(HOME + '/');
+  ok(home.status === 301 && home.to.startsWith(FDOOR), `www.terg.hr sends the front door on (${home.status} → ${home.to.slice(0, 34)})`);
+  const news = await go(HOME + '/news');
+  ok(news.status === 301 && news.to.startsWith(FDOOR), 'and so does a page that used to live here');
+  const apex = await go('https://terg.hr/');
+  ok(apex.status === 301 && /www\.terg\.hr/.test(apex.to), `the apex still points at www (${apex.status} → ${apex.to.slice(0, 34)})`);
+
+  const read = await go(HOME + '/read');
+  ok(read.status === 200, 'the reader is still served here, not moved');
+  const css = await go(HOME + '/style.css');
+  const font = await go(HOME + '/fonts/newsreader-latin.woff2');
+  ok(css.status === 200 && font.status === 200, 'and so are its stylesheet and its font');
+
+  const list = await (await fetch(HOME + '/articles.json')).json();
+  ok(Array.isArray(list) && list.length > 0, 'the list of articles is reachable');
+
+  const cfgText = await (await fetch(HOME + '/config.local.js')).text();
+  const url = (cfgText.match(/url:\s*'([^']+)'/) || [])[1] || '';
+  const anon = (cfgText.match(/anon:\s*'([^']+)'/) || [])[1] || '';
+  let alive = 0;
+  for (const a of list) {
+    const res = await fetch(`${url}/rest/v1/rpc/vn_read_share`, {
+      method: 'POST',
+      headers: { apikey: anon, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_code: a.code }),
+    }).then((r) => r.json()).catch(() => []);
+    if (Array.isArray(res) && res.length) alive++;
+    else console.log(`  … "${a.title}" opens nothing (${a.code})`);
+  }
+  ok(alive === list.length, `${alive} of ${list.length} published articles still open`);
+
+  console.log(`\nwww (public): ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+}
+
 const B = process.env.WWW_URL || 'http://127.0.0.1:8108';
 let pass = 0, fail = 0;
 const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
@@ -62,14 +112,69 @@ const href = await pg.locator('#article-list h3 a').first().getAttribute('href')
 ok(/^\/read\/\?s=[0-9a-f]+$/.test(href || ''), 'an article links to the reader with its code: ' + href);
 ok((await pg.locator('#news-list li').count()) >= 1, 'the build log is still below the articles');
 
-/* ── the reader: a real code, from the list ───────────────────────── */
-await pg.goto(B + (href || '/news'), { waitUntil: 'networkidle' });
+/* ── the reader: a note this test makes, and a code this test owns ── */
+/* the reader page is the one that loads config.local.js, so the config is read
+ * there rather than on a page that does not need a database */
+await pg.goto(B + '/read', { waitUntil: 'networkidle' });
+const SITE = (await pg.evaluate(() => (window.__VPL_CONFIG__ || {}).url || '')).replace(/\/$/, '');
+let token = '';
+let myId = '';
+let probeId = '';
+let probeCode = '';
+try {
+  const raw = await pg.evaluate(() => window.__VPL_CONFIG__ || {});
+  const cfg = { ...raw, url: String(raw.url || '').replace(/\/$/, '') };
+  const anon = cfg.anon;
+  const auth = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: anon, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: process.env.VPL_EMAIL, password: process.env.VPL_PASS }),
+  });
+  const session = await auth.json();
+  token = session.access_token || '';
+  myId = session.user?.id || '';
+  const body = '# A heading\n\nA paragraph a reader can see.\n\n- one item\n- another';
+  const made = await (await fetch(`${cfg.url}/rest/v1/vn_notes`, {
+    method: 'POST',
+    headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ title: `zz reader ${Date.now().toString(36)}`, body, user_id: myId }),
+  })).json();
+  probeId = Array.isArray(made) ? made[0]?.id : '';
+  const share = await (await fetch(`${cfg.url}/rest/v1/vn_shares`, {
+    method: 'POST',
+    headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify({ note_id: probeId, role: 'view', owner_id: myId }),
+  })).json();
+  probeCode = Array.isArray(share) ? share[0]?.code : '';
+} catch (e) {
+  console.log('  … probe failed: ' + String(e).slice(0, 200));
+}
+if (!probeCode) console.log('  … probe ids:', JSON.stringify({ myId, probeId }));
+ok(!!probeCode, 'the test makes its own note and its own code');
+
+await pg.goto(`${B}/read/?s=${probeCode}`, { waitUntil: 'networkidle' });
 const gotTitle = await until(async () => (await pg.textContent('#article-title'))?.trim());
 ok(!!gotTitle, 'a shared note renders with its title: ' + JSON.stringify((gotTitle || '').slice(0, 40)));
-await pg.waitForTimeout(400);
+await pg.waitForTimeout(300);
 ok((await pg.locator('#article-body p').count()) >= 1, 'and its words, as paragraphs');
+ok((await pg.locator('#article-body h1, #article-body h2').count()) >= 1, 'and its heading, as a heading');
+ok((await pg.locator('#article-body li').count()) === 2, 'and its list, as a list');
 ok((await pg.locator('#article-empty').isHidden()), 'the empty state is not shown when there is an article');
 ok((await pg.textContent('#article-meta')).includes('open in vn'), 'with a way back to the note in vn');
+
+/* ── every published article still opens ──────────────────────────── */
+const published = await (await fetch(B + '/articles.json')).json();
+let alive = 0;
+for (const a of published) {
+  const rows = await (await fetch(`${SITE}/rest/v1/rpc/vn_read_share`, {
+    method: 'POST',
+    headers: { apikey: (await pg.evaluate(() => window.__VPL_CONFIG__.anon)), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_code: a.code }),
+  })).json();
+  if (Array.isArray(rows) && rows.length) alive++;
+  else bad.push(`published article dies: ${a.title} (${a.code})`);
+}
+ok(published.length > 0 && alive === published.length, `${alive} of ${published.length} published articles still open`);
 
 /* ── a code that opens nothing, and no code at all ────────────────── */
 await pg.goto(B + '/read?s=deadbeefdeadbeef', { waitUntil: 'networkidle' });
@@ -89,6 +194,15 @@ await pg.goto(B + '/', { waitUntil: 'networkidle' });
 await pg.waitForTimeout(600);
 ok(foreign.length === 0, 'the page makes no request to anybody else' + (foreign.length ? ': ' + foreign.slice(0, 3).join(' ') : ''));
 ok(bad.length === 0, 'and no console error or policy refusal' + (bad.length ? ': ' + bad.slice(0, 2).join(' | ') : ''));
+
+if (probeId && token) {
+  const raw = await pg.evaluate(() => window.__VPL_CONFIG__ || {});
+  const cfg = { ...raw, url: String(raw.url || '').replace(/\/$/, '') };
+  await fetch(`${cfg.url}/rest/v1/vn_notes?id=eq.${probeId}`, {
+    method: 'DELETE',
+    headers: { apikey: cfg.anon, Authorization: `Bearer ${token}` },
+  }).catch(() => {});
+}
 
 console.log(`\nwww: ${pass} passed, ${fail} failed`);
 await br.close();
