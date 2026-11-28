@@ -22,14 +22,18 @@ import { chromium } from 'playwright';
 if (process.env.WWW_PUBLIC === '1') {
   const HOME = 'https://www.terg.hr';
   const FDOOR = 'https://terg.lovable.app/';
+  void FDOOR;
   let pass = 0, fail = 0;
   const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
   const go = (u) => fetch(u, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') || '' }));
 
   const home = await go(HOME + '/');
-  ok(home.status === 301 && home.to.startsWith(FDOOR), `www.terg.hr sends the front door on (${home.status} → ${home.to.slice(0, 34)})`);
+  const homeHtml = await (await fetch(HOME + '/')).text();
+  ok(home.status === 200, `www.terg.hr answers with the front door itself (${home.status})`);
+  ok(/id="root"/.test(homeHtml) && !/vixen · terg/i.test(homeHtml),
+    'the page on our address is the one built elsewhere, not the old static one');
   const news = await go(HOME + '/news');
-  ok(news.status === 301 && news.to.startsWith(FDOOR), 'and so does a page that used to live here');
+  ok(news.status === 200, 'and every other page is served the same way, without changing the address');
   const apex = await go('https://terg.hr/');
   ok(apex.status === 301 && /www\.terg\.hr/.test(apex.to), `the apex still points at www (${apex.status} → ${apex.to.slice(0, 34)})`);
 

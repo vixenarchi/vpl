@@ -118,18 +118,30 @@ The only page on the site that talks to the database is this one, which is why
 
 ## Where the front door is, and where the reader is
 
-`www.terg.hr` sends a visitor to the page built at `terg.lovable.app` with a
-Cloudflare Redirect Rule (`www` → 301 → the new front page). The rule excludes
-the reader and everything it needs — `/read`, `/lib/`, `/vendor/`, `/fonts/`,
-`/style.css`, `/config.local.js`, `/articles.json`, `/mark.svg`, `/og.png`,
-`/robots.txt`, `/sitemap.xml` — so a shared note still opens at
-`https://www.terg.hr/read/?s=<code>`, served by the same static deployment as
-before. `terg.hr` still 301s to `www.terg.hr`, which means the apex follows the
-same path.
+The front door is built elsewhere and served from there; `www.terg.hr` shows it
+without changing the address. The seam is `functions/[[path]].js` on the same
+Pages project: everything the reader does not need is fetched from the other
+host and returned as if it were ours, and `/read` plus its files (`/lib/`,
+`/vendor/`, `/fonts/`, `/style.css`, `/config.local.js`, `/articles.json`,
+`/mark.svg`, `/og.png`, `/robots.txt`, `/sitemap.xml`) are answered by this
+deployment as before.
 
-Both directions are checked from outside by `WWW_PUBLIC=1 node
-www-read.mjs` (a group in the gate): four requests, no browser. A redirect rule
-nobody verifies is a story about a rule.
+Why a proxy rather than a redirect: a redirect changes the address, and the
+address is the only thing the project actually owns. Why not a mirror: the other
+site is a single-page app whose chunks are fetched lazily, so a copy ages badly
+and breaks on the route nobody exercised. The cost is forty lines on a project
+that already exists, inside the free allowance, and no server.
+
+The function drops the headers that describe somebody else's connection, keeps
+their caching, and rewrites any `Location` that would leave this host — a
+redirect off-site is the one thing a proxy must not pass through. `_headers`
+keeps this deployment's strict policy for the pages it serves itself; proxied
+responses are the other project's business, and a policy of ours in front of
+their app would only break it.
+
+`terg.hr` still 301s to `www.terg.hr`, so the apex follows the same path. Both
+directions are checked from outside by `WWW_PUBLIC=1 node www-read.mjs`, a group
+in the gate.
 
 **Published notes live in their own account** (`notes@terg.hr`, credentials in
 `~/.config/vpl/content.env`, outside the repository). The suite signs in as the
