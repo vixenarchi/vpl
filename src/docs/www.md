@@ -116,34 +116,39 @@ The only page on the site that talks to the database is this one, which is why
 `_headers` allows `connect-src` to exactly one host — the project's own — and
 `www-read.mjs` fails the gate if any other host is contacted.
 
-## Where the front door is, and where the reader is
+## www.terg.hr is a window onto another host
 
-The front door is built elsewhere and served from there; `www.terg.hr` shows it
-without changing the address. The seam is `functions/[[path]].js` on the same
-Pages project: everything the reader does not need is fetched from the other
-host and returned as if it were ours, and `/read` plus its files (`/lib/`,
-`/vendor/`, `/fonts/`, `/style.css`, `/config.local.js`, `/articles.json`,
-`/mark.svg`, `/og.png`, `/robots.txt`, `/sitemap.xml`) are answered by this
-deployment as before.
+The front door does not live here any more. `functions/[[path]].js` fetches every
+request from `terg.lovable.app` and returns it under our own name, so the address
+bar says `www.terg.hr` while the page, its bundle, its fonts and all of its routes
+— `/`, `/news`, `/news/<slug>`, `/tools`, `/team`, and any route added tomorrow —
+come from there. Nothing is listed and nothing is rewritten per path: a proxy with
+a route table is a table somebody has to maintain.
 
-Why a proxy rather than a redirect: a redirect changes the address, and the
-address is the only thing the project actually owns. Why not a mirror: the other
-site is a single-page app whose chunks are fetched lazily, so a copy ages badly
-and breaks on the route nobody exercised. The cost is forty lines on a project
-that already exists, inside the free allowance, and no server.
+- request headers: the connection ones are dropped and `Host` is set to the real
+  host, because the origin, not us, decides what it is;
+- response headers: `set-cookie`, `cf-ray`, `nel`, `report-to`, `alt-svc` and
+  `x-deployment-id` are dropped — a cookie pinned to a host the visitor never
+  sees is a cookie that lies;
+- a `Location` that would leave our host is rewritten back onto it, because the
+  address is the one thing this project owns outright;
+- a dead upstream is a sentence and a 502, never a stack trace.
 
-The function drops the headers that describe somebody else's connection, keeps
-their caching, and rewrites any `Location` that would leave this host — a
-redirect off-site is the one thing a proxy must not pass through. `_headers`
-keeps this deployment's strict policy for the pages it serves itself; proxied
-responses are the other project's business, and a policy of ours in front of
-their app would only break it.
+`terg.hr` still 301s to `www.terg.hr`. Both are checked from outside by
+`WWW_PUBLIC=1 node www-read.mjs` (a gate group): six routes must answer with the
+app in them, the bundle must come through, and the apex must still point at www.
 
-`terg.hr` still 301s to `www.terg.hr`, so the apex follows the same path. Both
-directions are checked from outside by `WWW_PUBLIC=1 node www-read.mjs`, a group
-in the gate.
+**What is not served here any more:** the static front page, `news.html`, and the
+marketing pages in this folder. They remain in the repository because you cannot
+test a page that is not here, and because the reader below may get its own
+address; the proxy answers before any of them is reached.
+
+**The reader** (`/read/?s=<code>`, `lib/`, `config.local.js`, `articles.json`)
+still exists in this folder and still opens a shared note against the database —
+it simply has no public address while the whole of `www` is proxied. If it is
+wanted back, it needs one subdomain of its own (`read.terg.hr`), and then the
+proxy should stop answering for it — one line in the function.
 
 **Published notes live in their own account** (`notes@terg.hr`, credentials in
 `~/.config/vpl/content.env`, outside the repository). The suite signs in as the
-test account and does what tests do; content is not a test fixture, and a note
-that a test can delete is a page that can disappear.
+test account and does what tests do; content is not a test fixture.

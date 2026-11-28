@@ -1,68 +1,61 @@
-/* www.terg.hr — one address, two owners.
+/* www.terg.hr — a window onto another host.
  *
- * The front door is built somewhere else and served from there; the reader
- * (`/read`) and its files live here. This function is the seam between the two:
- * a visitor asking for `/` gets the page from the other host, a visitor asking
- * for `/read/?s=…` gets this deployment's own file, and the address bar never
- * changes its name.
+ * Everything a visitor asks for is fetched from the site's real home and
+ * returned under our own name, so the address bar says www.terg.hr while the
+ * page, its scripts, its fonts and all of its routes come from there. The
+ * content is edited elsewhere; this file only carries it.
  *
- * Why a proxy and not a redirect: a redirect changes the address, and the
- * address is the only thing this project actually owns. Why not a mirror: the
- * other site is a single-page app whose chunks are fetched lazily, so a copy
- * ages badly and breaks on the route nobody exercised.
+ * A transparent proxy, on purpose:
+ *   - every path goes through, including ones nobody has built yet, because a
+ *     list of routes is a list somebody has to maintain;
+ *   - nothing of ours is served here any more — the eight applications are on
+ *     their own subdomains (vn., vi., vr., …), which is where they belong;
+ *   - the headers that describe somebody else's connection are dropped, and a
+ *     redirect that would leave our host is rewritten, because an address is the
+ *     one thing this project owns outright.
  *
- * Cost: it runs on the Pages project that is already here, inside the free
- * request allowance, and it is forty lines and no server.
+ * It runs inside the Pages project that already exists: no server, no bill, and
+ * nothing to keep alive.
  */
 
 const ORIGIN = 'https://terg.lovable.app';
 
-/* what this deployment serves itself: the reader and everything it loads */
-const OWN = [
-  '/read',
-  '/lib/',
-  '/vendor/',
-  '/fonts/',
-  '/style.css',
-  '/config.local.js',
-  '/articles.json',
-  '/mark.svg',
-  '/og.png',
-  '/robots.txt',
-  '/sitemap.xml',
+/* headers about the connection rather than the document */
+const DROP_REQUEST = [
+  'host', 'cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor',
+  'cf-worker', 'cf-ew-via', 'x-forwarded-proto', 'x-real-ip', 'cdn-loop',
 ];
 
-const mine = (path) => OWN.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : p + '/') || path + '/' === p);
-
-/* Headers that describe the connection rather than the document, or that would
- * tell the browser it is talking to somebody else. */
-const REQUEST_DROP = ['host', 'cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor', 'cf-worker', 'x-forwarded-proto', 'x-real-ip'];
-const RESPONSE_DROP = ['content-security-policy', 'content-security-policy-report-only', 'strict-transport-security', 'alt-svc', 'nel', 'report-to', 'set-cookie'];
+/* headers that are untrue under our name, or that would pin a cookie to a host
+ * the visitor never sees */
+const DROP_RESPONSE = [
+  'set-cookie', 'cf-ray', 'nel', 'report-to', 'alt-svc', 'x-deployment-id',
+  'content-security-policy-report-only',
+];
 
 export async function onRequest(context) {
-  const { request, next } = context;
+  const { request } = context;
   const url = new URL(request.url);
-
-  /* the reader, its files, and anything the deployment has of its own */
-  if (mine(url.pathname)) return next();
-
   const target = new URL(url.pathname + url.search, ORIGIN);
 
   const headers = new Headers();
   for (const [k, v] of request.headers) {
-    if (!REQUEST_DROP.includes(k.toLowerCase())) headers.set(k, v);
+    if (!DROP_REQUEST.includes(k.toLowerCase())) headers.set(k, v);
   }
+  /* the origin decides for itself what it is; a Host of www.terg.hr would only
+   * confuse it */
+  headers.set('host', new URL(ORIGIN).host);
 
   let upstream;
   try {
-    upstream = await fetch(new Request(target, {
+    upstream = await fetch(target.toString(), {
       method: request.method,
       headers,
       body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
       redirect: 'manual',
-    }));
-  } catch (e) {
-    return new Response('the front door is not answering just now — try again in a minute', {
+    });
+  } catch {
+    return new Response('the site is not answering just now — try again in a minute', {
       status: 502,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });
@@ -70,19 +63,24 @@ export async function onRequest(context) {
 
   const out = new Headers();
   for (const [k, v] of upstream.headers) {
-    if (RESPONSE_DROP.includes(k.toLowerCase())) continue;
-    out.set(k, v);
+    if (!DROP_RESPONSE.includes(k.toLowerCase())) out.set(k, v);
   }
 
-  /* A redirect that leaves this host would put somebody else's name in the
-   * address bar, which is the one thing the proxy exists to prevent. */
+  /* A redirect to the origin host would put somebody else's name in the address
+   * bar on the next click. Ours must stay ours. */
   const location = out.get('location');
   if (location) {
     try {
       const to = new URL(location, target);
-      if (to.host === new URL(ORIGIN).host) out.set('location', url.origin + to.pathname + to.search);
-    } catch { /* a location we cannot read is passed through as it came */ }
+      if (to.host === new URL(ORIGIN).host) {
+        out.set('location', url.origin + to.pathname + to.search + to.hash);
+      }
+    } catch { /* a location we cannot read is passed on as it came */ }
   }
 
-  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: out,
+  });
 }

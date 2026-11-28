@@ -21,45 +21,25 @@ import { chromium } from 'playwright';
  */
 if (process.env.WWW_PUBLIC === '1') {
   const HOME = 'https://www.terg.hr';
-  const FDOOR = 'https://terg.lovable.app/';
-  void FDOOR;
   let pass = 0, fail = 0;
   const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
-  const go = (u) => fetch(u, { redirect: 'manual' }).then((r) => ({ status: r.status, to: r.headers.get('location') || '' }));
+  const get = (p) => fetch(HOME + p, { redirect: 'manual' }).then(async (r) => ({ status: r.status, body: await r.text(), type: r.headers.get('content-type') || '' }));
 
-  const home = await go(HOME + '/');
-  const homeHtml = await (await fetch(HOME + '/')).text();
-  ok(home.status === 200, `www.terg.hr answers with the front door itself (${home.status})`);
-  ok(/id="root"/.test(homeHtml) && !/vixen · terg/i.test(homeHtml),
-    'the page on our address is the one built elsewhere, not the old static one');
-  const news = await go(HOME + '/news');
-  ok(news.status === 200, 'and every other page is served the same way, without changing the address');
-  const apex = await go('https://terg.hr/');
-  ok(apex.status === 301 && /www\.terg\.hr/.test(apex.to), `the apex still points at www (${apex.status} → ${apex.to.slice(0, 34)})`);
-
-  const read = await go(HOME + '/read');
-  ok(read.status === 200, 'the reader is still served here, not moved');
-  const css = await go(HOME + '/style.css');
-  const font = await go(HOME + '/fonts/newsreader-latin.woff2');
-  ok(css.status === 200 && font.status === 200, 'and so are its stylesheet and its font');
-
-  const list = await (await fetch(HOME + '/articles.json')).json();
-  ok(Array.isArray(list) && list.length > 0, 'the list of articles is reachable');
-
-  const cfgText = await (await fetch(HOME + '/config.local.js')).text();
-  const url = (cfgText.match(/url:\s*'([^']+)'/) || [])[1] || '';
-  const anon = (cfgText.match(/anon:\s*'([^']+)'/) || [])[1] || '';
-  let alive = 0;
-  for (const a of list) {
-    const res = await fetch(`${url}/rest/v1/rpc/vn_read_share`, {
-      method: 'POST',
-      headers: { apikey: anon, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_code: a.code }),
-    }).then((r) => r.json()).catch(() => []);
-    if (Array.isArray(res) && res.length) alive++;
-    else console.log(`  … "${a.title}" opens nothing (${a.code})`);
+  /* every route the other site has must answer at our address, with the app in
+   * it — including routes nobody has written yet, which is the point of a proxy */
+  for (const p of ['/', '/news', '/news/why-terg-exists', '/tools', '/team', '/a-route-nobody-built-yet']) {
+    const r = await get(p);
+    ok(r.status === 200 && /id="root"/.test(r.body) && /<title>TERG/.test(r.body),
+      `${p} is served from the real home, at our address (${r.status})`);
   }
-  ok(alive === list.length, `${alive} of ${list.length} published articles still open`);
+
+  const home = await get('/');
+  const asset = (home.body.match(/\/assets\/[A-Za-z0-9_.-]+\.js/) || [''])[0];
+  const js = asset ? await fetch(HOME + asset) : { status: 0, headers: new Headers() };
+  ok(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), `its bundle comes through too (${asset || 'not found'})`);
+
+  const apex = await fetch('https://terg.hr/', { redirect: 'manual' });
+  ok(apex.status === 301 && /www\.terg\.hr/.test(apex.headers.get('location') || ''), 'the apex still points at www');
 
   console.log(`\nwww (public): ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
