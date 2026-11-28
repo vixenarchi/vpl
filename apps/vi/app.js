@@ -847,6 +847,7 @@ async function exploreWithAi() {
       }
     }
     const out = (await ask(prompts.explore(n.text, S.project.context, n.exploration, facts))).trim();
+    say(msg, '', '');
     bubble('exploration', {
       text: out,
       links: facts.map((f) => ({ title: f.title, url: f.url })),
@@ -996,6 +997,7 @@ async function simulateWithAi() {
   bubble('simulation', { text: 'sketching the tests', busy: true });
   try {
     const out = (await ask(prompts.simulate(c, S.project.context, $('#sim-text').value))).trim();
+    say(msg, '', '');
     bubble('simulation', {
       text: out,
       label: 'use as draft',
@@ -1109,9 +1111,20 @@ async function searchFacts() {
   const n = S.ideas.find((i) => i.id === S.pick);
   if (!n) return;
   const c = searchCfg();
+  /* No search key is not a reason to throw a modal dialog over the funnel: the
+   * person clicked "find facts", and what they get is a sentence where they
+   * clicked, and a way to fix it. Opening the settings unasked also leaves a
+   * modal in front of the panel, so the next click — "explore with AI" — lands
+   * on the backdrop and the app looks dead. */
   if (!c.key || !c.provider) {
-    openAiDialog();
-    SET?.say?.('add a search key below — one per browser', 'bad');
+    say(msg, 'find facts needs a search key — brave or tavily — once per browser.', 'bad');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link';
+    b.textContent = 'add a search key';
+    b.onclick = () => openAiDialog('search');
+    msg.after(b);
+    setTimeout(() => b.remove(), 12000);
     return;
   }
   const query = factQuery(n);
@@ -1324,9 +1337,9 @@ function wireAiDialog() {
   if (hint) hint.onclick = () => openAiDialog();
 }
 
-async function openAiDialog() {
+async function openAiDialog(tab = 'model') {
   if (await ai.adoptAccountAi()) { try { paintAiHint(); } catch {} }
-  SET.open();
+  SET.open(tab);
 }
 
 function paintAiHint() {

@@ -52,6 +52,7 @@ const SIM = [
  */
 let mode = 'answer';
 let calls = [];
+let searches = [];
 const answerFor = (messages) => {
   const text = messages.map((m) => m.content || '').join('\n');
   if (/Give 6 short business ideas/.test(text)) return 'a sharpening round\nknife rental\nchef training';
@@ -70,6 +71,14 @@ await pg.route('**/api/chat', async (r) => {
   if (mode === 'html') return r.fulfill({ status: 502, contentType: 'text/html', body: '<!DOCTYPE html><html><body>cloudflare: bad gateway</body></html>' });
   if (mode === 'refuse') return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: { message: 'messages: text content blocks must be non-empty' } }) });
   return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ choices: [{ message: { content: answerFor(body.messages) } }] }) });
+});
+await pg.route('**/api/search', async (r) => {
+  const body = JSON.parse(r.request().postData() || '{}');
+  searches.push(body);
+  return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [
+    { title: 'Hospitality count', url: 'https://example.org/hotels', host: 'example.org', snippet: 'Erlangen has [412] hospitality businesses' },
+    { title: 'Knife costs', url: 'https://example.org/knives', host: 'example.org', snippet: 'sharpening runs 40 EUR' },
+  ] }) });
 });
 await pg.route('https://api.terg.hr/chat', async (r) => {
   const body = JSON.parse(r.request().postData() || '{}');
@@ -136,6 +145,41 @@ await pg.click('#explore-save');
 await until(async () => (await pg.textContent('#band-exploration')).trim() === '2');
 ok((await pg.textContent('#band-exploration')).trim() === '2', 'a second idea can be explored too');
 
+
+/* ── find facts: no key is a sentence, not a modal ─────────────────── */
+await pg.click('.step[data-stage="exploration"]');
+await pg.waitForTimeout(300);
+await pg.locator('#explore-pick > *').first().click();
+await pg.waitForTimeout(250);
+const beforeSearch = searches.length;
+await pg.click('#explore-search');
+await pg.waitForTimeout(600);
+const factsMsg = (await pg.textContent('#explore-msg')).trim();
+ok(!(await pg.evaluate(() => !!document.querySelector('dialog[open]'))), 'find facts without a key does not throw the settings over the panel');
+ok(/search key/i.test(factsMsg), 'and says what is missing, where the button is: ' + JSON.stringify(factsMsg.slice(0, 60)));
+ok(searches.length === beforeSearch, 'and sends no search at all');
+ok(await pg.locator('#explore-work button.link').count() > 0, 'with a link that leads to the key');
+
+await pg.locator('#explore-work button.link').first().click();
+await pg.waitForTimeout(600);
+ok(await pg.evaluate(() => document.querySelector('dialog[open]')?.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab === 'search'),
+  'the link opens the settings on the search tab, not on the model');
+await pg.keyboard.press('Escape');
+await pg.waitForTimeout(300);
+
+/* with a key stored, find facts searches and offers the results as facts */
+await pg.evaluate(() => localStorage.setItem('vpl.search', JSON.stringify({ provider: 'brave', key: 'sk-search-test' })));
+await pg.click('#explore-search');
+await until(async () => pg.locator('.panel[data-stage="exploration"] .bubble-text').first().textContent().catch(() => ''));
+ok(searches.length === beforeSearch + 1, 'with a key it sends one search');
+const found = await pg.locator('.panel[data-stage="exploration"] .bubble-text').first().textContent();
+ok(/412|sharpening/i.test(found), 'the results are shown with their numbers');
+const beforeFacts = await pg.inputValue('#explore-text');
+await pg.locator('.panel[data-stage="exploration"] .bubble-act .primary').click();
+await pg.waitForTimeout(300);
+ok((await pg.inputValue('#explore-text')).includes('example.org'), '"add as facts" puts the sources in the field, not a claim');
+ok((await pg.inputValue('#explore-text')) !== beforeFacts, 'and the field really changed');
+
 /* ── simulate with nothing chosen: a sentence, and no call ─────────── */
 await pg.click('.step[data-stage="simulation"]');
 await pg.waitForTimeout(300);
@@ -158,8 +202,7 @@ await pg.waitForTimeout(400);
 ok((await pg.inputValue('#pick-reason')).length > 0, '"use this reason" writes the reason into the field');
 
 await pg.locator('#pick-list .pick-card .primary').first().click();
-await pg.waitForTimeout(600);
-ok((await pg.textContent('#band-selection')).trim() === '1', 'choosing moves one idea into the chosen band');
+ok(await until(async () => (await pg.textContent('#band-selection')).trim() === '1', 8000), 'choosing moves one idea into the chosen band');
 ok(!(await pg.locator('#chosen').getAttribute('hidden')) && /the one:/.test(await pg.textContent('#chosen')), 'the chosen idea is shown on the sheet');
 
 await pg.click('.step[data-stage="simulation"]');

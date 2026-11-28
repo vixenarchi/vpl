@@ -495,9 +495,12 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
   });
 
   return {
-    open() {
+    /* a caller may have a reason to open a particular tab — "find facts" sends
+     * a person to the search key, not to the model key, and making them find it
+     * is the same as not telling them where it is */
+    open(tab = 'model') {
       fillForm();
-      setTab('model');
+      setTab(['model', 'search', 'key', 'theme', 'you'].includes(tab) ? tab : 'model');
       say('');
       dialog.showModal();
       /* who is signed in can have changed since this dialog was built: a page
