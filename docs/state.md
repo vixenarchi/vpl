@@ -102,6 +102,8 @@ printed.
 | `rail-check` | the grip: drag, arrows, Home/End, dh-click, keystroke (19 × 7) |
 | `mode-check`, `md-check`, `dock-check`, `dnd-check`, `touch-check` | vn (23 / 27 / …) |
 | `vr-check`, `vz-check`, `vd-check`, `vc-check`, `vc-lib`, `vc-batch`, `vp-check` | each app (59 / 53 / 47 / 41 / 45 / 53 / 33) |
+| `vi-check`, `vi-flow` | the wall and the bands (20), then the funnel walked with a faked model: bubble before field, the stages that refuse instead of spending an empty call, a refusal quoted, a dead relay named (28) |
+| `secrets-check` | gitleaks over `git log --all`: no key in any commit |
 | `va-check`, `va-canvas`, `va-handoff`, `va-sec` | architecture, drawing, hand-off, and who may queue (47 / 21 / 4 → 9) |
 | `api-check`, `mcp-check` | the agent's surface over REST (18) and over MCP (10) |
 | `owner-guard`, `share-check`, `account-key-check`, `key-check` | column guards, sharing, the key on the account (5 / 23 / 40 / 23) |

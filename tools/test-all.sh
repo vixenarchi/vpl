@@ -229,6 +229,9 @@ else
 fi
 lane vi
 run "vi · ideas" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-check.mjs
+# the product walked with a model in it: explore, select, simulate, and the two
+# stages that used to spend a call asking an empty question
+run "vi · the funnel, with a model" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-flow.mjs
 lane vr
 run "vr · requirements" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-check.mjs
 lane vz

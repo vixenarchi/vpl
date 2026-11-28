@@ -819,7 +819,12 @@ async function exploreWithAi() {
   if (!canWrite()) return;
   const msg = $('#explore-msg');
   const n = S.ideas.find((i) => i.id === S.pick);
-  if (!n) return;
+  if (!n) return say(msg, 'pick an idea on the left first', 'bad');
+  /* An empty idea asks the model an empty question, and a model asked nothing
+   * answers nothing useful — the same complaint, every time, which reads like
+   * the app is broken. It is cheaper to say what is missing here than to spend
+   * a call finding out. */
+  if (!(n.text || '').trim()) return say(msg, 'this idea has no words yet — write a line on the wall, then explore', 'bad');
   const hasSearch = !!(searchCfg().key && searchCfg().provider);
   bubble('exploration', {
     text: hasSearch ? 'looking for facts first' : 'sketching the business',
@@ -984,6 +989,10 @@ async function simulateWithAi() {
   if (!canWrite()) return;
   const msg = $('#sim-msg');
   const c = chosen();
+  /* simulation is about *the chosen idea*: with nothing chosen there is no
+   * subject, the model is handed an empty question, and it answers with a
+   * request for the subject — a message that looks identical on every click. */
+  if (!c) return say(msg, 'nothing is chosen yet — pick one idea in select, then simulate', 'bad');
   bubble('simulation', { text: 'sketching the tests', busy: true });
   try {
     const out = (await ask(prompts.simulate(c, S.project.context, $('#sim-text').value))).trim();
@@ -1363,10 +1372,22 @@ async function ask(messages) {
   }
   const text = await res.text();
   if (!res.ok) {
+    const chars = messages.reduce((n, m) => n + String(m.content || '').length, 0);
     let d = null;
     try { d = JSON.parse(text); } catch {}
-    const why = (d && (d.error?.message || d.error || d.raw)) || text || '';
-    throw new Error(('the model said: ' + (why || 'http ' + res.status)).slice(0, 180));
+    const why = d && (d.error?.message || d.error || d.raw);
+    /* A relay that dies returns an HTML page, and pasting a page of markup into
+     * a one-line message is not an error message — it is a shrug. Say what
+     * happened, and say how big the request was, because that is the thing the
+     * person can change. */
+    if (!why && /^\s*</.test(text)) {
+      throw new Error(`the relay answered ${res.status} with a web page instead of a model — ${chars.toLocaleString()} characters were sent; shorten the context or the draft and try again`);
+    }
+    const said = String(why || text || `http ${res.status}`).replace(/\s+/g, ' ').trim();
+    const size = /length|token|too (large|long)|context/i.test(said)
+      ? ` — ${chars.toLocaleString()} characters were sent`
+      : '';
+    throw new Error(('the model said: ' + said + size).slice(0, 220));
   }
   let data;
   try { data = JSON.parse(text); } catch { return text; }
