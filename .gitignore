@@ -21,3 +21,8 @@ src/apps/*/test/*.png
 
 # wrangler writes its own cache where it is run
 .wrangler/
+
+# screenshots and other notes-to-self taken while working: useful on the machine,
+# noise in a repository whose front page is the README
+.shots/
+src/.shots/
