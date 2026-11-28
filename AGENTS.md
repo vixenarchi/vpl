@@ -13,7 +13,7 @@ it. The house has one way of doing that, and this page is it.
 
 ```bash
 ./src/serve vn                  # local, no-store headers (ports below)
-./src/tools/test-all.sh         # the gate: 56 groups, ~8 minutes in 4 lanes, starts its own servers
+./src/tools/test-all.sh         # the gate: 57 groups, ~8 minutes in 4 lanes, starts its own servers
 ./src/deploy vn                 # Cloudflare Pages, one project per app
 ```
 

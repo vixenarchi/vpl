@@ -73,7 +73,7 @@ with `npx supabase db push --remote --yes` from `src/supabase/` (the CLI is link
 ## 4. The gate
 
 ```
-./src/tools/test-all.sh                    # 56 groups, 0 failed, 0 skipped, ~8 min
+./src/tools/test-all.sh                    # 57 groups, 0 failed, 0 skipped, ~8 min
 VPL_JOBS=1 ./src/tools/test-all.sh         # one at a time, the old order, ~25 min
 VPL_KEEP=1 ./src/tools/test-all.sh         # keep every group's log and print the path
 ```
