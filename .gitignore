@@ -5,16 +5,16 @@ config.local.js
 *.env
 
 # supabase CLI scratch
-supabase/.temp/
-supabase/.branches/
+src/supabase/.temp/
+src/supabase/.branches/
 
 # the shared shell, copied into an app by ./stage — never committed twice
-apps/*/vendor/
+src/apps/*/vendor/
 
 # test deps and artefacts
-apps/*/test/node_modules/
-apps/*/test/package-lock.json
-apps/*/test/*.png
+src/apps/*/test/node_modules/
+src/apps/*/test/package-lock.json
+src/apps/*/test/*.png
 
 # os
 .DS_Store

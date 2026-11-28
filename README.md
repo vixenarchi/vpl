@@ -21,43 +21,43 @@ architecture jobs, and the database migrations that create the tables.
 - **api** — one CORS door to model providers, and a search door beside it
 - **agent** — the worker that takes a `va` job and writes the answer back
 
-Each app is documented in `docs/`: `vi.md`, `vr.md`, `vz.md`, `vd.md`, `vc.md`,
+Each app is documented in `src/docs/`: `vi.md`, `vr.md`, `vz.md`, `vd.md`, `vc.md`,
 `vp.md`, `va.md`. The rules the code is written against are in
-`docs/specification.md`; the tour is `docs/start-here.md`.
+`src/docs/specification.md`; the tour is `src/docs/start-here.md`.
 
 ## Picking this up — by a person or by an agent
 
 - **`AGENTS.md`** — the page an assistant should read first: three commands, ten
   rules that bite, where things live. `CLAUDE.md` points at it too.
-- **`docs/rules.md`** — every rule that has cost somebody a bug, with the test
+- **`src/docs/rules.md`** — every rule that has cost somebody a bug, with the test
   that proves it. Rule, reason, proof.
-- **`docs/cookbook.md`** — recipes: run one app, add a table, add a settings tab,
+- **`src/docs/cookbook.md`** — recipes: run one app, add a table, add a settings tab,
   add a bin, add a ninth app, deploy, back up.
-- **`skills/`** — two skills an agent can run as it stands: `vpl-notes` (a note,
+- **`src/skills/`** — two skills an agent can run as it stands: `vpl-notes` (a note,
   its body, a share) and `vpl-apps` (a project, its rows, a share). Symlink them
-  into an agent's skills folder and the work is six commands. `tools/vpl-mcp.mjs`
+  into an agent's skills folder and the work is six commands. `src/tools/vpl-mcp.mjs`
   is the same thing for an agent that speaks MCP instead of shell.
-- **`docs/api.md`** — the way an agent works without a browser: sign in with the
+- **`src/docs/api.md`** — the way an agent works without a browser: sign in with the
   person's account, then read and write the same rows the apps do
-  (`node tools/vpl-api.mjs login …; get / post / patch / delete / rpc`). There is
+  (`node src/tools/vpl-api.mjs login …; get / post / patch / delete / rpc`). There is
   no vpl service: the API is Supabase REST with row-level security as the whole
   permission model, and the service key is never used.
-- **`prompts/`** — three ready prompts (change one thing, add an app, review a
+- **`src/prompts/`** — three ready prompts (change one thing, add an app, review a
   diff) for whichever assistant you use.
-- **`./tools/map.sh`** — the generated map: tables, ports, suites.
-- **`./tools/stage.sh --check`** and **`./tools/test-all.sh`** — the two commands
+- **`./src/tools/map.sh`** — the generated map: tables, ports, suites.
+- **`./src/tools/stage.sh --check`** and **`./src/tools/test-all.sh`** — the two commands
   that keep the house honest. A skipped group is not a green group. The gate runs
   56 groups in lanes: about eight minutes, not twenty-five.
-- **`docs/state.md`** — where the house stands today: what exists, the numbers the
+- **`src/docs/state.md`** — where the house stands today: what exists, the numbers the
   gate proves, what is closed, what is open. Start here after a break.
-- **`docs/reminders.md`** — where the hidden things live (test accounts, tokens,
+- **`src/docs/reminders.md`** — where the hidden things live (test accounts, tokens,
   the mailbox) and the traps that cost time.
-- **`docs/www.md`** — the front door that does not exist yet: the page, the six
+- **`src/docs/www.md`** — the front door that does not exist yet: the page, the six
   imprint fields only the owner can give, and the publish steps.
-- **`docs/next.md`** — the phase after the code: marketing, design, pitch, the
+- **`src/docs/next.md`** — the phase after the code: marketing, design, pitch, the
   business model.
-- **`tools/vpl-mcp.mjs`** — the same API as five MCP tools, so an agent without a
-  shell can still work; **`tools/mail.mjs`** — read or send the project's mail.
+- **`src/tools/vpl-mcp.mjs`** — the same API as five MCP tools, so an agent without a
+  shell can still work; **`src/tools/mail.mjs`** — read or send the project's mail.
 
 ## What it deliberately does not do
 
@@ -87,20 +87,20 @@ npx supabase link --project-ref <your-project-ref>
 npx supabase db push --remote          # builds every table, policy and function
 
 # 2. the one file each app needs
-cd apps/vn
+cd src/apps/vn
 cp config.example.js config.local.js    # fill in the project url and the anon key
 cd ../..
 
 # 3. run it
-./serve                                 # http://127.0.0.1:8099, no-store headers
-./serve vi                              # another app on its own port
-./serve stop
+./src/serve                                 # http://127.0.0.1:8099, no-store headers
+./src/serve vi                              # another app on its own port
+./src/serve stop
 ```
 
 The two values for `config.local.js` are in your Supabase dashboard under
 *Settings → API*: **Project URL** and the **anon / public** key. The anon key is
 public by design — row level security is the lock, not the key. The
-`service_role` key must never appear in a page; `./deploy` refuses to publish if
+`service_role` key must never appear in a page; `./src/deploy` refuses to publish if
 it finds one.
 
 Then, in the dashboard, three settings that will otherwise bite you:
@@ -113,14 +113,14 @@ Then, in the dashboard, three settings that will otherwise bite you:
 Google sign-in returns to the Site URL, so a missing redirect entry looks like
 "signing in from `vi` lands on `vn`", which reads as a bug in the app.
 
-`./serve` runs `serve.py`, which sends `Cache-Control: no-store`. Without it a
+`./src/serve` runs `src/serve.py`, which sends `Cache-Control: no-store`. Without it a
 browser silently keeps yesterday's `app.js` and the app looks broken.
 
 ### The second app, and the eighth
 
 Every app needs its own `config.local.js` with the same two values (the files are
 git-ignored; they are the only thing you copy). Each one also has its own port
-under `./serve`, its own Pages project and its own address:
+under `./src/serve`, its own Pages project and its own address:
 
 ```
 vn 8102   vi 8100   vr 8101   vz 8103   vd 8104   vc 8105   vp 8106   va 8107
@@ -129,13 +129,13 @@ vn 8102   vi 8100   vr 8101   vz 8103   vd 8104   vc 8105   vp 8106   va 8107
 ## Configure
 
 Everything configurable is listed with its default, where it lives and what
-happens if you leave it alone, in **`docs/configure.md`**. The short version:
+happens if you leave it alone, in **`src/docs/configure.md`**. The short version:
 
-- **`apps/<app>/config.local.js`** — the Supabase project, and optionally the
+- **`src/apps/<app>/config.local.js`** — the Supabase project, and optionally the
   address of your own proxy (`proxy`, `search`, `door`).
 - **Environment for the tests** — `VPL_EMAIL`, `VPL_PASS` and the guest pair;
   a suite with no account says so and exits 0 instead of failing.
-- **`apps/api/functions/_origins.js`** — the addresses allowed to call the proxy.
+- **`src/apps/api/functions/_origins.js`** — the addresses allowed to call the proxy.
   This is the one file to edit for your own domain.
 - **Pages secrets** — `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` for the `vp` door;
   `VPL_SUPABASE_URL` and `VPL_SUPABASE_ANON` for `vz`'s published service.
@@ -149,32 +149,32 @@ somebody else's server.
 
 ```bash
 npx wrangler pages project create vpl-vn        # once per app
-./deploy vn                                     # stage + upload
-./deploy api                                    # the proxy (its own project)
+./src/deploy vn                                     # stage + upload
+./src/deploy api                                    # the proxy (its own project)
 ```
 
-`./deploy <app>` copies `apps/<app>` plus the shared shell into a temporary
+`./src/deploy <app>` copies `src/apps/<app>` plus the shared shell into a temporary
 folder, refuses a `service_role` key, and uploads only what a browser needs.
 One app per Pages project — the free plan's builds are shared, so shipping `vi`
-never rebuilds `vn`. `PROJECT=my-name ./deploy vn` overrides the project name,
-and `./deploy vn --dry-run` prints exactly what would go out.
+never rebuilds `vn`. `PROJECT=my-name ./src/deploy vn` overrides the project name,
+and `./src/deploy vn --dry-run` prints exactly what would go out.
 
 A custom domain is a CNAME to `<project>.pages.dev` in your DNS, added once in
 the Cloudflare dashboard. When you have the address, add it to
-`apps/api/functions/_origins.js` and to Supabase's redirect URLs.
+`src/apps/api/functions/_origins.js` and to Supabase's redirect URLs.
 
 ## Why the proxy exists
 
 Almost every model API answers the browser without `Access-Control-Allow-Origin`,
 and the browser then throws the answer away: the same key works in `curl` and
 fails on a page. So the call leaves from an origin you control —
-`apps/api/functions/chat.js`, deployed as its own tiny project. It forwards to a
+`src/apps/api/functions/chat.js`, deployed as its own tiny project. It forwards to a
 fixed allowlist of provider hosts, carries your key from the request body, uses
 it once, and never stores or logs it. `../search.js` is the same idea for
 evidence; `../vp.js` is the door that spends a `vp` credit instead of a key.
 
 Each app also ships `functions/api/chat.js`, the same door on its own origin, and
-`app.js` tries that first, then the shared proxy. `serve.py` speaks both routes
+`app.js` tries that first, then the shared proxy. `src/serve.py` speaks both routes
 locally, so development and production behave alike.
 
 ## The database
@@ -184,7 +184,7 @@ app**: `vn_`, `vi_`, `vr_`, `vz_`, `vd_`, `vc_`, `vp_`, `va_`, and `vpl_` for wh
 is shared. `vpl_prefix_check()` lists anything unnamed; run it after adding a
 table.
 
-`supabase/migrations/` builds everything from empty, in order. The first file is
+`src/supabase/migrations/` builds everything from empty, in order. The first file is
 the schema as it was folded together; every file after it is one change. Names
 must start with the timestamp or `supabase db push` skips them silently.
 
@@ -199,22 +199,22 @@ What the database enforces, so a client bug cannot:
 
 ## Tests
 
-The suites are Playwright scripts in `apps/vn/test/`, one file per behaviour,
+The suites are Playwright scripts in `src/apps/vn/test/`, one file per behaviour,
 each printing `N passed, M failed` and exiting non-zero on a failure.
 
 ```bash
-cd apps/vn/test && npm install
+cd src/apps/vn/test && npm install
 export VPL_EMAIL=you@example.com VPL_PASS=…            # your own test accounts
 export VPL_GUEST_EMAIL=other@example.com VPL_GUEST_PASS=…
 
-../../tools/test-all.sh          # everything: syntax, chrome, settings, all suites, ux floor
-VPL_PROD=1 ../../tools/test-all.sh   # the same against your deployments
+../../src/tools/test-all.sh          # everything: syntax, chrome, settings, all suites, ux floor
+VPL_PROD=1 ../../src/tools/test-all.sh   # the same against your deployments
 ```
 
-`tools/test-all.sh` starts the local servers it needs, waits for each port to
+`src/tools/test-all.sh` starts the local servers it needs, waits for each port to
 actually answer, and retries a suite once (nine servers on a small machine: a
 slow neighbour looks exactly like a break). Single suites and what each one
-covers are listed in `docs/start-here.md`.
+covers are listed in `src/docs/start-here.md`.
 
 The suites make their own throwaway accounts and delete them at the end. No
 credentials are in this repository.
@@ -236,20 +236,20 @@ credentials are in this repository.
 ## Layout
 
 ```
-apps/{vn,vi,vr,vz,vd,vc,vp,va}/   one app each: index.html, app.js, style.css, lib/
-apps/api/                         the shared proxy (one page, three functions)
-packages/shell/                   the shared look and the shared habits:
+src/apps/{vn,vi,vr,vz,vd,vc,vp,va}/   one app each: index.html, app.js, style.css, lib/
+src/apps/api/                         the shared proxy (one page, three functions)
+src/packages/shell/                   the shared look and the shared habits:
                                   tokens.css, ai.js, settings.js, who.js, dock.js,
-                                  engine.js — copied into apps/<app>/vendor/ by
-                                  tools/stage.sh, never imported across folders
-agent/                            va's worker: a job directory in, files out
-supabase/migrations/              the schema and every change since
-tools/                            stage.sh, test-all.sh, backup.sh, per-app suites
-docs/                             specification.md, start-here.md, configure.md, per-app
-deploy  serve  serve.py           publish one app; run one app locally
+                                  engine.js — copied into src/apps/<app>/vendor/ by
+                                  src/tools/stage.sh, never imported across folders
+src/agent/                            va's worker: a job directory in, files out
+src/supabase/migrations/              the schema and every change since
+src/tools/                            stage.sh, test-all.sh, backup.sh, per-app suites
+src/docs/                             specification.md, start-here.md, configure.md, per-app
+deploy  serve  src/serve.py           publish one app; run one app locally
 ```
 
-`packages/shell` is copied, not linked, on purpose: each app must still work if
+`src/packages/shell` is copied, not linked, on purpose: each app must still work if
 it is lifted out of this repository alone.
 
 ## License
