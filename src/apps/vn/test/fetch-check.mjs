@@ -19,7 +19,7 @@
  *
  *   node fetch-check.mjs
  */
-import { onRequestPost } from '../../../src/apps/api/functions/fetch.js';
+import { onRequestPost } from '../../api/functions/fetch.js';
 
 let pass = 0;
 let fail = 0;

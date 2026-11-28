@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SERVER = path.resolve(HERE, '../../../src/tools/vpl-mcp.mjs');
+const SERVER = path.resolve(HERE, '../../../tools/vpl-mcp.mjs');
 const CACHE = path.join(homedir(), '.config', 'vpl', 'api-token.json');
 
 let pass = 0; let fail = 0;

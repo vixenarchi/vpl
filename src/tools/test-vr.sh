@@ -6,7 +6,7 @@
 #
 # The AI checks fake the model at the proxy — no key, no call, no cost.
 set -u
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 
 PORT_NUM=8101
 STARTED=""

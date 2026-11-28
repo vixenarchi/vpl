@@ -22,7 +22,7 @@ async function darkMode(pgOrPage) {
 }
 
 const B = process.env.VR_URL || 'http://127.0.0.1:8101';
-const cfg = readFileSync(new URL('../../../src/apps/vr/config.local.js', import.meta.url), 'utf8');
+const cfg = readFileSync(new URL('../../vr/config.local.js', import.meta.url), 'utf8');
 const URL_ = /url:\s*'([^']+)'/.exec(cfg)[1];
 const KEY = /anon:\s*'([^']+)'/.exec(cfg)[1];
 

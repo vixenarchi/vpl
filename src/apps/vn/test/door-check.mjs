@@ -12,9 +12,9 @@
  *
  *   node door-check.mjs
  */
-import { refusal, tooMany } from '../../../src/apps/api/functions/_door.js';
-import { take, ipOf } from '../../../src/apps/api/functions/_limit.js';
-import { corsFor } from '../../../src/apps/api/functions/_origins.js';
+import { refusal, tooMany } from '../../api/functions/_door.js';
+import { take, ipOf } from '../../api/functions/_limit.js';
+import { corsFor } from '../../api/functions/_origins.js';
 
 let pass = 0;
 let fail = 0;

@@ -24,7 +24,7 @@ import { createInterface } from 'node:readline/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-const CONFIG = ['src/apps/vn/config.local.js', 'src/apps/vp/config.local.js'];
+const CONFIG = ['apps/vn/config.local.js', 'apps/vp/config.local.js'];
 const CACHE = path.join(homedir(), '.config', 'vpl', 'api-token.json');
 
 /* ── where the database is ─────────────────────────────────────────────

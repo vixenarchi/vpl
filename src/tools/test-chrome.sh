@@ -6,7 +6,7 @@
 #   ./src/tools/test-chrome.sh
 #   VPL_PROD=1 ./src/tools/test-chrome.sh
 set -u
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 
 apps=(vn vi vr vz vd vc va vp)
 ports=(8102 8100 8101 8103 8104 8105 8107 8106)

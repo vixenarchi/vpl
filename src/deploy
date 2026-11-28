@@ -27,7 +27,7 @@ for a in "$@"; do
 done
 APP=${APP:-vn}
 SRC="$ROOT/src/apps/$APP"
-[ -d "$SRC" ] || { echo "no such app: $APP (have: $(ls "$ROOT/apps" 2>/dev/null | tr '\n' ' '))" >&2; exit 2; }
+[ -d "$SRC" ] || { echo "no such app: $APP (have: $(ls "$ROOT/src/apps" 2>/dev/null | tr '\n' ' '))" >&2; exit 2; }
 
 # first app keeps the name it already has on Cloudflare
 if [ "$APP" = vn ]; then PROJECT=${PROJECT:-vpl}; else PROJECT=${PROJECT:-vpl-$APP}; fi

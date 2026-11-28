@@ -22,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..', 'src/tools/vpl-api.mjs');
+const API = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..', 'tools/vpl-api.mjs');
 const EMAIL = process.env.VPL_EMAIL;
 const PASS = process.env.VPL_PASS;
 

@@ -69,7 +69,7 @@ Publish one app: `./src/deploy vn` (Cloudflare Pages, one project per app, one c
 ## Do not trust it — check it
 
 ```bash
-./src/tools/test-all.sh          # 57 groups, ~7 minutes, four lanes
+./src/tools/test-all.sh          # 58 groups, ~7 minutes, four lanes
 ./src/tools/stage.sh --check     # is every app carrying the current shell?
 ./src/tools/secrets-check.sh     # every commit, every file: no key in the history
 ```

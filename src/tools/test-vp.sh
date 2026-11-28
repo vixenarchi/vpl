@@ -2,7 +2,7 @@
 # vp: the drawer and the door. Serves the app, then runs the UI checks and the
 # door's logic (which fakes both ends and spends nothing).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 (PORT=8106 OAUTH_PORT=0 ./src/serve vp >/tmp/serve-vp.log 2>&1 &)
 sleep 2
 cd src/apps/vn/test

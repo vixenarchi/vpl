@@ -25,7 +25,7 @@ import path from 'node:path';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
 const CACHE = path.join(homedir(), '.config', 'vpl', 'api-token.json');
-const CONFIG = ['src/apps/vn/config.local.js', 'src/apps/vi/config.local.js', 'src/apps/vr/config.local.js'];
+const CONFIG = ['apps/vn/config.local.js', 'apps/vi/config.local.js', 'apps/vr/config.local.js'];
 
 /* ── the address, from the apps' own config ─────────────────────────── */
 function site() {
