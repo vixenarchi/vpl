@@ -1,7 +1,7 @@
 # Terg · vpl — vixen productivity lite
 
-**Nine small applications that share one account, one look and one database.**
-Notes, ideas, requirements, a dictionary, documents, compliance, keys, architecture — and Eva-B, the bookkeeper.
+**Vixen: eight daily helpers that share one account, one look and one database.**
+Notes, ideas, requirements, a dictionary, documents, compliance, keys, architecture. Nothing to install — Cloudflare serves the pages, Supabase holds the rows.
 
 No framework. No bundler. No build step. No server of ours to keep warm. **Zero euros to try it.**
 
@@ -26,8 +26,6 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 | ✅ | **vc** | compliance: rules and proofs in, one verdict per control out | **<https://vc.terg.hr>** |
 | 🔑 | **vp** | a key drawer and credit codes; one credit is one call | **<https://vp.terg.hr>** |
 | 📐 | **va** | architecture: the pile in, a box list out, as text or a drawing | **<https://va.terg.hr>** |
-| 🧾 | **Eva-B** | double-entry bookkeeping for a small business (German) | **<https://b.terg.hr>** |
-| 🌐 | **www** | the front door, which is a page and not an app | **<https://vpl-www.pages.dev>** |
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
 
@@ -39,7 +37,6 @@ One account works in all of them. Sign in at any address, open another, and you 
 
 ```text
 src/apps/{vn,vi,vr,vz,vd,vc,vp,va}   one folder per app: html, css, app.js, lib/db.js
-src/apps/www                          the front door (one page, one stylesheet)
 src/apps/api                          one CORS door to model providers + a search door
 src/packages/shell                    the shared look, settings, rail, dock — copied in by stage
 src/supabase/migrations               72 numbered migrations; the whole schema
@@ -120,4 +117,4 @@ An agent can pick this up as it stands: `src/skills/vpl-notes` (a note, its body
 
 Apache-2.0 — read it, run it, fork it, sell what you build with it. There is no CLA and no contributor form.
 
-Terg is a project in two streams, Vixen and Eva; the desk is in Falkendorf, Landkreis Erlangen-Höchstadt, Mittelfranken, Bayern. Nothing here is sold, so there is nothing to declare. One address, read by a person: **[req@terg.hr](mailto:req@terg.hr)**.
+Vixen is one of Terg's two streams; the desk is in Falkendorf, Landkreis Erlangen-Höchstadt, Mittelfranken, Bayern. Nothing here is sold, so there is nothing to declare. One address, read by a person: **[req@terg.hr](mailto:req@terg.hr)**.
