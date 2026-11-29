@@ -42,6 +42,17 @@ const DROP_RESPONSE = [
   'content-security-policy-report-only',
 ];
 
+/* Two documents name their own host, and at our address those names are wrong.
+ * `robots.txt` sends a crawler to a sitemap on somebody else's domain, and every
+ * `<loc>` in that sitemap is somebody else's domain — a search engine reading
+ * them is told, in the one place it trusts, to index the other host. So the same
+ * words are served with our name in them. */
+function hostIt(text, url) {
+  return text
+    .replace(/https:\/\/terg\.lovable\.app/gi, url.origin)
+    .replace(/https:\/\/www\.terg\.hr\/sitemap\.xml/gi, url.origin + '/sitemap.xml');
+}
+
 /* The site being proxied does not name itself: its HTML has a title and a
  * description but no canonical, so the same words live at two addresses and a
  * search engine has to guess which one is the page. This makes the answer
@@ -116,6 +127,13 @@ export async function onRequest(context) {
         out.set('location', url.origin + to.pathname + to.search + to.hash);
       }
     } catch { /* a location we cannot read is passed on as it came */ }
+  }
+
+  /* robots and the sitemap: same content, our host in it */
+  if (upstream.status === 200 && (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml')) {
+    const text = await upstream.text();
+    out.delete('content-length');
+    return new Response(hostIt(text, url), { status: 200, headers: out });
   }
 
   const html = (out.get('content-type') || '').includes('text/html');
