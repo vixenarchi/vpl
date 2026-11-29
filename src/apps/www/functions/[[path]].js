@@ -20,6 +20,16 @@
 
 const ORIGIN = 'https://terg.lovable.app';
 
+/* The one hostname this proxy answers for. Everything else on this project —
+ * `read.terg.hr` — is served from the files here, untouched. */
+const PROXIED_HOST = 'www.terg.hr';
+
+/* The reader's own address. It gets the files of this deployment and nothing
+ * else: a reader is not a site, so every other path on this host goes to it —
+ * the note list is on the front door, not here. */
+const READER_HOST = 'read.terg.hr';
+const READER_PATHS = ['/read', '/lib/', '/vendor/', '/fonts/', '/style.css', '/config.local.js', '/articles.json', '/mark.svg', '/og.png', '/robots.txt'];
+
 /* headers about the connection rather than the document */
 const DROP_REQUEST = [
   'host', 'cf-connecting-ip', 'cf-ipcountry', 'cf-ray', 'cf-visitor',
@@ -33,9 +43,31 @@ const DROP_RESPONSE = [
   'content-security-policy-report-only',
 ];
 
+/* The site being proxied does not name itself: its HTML has a title and a
+ * description but no canonical, so the same words live at two addresses and a
+ * search engine has to guess which one is the page. This makes the answer
+ * unambiguous — the address in the browser is the address in the canonical. */
+function nameIt(html, url) {
+  const clean = html
+    .replace(/<link[^>]+rel=["']canonical["'][^>]*>/gi, '')
+    .replace(/<meta[^>]+property=["']og:url["'][^>]*>/gi, '');
+  const here = url.origin + url.pathname + url.search;
+  const tags = `<link rel="canonical" href="${here}"><meta property="og:url" content="${here}">`;
+  return /<head[^>]*>/i.test(clean) ? clean.replace(/<head[^>]*>/i, (m) => m + tags) : tags + clean;
+}
+
 export async function onRequest(context) {
-  const { request } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
+
+  /* our own files, on the hostname that keeps them */
+  if (url.hostname !== PROXIED_HOST) {
+    if (url.hostname === READER_HOST) {
+      const ok = READER_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(p.endsWith('/') ? p : p + '/'));
+      if (!ok) return Response.redirect(url.origin + '/read', 302);
+    }
+    return env.ASSETS.fetch(request);
+  }
   const target = new URL(url.pathname + url.search, ORIGIN);
 
   const headers = new Headers();
@@ -76,6 +108,13 @@ export async function onRequest(context) {
         out.set('location', url.origin + to.pathname + to.search + to.hash);
       }
     } catch { /* a location we cannot read is passed on as it came */ }
+  }
+
+  const html = (out.get('content-type') || '').includes('text/html');
+  if (html && upstream.status === 200) {
+    const text = await upstream.text();
+    out.delete('content-length');
+    return new Response(nameIt(text, url), { status: upstream.status, statusText: upstream.statusText, headers: out });
   }
 
   return new Response(upstream.body, {
