@@ -14,10 +14,11 @@ import { chromium } from 'playwright';
 /* ── the public address ─────────────────────────────────────────────
  *   WWW_PUBLIC=1 node www-read.mjs
  *
- * The front door moved: www.terg.hr now sends a visitor to the page built
- * elsewhere, and keeps the reader and its assets here. That is a rule in
- * Cloudflare, so it is checked from outside — a rule nobody verifies is a story
- * about a rule. No browser: this is four requests and a redirect.
+ * The front door left this repository: www.terg.hr is built from vixenarchi/w3
+ * and answers from its own deployment, while the reader stays here on its own
+ * host. That is a fact about three addresses and one build, so it is checked
+ * from outside, with no browser: what a server sends to somebody who does not
+ * run scripts is exactly what a crawler and a link preview see.
  */
 if (process.env.WWW_PUBLIC === '1') {
   const HOME = 'https://www.terg.hr';
@@ -25,24 +26,39 @@ if (process.env.WWW_PUBLIC === '1') {
   const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
   const get = (p) => fetch(HOME + p, { redirect: 'manual' }).then(async (r) => ({ status: r.status, body: await r.text(), type: r.headers.get('content-type') || '' }));
   const get2 = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.text(), type: r.headers.get('content-type') || '' }; };
+  const title = (body) => (body.match(/<title[^>]*>([^<]*)/) || [, ''])[1];
+  const canonical = (body) => (body.match(/<link[^>]+rel="canonical"[^>]+href="([^"]*)"/) || [, ''])[1];
 
-  /* every route the other site has must answer at our address, with the app in
-   * it — including routes nobody has written yet, which is the point of a proxy */
-  for (const p of ['/', '/news', '/news/why-terg-exists', '/tools', '/team', '/a-route-nobody-built-yet']) {
+  /* every route answers with the app in it, and with its own name — the build
+   * writes one HTML file per route, so a crawler that runs no scripts still
+   * learns which page it is looking at */
+  const ROUTES = ['/', '/tools', '/team', '/news', '/tools/vi-ideas', '/news/why-terg-exists'];
+  const seen = new Set();
+  for (const p of ROUTES) {
     const r = await get(p);
-    ok(r.status === 200 && /id="root"/.test(r.body) && /<title>TERG/.test(r.body),
-      `${p} is served from the real home, at our address (${r.status})`);
+    const t = title(r.body);
+    seen.add(t);
+    ok(r.status === 200 && /id="root"/.test(r.body) && /TERG/.test(t),
+      `${p} is served at our address with its own title (${r.status}, "${t}")`);
+    ok(canonical(r.body) === HOME.replace(/\/$/, '') + p,
+      `${p} names itself as the canonical (${canonical(r.body) || 'none'})`);
   }
+  ok(seen.size === ROUTES.length, `six routes, six titles (${seen.size} distinct)`);
+
+  /* the text, without a script having run: the reason the prerender exists */
+  const article = await get('/news/why-terg-exists');
+  ok(/The tool owes you leaving/.test(article.body), 'the article text is in the HTML, not only in the browser');
+  ok(/og:type" content="article/.test(article.body), 'and it says it is an article');
 
   const home = await get('/');
   const asset = (home.body.match(/\/assets\/[A-Za-z0-9_.-]+\.js/) || [''])[0];
   const js = asset ? await fetch(HOME + asset) : { status: 0, headers: new Headers() };
-  ok(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), `its bundle comes through too (${asset || 'not found'})`);
+  ok(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), `its bundle is served too (${asset || 'not found'})`);
 
   /* the reader's own address: one page, its files, and everything else sent to
    * it — a reader is not a site */
   const RD = 'https://read.terg.hr';
-  const codes = await (await fetch(HOME + '/articles.json')).json().catch(() => []);
+  const codes = await (await fetch(RD + '/articles.json')).json().catch(() => []);
   const code = (codes[0] || {}).code || '';
   const read = await get2(RD + '/read?s=' + code);
   ok(read.status === 200 && read.body.includes('article-body'), 'read.terg.hr serves the reader');

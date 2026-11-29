@@ -116,32 +116,30 @@ The only page on the site that talks to the database is this one, which is why
 `_headers` allows `connect-src` to exactly one host — the project's own — and
 `www-read.mjs` fails the gate if any other host is contacted.
 
-## www.terg.hr is a window onto another host
+## www.terg.hr is built somewhere else
 
-The front door does not live here any more. `functions/[[path]].js` fetches every
-request from `terg.lovable.app` and returns it under our own name, so the address
-bar says `www.terg.hr` while the page, its bundle, its fonts and all of its routes
-— `/`, `/news`, `/news/<slug>`, `/tools`, `/team`, and any route added tomorrow —
-come from there. Nothing is listed and nothing is rewritten per path: a proxy with
-a route table is a table somebody has to maintain.
+The front door is not in this repository. It is a React site with a build step,
+kept at `github.com/vixenarchi/w3` and deployed as its own Cloudflare Pages
+project (`w3`) to `www.terg.hr`. It reads the same Supabase project as everything
+else here: `posts` for the articles, `user_roles` and `has_role()` for who may
+write one (see `20261225000000_www_posts.sql`).
 
-- request headers: the connection ones are dropped and `Host` is set to the real
-  host, because the origin, not us, decides what it is;
-- response headers: `set-cookie`, `cf-ray`, `nel`, `report-to`, `alt-svc` and
-  `x-deployment-id` are dropped — a cookie pinned to a host the visitor never
-  sees is a cookie that lies;
-- a `Location` that would leave our host is rewritten back onto it, because the
-  address is the one thing this project owns outright;
-- a dead upstream is a sentence and a 502, never a stack trace.
+It used to be a transparent proxy instead: `functions/[[path]].js` fetched every
+request from the host the site was edited on and returned it under our own name,
+rewriting canonicals and dropping the headers that described somebody else's
+connection. That was right for as long as the site had no repository of its own.
+The day it got one, the proxy became a second copy of somebody else's deployment,
+so it is gone — and with it the route table it never had.
 
-`terg.hr` still 301s to `www.terg.hr`. Both are checked from outside by
-`WWW_PUBLIC=1 node www-read.mjs` (a gate group): six routes must answer with the
-app in them, the bundle must come through, and the apex must still point at www.
+`terg.hr` still 301s to `www.terg.hr` (a Cloudflare rule, not code). Both are
+checked from outside by `WWW_PUBLIC=1 node www-read.mjs` (a gate group): the
+routes must answer with the app in them, the bundle must come through, every
+route must carry its own `<title>`, and the apex must still point at www.
 
-**What is not served here any more:** the static front page, `news.html`, and the
-marketing pages in this folder. They remain in the repository because you cannot
-test a page that is not here, and because the reader below may get its own
-address; the proxy answers before any of them is reached.
+**What is still served here:** the reader, below. The static front page,
+`news.html` and the marketing pages in this folder are unreachable on our own
+addresses now — they are kept as the thing the local test group walks through,
+and are the first candidates for deletion.
 
 **The reader has its own address: `read.terg.hr`** (a custom domain on the same
 Pages project). On that host the function serves what this deployment actually
