@@ -24,6 +24,7 @@ if (process.env.WWW_PUBLIC === '1') {
   let pass = 0, fail = 0;
   const ok = (c, w) => { c ? pass++ : fail++; console.log(`  ${c ? 'ok  ' : 'FAIL'} ${w}`); };
   const get = (p) => fetch(HOME + p, { redirect: 'manual' }).then(async (r) => ({ status: r.status, body: await r.text(), type: r.headers.get('content-type') || '' }));
+  const get2 = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.text(), type: r.headers.get('content-type') || '' }; };
 
   /* every route the other site has must answer at our address, with the app in
    * it — including routes nobody has written yet, which is the point of a proxy */
@@ -37,6 +38,20 @@ if (process.env.WWW_PUBLIC === '1') {
   const asset = (home.body.match(/\/assets\/[A-Za-z0-9_.-]+\.js/) || [''])[0];
   const js = asset ? await fetch(HOME + asset) : { status: 0, headers: new Headers() };
   ok(js.status === 200 && /javascript/.test(js.headers.get('content-type') || ''), `its bundle comes through too (${asset || 'not found'})`);
+
+  /* the reader's own address: one page, its files, and everything else sent to
+   * it — a reader is not a site */
+  const RD = 'https://read.terg.hr';
+  const codes = await (await fetch(HOME + '/articles.json')).json().catch(() => []);
+  const code = (codes[0] || {}).code || '';
+  const read = await get2(RD + '/read?s=' + code);
+  ok(read.status === 200 && read.body.includes('article-body'), 'read.terg.hr serves the reader');
+  for (const p of ['/', '/news', '/philosophy']) {
+    const r = await fetch(RD + p, { redirect: 'manual' });
+    ok(r.status === 302 && /\/read$/.test(r.headers.get('location') || ''), `read.terg.hr${p} goes to the reader`);
+  }
+  const lib = await fetch(RD + '/lib/md.js');
+  ok(lib.status === 200 && /javascript/.test(lib.headers.get('content-type') || ''), 'and its own script is not swallowed by the redirect');
 
   const apex = await fetch('https://terg.hr/', { redirect: 'manual' });
   ok(apex.status === 301 && /www\.terg\.hr/.test(apex.headers.get('location') || ''), 'the apex still points at www');

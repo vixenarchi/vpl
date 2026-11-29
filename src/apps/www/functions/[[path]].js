@@ -28,7 +28,6 @@ const PROXIED_HOST = 'www.terg.hr';
  * else: a reader is not a site, so every other path on this host goes to it —
  * the note list is on the front door, not here. */
 const READER_HOST = 'read.terg.hr';
-const READER_PATHS = ['/read', '/lib/', '/vendor/', '/fonts/', '/style.css', '/config.local.js', '/articles.json', '/mark.svg', '/og.png', '/robots.txt'];
 
 /* headers about the connection rather than the document */
 const DROP_REQUEST = [
@@ -63,8 +62,17 @@ export async function onRequest(context) {
   /* our own files, on the hostname that keeps them */
   if (url.hostname !== PROXIED_HOST) {
     if (url.hostname === READER_HOST) {
-      const ok = READER_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(p.endsWith('/') ? p : p + '/'));
-      if (!ok) return Response.redirect(url.origin + '/read', 302);
+      /* the reader and its files are whatever this deployment actually has; a
+       * list of them was a list that forgot /read.js on its first try */
+      /* the reader, and the files a page needs: stylesheet, scripts, fonts,
+       * data. A page is not a file, so every other path on this host is sent to
+       * the reader — the marketing pages live on the front door, not here. */
+      const isFile = /\.(css|js|mjs|json|svg|png|woff2?|ico|txt)$/i.test(url.pathname);
+      if (url.pathname.startsWith('/read') || isFile) {
+        const own = await env.ASSETS.fetch(request);
+        if (own.status !== 404) return own;
+      }
+      return Response.redirect(url.origin + '/read', 302);
     }
     return env.ASSETS.fetch(request);
   }

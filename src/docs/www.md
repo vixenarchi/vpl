@@ -143,11 +143,13 @@ marketing pages in this folder. They remain in the repository because you cannot
 test a page that is not here, and because the reader below may get its own
 address; the proxy answers before any of them is reached.
 
-**The reader** (`/read/?s=<code>`, `lib/`, `config.local.js`, `articles.json`)
-still exists in this folder and still opens a shared note against the database —
-it simply has no public address while the whole of `www` is proxied. If it is
-wanted back, it needs one subdomain of its own (`read.terg.hr`), and then the
-proxy should stop answering for it — one line in the function.
+**The reader has its own address: `read.terg.hr`** (a custom domain on the same
+Pages project). On that host the function serves what this deployment actually
+has — `/read`, and any path that ends in a file extension, so the stylesheet,
+scripts, fonts and `articles.json` arrive — and sends every other path to
+`/read`: a reader is not a site, and the marketing pages belong to the front
+door. The list was a list that forgot `/read.js` on its first try, which is why
+the rule is "a file or the reader" and not an enumeration.
 
 **Published notes live in their own account** (`notes@terg.hr`, credentials in
 `~/.config/vpl/content.env`, outside the repository). The suite signs in as the
