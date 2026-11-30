@@ -51,9 +51,15 @@ empty) — so this list is the whole of it:
   any path ending in a file extension are served from this deployment, every
   other path on `read.terg.hr` goes to `/read`. Nothing else is rewritten; the
   proxy that carried `www.terg.hr` is gone.
-- `src/apps/api/functions/` — on `vpl-api`: `_door.js` (who may call the relay),
-  `_limit.js` (how often), `_middleware.js`, `fetch.js` (search/fetch proxy),
-  `vp.js` (redeeming a key or a code). The model key never lives in a tool.
+- `src/apps/api/functions/` — on `vpl-api`: `chat.js` and `search.js` (the relay
+  itself), `fetch.js` (the search proxy), `vp.js` and `vp/[[path]].js` (redeeming a
+  key or a code), and four that are not routes — `_door.js` (who may call),
+  `_limit.js` (how often), `_middleware.js`, `_origins.js`.
+- `src/apps/vn/functions/api/chat.js` — on `vpl`: the assistant inside notes, so
+  the model key never reaches the page.
+- `src/apps/vz/functions/p/[code].js` and `p/[code]/[key].js` — on `vpl-vz`: a
+  published dictionary answers on its own address, and a code that opens nothing
+  says so as JSON.
 - `functions/_lib.js`, `functions/news/[slug].js`, `functions/sitemap.xml.js` — on
   `w3`. An article published a minute ago is already a page with a title, a
   canonical and its text in the HTML; the sitemap merges the build's list with the

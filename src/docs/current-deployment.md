@@ -52,18 +52,34 @@ query preserved.
 
 ## The only code of ours that runs at request time
 
-Cloudflare Pages Functions on `vpl-api`, in `src/apps/api/functions/`:
+Cloudflare **Pages Functions** — files under a `functions/` folder in the app that
+owns them, shipped with that app's deployment. Four projects carry them:
 
-- `_door.js` — who may call the relay at all, decided before any model is named.
-- `_limit.js` — how often, per person and per window.
-- `_middleware.js` — the boundary around both.
-- `fetch.js` — the search and fetch proxy behind "find facts".
-- `vp.js` — redeeming a key or a code, so a key is spent where it is counted.
+**`api.terg.hr` (project `vpl-api`)** — the relay the AI features call:
+
+- `chat.js` — the model call itself; a refusal is quoted in the provider's words.
+- `fetch.js` — the search and fetch proxy behind "find facts". `GET` answers 405 on purpose.
+- `search.js` — the search route of the same relay, also POST only.
+- `vp.js` and `vp/[[path]].js` — redeeming a key or a code, so a key is spent where it is counted.
+- `_door.js`, `_limit.js`, `_middleware.js`, `_origins.js` — not routes: the door (who
+  may call at all), the limit (how often, per person and per window), the boundary
+  around both, and the list of origins allowed to call.
+
+**`vn.terg.hr` (project `vpl`)** — `functions/api/chat.js`, the same door for the
+assistant inside notes, so the key is never in the page.
+
+**`vz.terg.hr` (project `vpl-vz`)** — `functions/p/[code].js` and
+`functions/p/[code]/[key].js`: a published dictionary answers on its own address
+without the app, and a code that opens nothing says so as JSON rather than a stack
+trace.
+
+**`read.terg.hr` (project `vpl-www`)** — `functions/[[path]].js`, the reader's one
+rule (see [`www.md`](www.md)).
 
 Everything else the apps do happens in the browser and in the database. There are
 no standalone Cloudflare Workers (`/workers/scripts` is empty) and no Supabase Edge
-Functions (`functions list` is empty) — so the list above is the whole of our
-server-side code, and the model key never lives in a tool.
+Functions (`functions list` is empty), so those files are the whole of our
+server-side code — and the model key never lives in a tool.
 
 ## The data
 
