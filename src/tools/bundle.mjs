@@ -259,7 +259,10 @@ export async function importBundle({ into = '', files }) {
       if (dirIds.has(walked)) { parentId = dirIds.get(walked); continue; }
       const found = index.get(key(parentId, segment));
       if (found && !found.deleted_at) { dirIds.set(walked, found.id); parentId = found.id; continue; }
-      if (found?.deleted_at) { report.binned++; dirIds.set(walked, found.id); parentId = found.id; continue; }
+      /* A container in the bin blocks the whole branch. Creating children under
+       * it would put notes somewhere nobody can see — the app hides a binned
+       * subtree — so the import stops here and says how many files it left. */
+      if (found?.deleted_at) return { blocked: true };
       const [made] = await rest('/rest/v1/vn_notes?select=id,title,parent_id,deleted_at', {
         method: 'POST', prefer: 'return=representation',
         body: { title: segment, body: '', parent_id: parentId, user_id: who.id },
@@ -270,11 +273,13 @@ export async function importBundle({ into = '', files }) {
       report.dirs++;
       parentId = made.id;
     }
-    return parentId;
+    return { blocked: false, id: parentId };
   };
 
   for (const note of fromFiles(files)) {
-    const parentId = await ensureDir(note.dirs);
+    const place = await ensureDir(note.dirs);
+    if (place.blocked) { report.binned++; continue; }
+    const parentId = place.id;
     const found = index.get(key(parentId, note.title));
     if (found?.deleted_at) { report.binned++; continue; }
     if (found) {

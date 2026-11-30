@@ -136,7 +136,9 @@ export async function onRequestPost({ request }) {
         if (dirIds.has(walked)) { parentId = dirIds.get(walked); continue; }
         const found = index.get(key(parentId, segment));
         if (found) {
-          if (found.deleted_at) report.binned++;
+          /* a container in the bin blocks the branch: its children would be
+           * invisible, because the app hides a binned subtree */
+          if (found.deleted_at) return { blocked: true };
           dirIds.set(walked, found.id);
           parentId = found.id;
           continue;
@@ -150,11 +152,13 @@ export async function onRequestPost({ request }) {
         report.created++; report.dirs++;
         parentId = made.id;
       }
-      return parentId;
+      return { blocked: false, id: parentId };
     };
 
     for (const note of fromFiles(files)) {
-      const parentId = await ensureDir(note.dirs);
+      const place = await ensureDir(note.dirs);
+      if (place.blocked) { report.binned++; continue; }
+      const parentId = place.id;
       const found = index.get(key(parentId, note.title));
       if (found?.deleted_at) { report.binned++; continue; }
       if (found) {

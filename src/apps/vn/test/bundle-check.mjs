@@ -87,6 +87,23 @@ try {
     ok(false, 'the test could not find the note it made to bin');
   }
 
+  /* ── a binned container is not a place to put notes ─────────────────
+   * Its children would be invisible: the app hides a binned subtree. So the
+   * branch is refused, and the files that would have gone there are counted as
+   * skipped rather than quietly written somewhere nobody looks. */
+  const dirRow = (await (await fetch(`${url}/rest/v1/vn_notes?select=id,title&title=eq.sub&deleted_at=is.null`, {
+    headers: { apikey: anon, authorization: `Bearer ${t}` },
+  })).json())[0];
+  ok(!!dirRow, 'the test finds the container it made');
+  await fetch(`${url}/rest/v1/vn_notes?id=eq.${dirRow.id}`, {
+    method: 'PATCH',
+    headers: { apikey: anon, authorization: `Bearer ${t}`, 'content-type': 'application/json', prefer: 'return=minimal' },
+    body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+  });
+  const blocked = await importBundle({ into: root, files });
+  ok(blocked.created === 0 && blocked.binned >= 2,
+    `a binned container blocks its branch (${blocked.created} created, ${blocked.binned} skipped)`);
+
   /* ── clean up: bin the whole test tree, parents after children ────── */
   const rows = await (await fetch(`${url}/rest/v1/vn_notes?select=id,title,parent_id&order=title.desc`, {
     headers: { apikey: anon, authorization: `Bearer ${t}` },
