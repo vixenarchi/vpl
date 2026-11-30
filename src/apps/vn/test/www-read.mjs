@@ -46,8 +46,16 @@ if (process.env.WWW_PUBLIC === '1') {
   ok(seen.size === ROUTES.length, `six routes, six titles (${seen.size} distinct)`);
 
   /* the text, without a script having run: the reason the prerender exists */
+  /* An article exists in the HTML if its title appears in the body as well as in
+   * the head, and if #root holds real words — never a fixed sentence, because an
+   * editor rewrites sentences and a test that quotes one is a test that fails the
+   * next time somebody improves the text. */
   const article = await get('/news/why-terg-exists');
-  ok(/The tool owes you leaving/.test(article.body), 'the article text is in the HTML, not only in the browser');
+  const articleTitle = title(article.body).replace(/ \| TERG$/, '');
+  const rootWords = ((article.body.match(/<div id="root">([\s\S]*?)<\/div>/) || [, ''])[1].replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length);
+  ok(articleTitle.length > 3 && article.body.split(articleTitle).length >= 3,
+    `the article's own words are in the HTML (title appears ${article.body.split(articleTitle).length - 1}×)`);
+  ok(rootWords > 40, `and #root is not empty without a script (${rootWords} words)`);
   ok(/og:type" content="article/.test(article.body), 'and it says it is an article');
 
   const home = await get('/');
