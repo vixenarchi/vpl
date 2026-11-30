@@ -2,7 +2,7 @@
 
 Every line here cost somebody a bug. The format is **rule — why it exists —
 the thing that fails when you break it**. If you are about to change an app and
-you only read one page, this is the page; `src/docs/build-notes.md` has the argument
+you only read one page, this is the page; `src/docs/evolution_history/doc_01_build-notes.md` has the argument
 behind each one, in the order it was had.
 
 Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn/test`

@@ -193,7 +193,7 @@ Backups contain the repository, never `config.local.js`, `agent.env`,
 1. `./src/tools/map.sh` — the generated map of tables, ports and suites.
 2. `./src/tools/stage.sh --check` — the most common silent break.
 3. `src/docs/rules.md` — find the rule you are breaking, then run its proof.
-4. `src/docs/build-notes.md` — grep for the symptom; the argument is in there.
+4. `src/docs/evolution_history/doc_01_build-notes.md` — grep for the symptom; the argument is in there.
 
 ## "Did the e-mail arrive?"
 

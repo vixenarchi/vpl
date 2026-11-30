@@ -1,0 +1,142 @@
+# Current deployment — the eight applications
+
+What exists, where it runs, and who provides each piece. Written 30 November 2026
+and checked against the live system that day: the Cloudflare API for every address,
+the Supabase project's own migrations for every table, and the gate for every
+claim about behaviour.
+
+This page is about the **applications and the relay they talk to**. The front door
+has its own page ([`www.md`](www.md)) and the inventory that includes it is
+[`where-things-run.md`](where-things-run.md).
+
+## The shape
+
+Eight small applications, one signed-in person, one database, one look. Each app
+is a folder of plain files — no framework, no bundler, no build step — deployed as
+its own Cloudflare Pages project and answered on its own subdomain. There is no
+server of ours anywhere: Cloudflare serves the files, Supabase holds the rows, and
+the only code of ours that runs at request time is one relay.
+
+Nothing is installed for a user, and nothing is installed for a developer beyond
+`git`, `node` and `wrangler`.
+
+## The accounts
+
+- **Cloudflare** (free) — the zone `terg.hr`: DNS, certificates, one Pages
+  project per app (eight) and one more for the relay. The addresses are the one
+  thing the project owns outright.
+- **Supabase** (free) — project **vixen**, `ebhrjstllsazywbxnbqt`, West Europe
+  (London). Postgres, row level security, auth, storage.
+- **GitHub** (free) — `vixenarchi/vpl`, public: these applications, their tests and
+  their migrations.
+
+No other service is registered. No VM, no container, no cron, no queue.
+
+## Every address, and what answers it
+
+- **`vn.terg.hr`** — notes: pages, chapters, a bin, sharing, the assistant.
+- **`vi.terg.hr`** — ideas: context → ideate → explore → select → simulate.
+- **`vr.terg.hr`** — requirements: one sheet, rows that are testable sentences.
+- **`vz.terg.hr`** — dictionary: keys and values, publishable at `/p/<code>`.
+- **`vd.terg.hr`** — documents: an editor that writes words, an owner who decides.
+- **`vc.terg.hr`** — compliance: standards, targets, runs, verdicts.
+- **`vp.terg.hr`** — keys and codes: what you spend, who you spend it on.
+- **`va.terg.hr`** — architecture: boxes, arrows, a canvas that becomes a job.
+- **`api.terg.hr`** — the relay the AI features call: a door, a limit, a fetch, and
+  key redemption. `GET /chat` answers 405 by design; it is POST only.
+
+Each app is one Pages project (`vpl`, `vpl-vi`, `vpl-vr`, `vpl-vz`, `vpl-vd`,
+`vpl-vc`, `vpl-vp`, `vpl-va`) plus one for the relay (`vpl-api`). `terg.hr` itself
+serves no page: a Cloudflare redirect rule sends it to the front door, path and
+query preserved.
+
+## The only code of ours that runs at request time
+
+Cloudflare Pages Functions on `vpl-api`, in `src/apps/api/functions/`:
+
+- `_door.js` — who may call the relay at all, decided before any model is named.
+- `_limit.js` — how often, per person and per window.
+- `_middleware.js` — the boundary around both.
+- `fetch.js` — the search and fetch proxy behind "find facts".
+- `vp.js` — redeeming a key or a code, so a key is spent where it is counted.
+
+Everything else the apps do happens in the browser and in the database. There are
+no standalone Cloudflare Workers (`/workers/scripts` is empty) and no Supabase Edge
+Functions (`functions list` is empty) — so the list above is the whole of our
+server-side code, and the model key never lives in a tool.
+
+## The data
+
+**38 tables in one Postgres database**, one set per app, all reached through
+PostgREST:
+
+- notes — `notes`, `note_shares`
+- ideas — `vi_ideas`, `vi_shares`
+- requirements — `vr_projects`, `vr_reqs`, `vr_terms`, `vr_themes`, `vr_vocab`, `vr_log`, `vr_shares`
+- dictionary — `vz_projects`, `vz_pairs`, `vz_shares`
+- documents — `vd_projects`, `vd_artifacts`, `vd_outputs`, `vd_runs`, `vd_shares`
+- compliance — `vc_projects`, `vc_standards`, `vc_targets`, `vc_artifacts`, `vc_outputs`, `vc_runs`, `vc_shares`
+- keys and codes — `vp_keys`, `vp_codes`, `vp_charges`
+- architecture — `va_projects`, `va_artifacts`, `va_jobs`, `va_outputs`, `va_runs`, `va_shares`
+- shared by the shell — `user_roles`, `vpl_ai`
+
+**235 row level security policies** and **75 numbered migrations**: a policy is a
+row permission, never a column, and a policy that changes is dropped before the new
+one is written, because policies are OR'd and an old one left in place silently
+widens the new one.
+
+**About ninety SQL functions**, and they are where the rules live rather than in
+the browser: share codes (`vn_read_share`, `vz_read_share`), ownership
+(`*_decisions_are_the_owners`, `vpl_owner_is_not_a_field`), guard triggers
+(`vp_keys_guard`, `vp_codes_guard`, `va_jobs_guard`, `va_a_finished_job_is_a_record`),
+and account operations (`vpl_delete_my_account`).
+
+**Five storage buckets**: `vr-files`, `vd-files`, `vc-files`, `va-files` and — for
+the front door's article figures — `article-figures`.
+
+## The account
+
+One person, one account, eight apps. Email and password, plus Google, which the
+project has configured; confirmation mail is off. Roles are a row in `user_roles`
+read through `has_role()`: a verified `@terg.hr` address is granted admin by a
+trigger on `auth.users`, and every other editor is written down by name in a
+migration rather than granted quietly.
+
+A password can be changed from the `you` tab of any app (`updateUser`, proved in
+`password-check.mjs`: the old password stops working, the new one signs in
+everywhere). Deleting the account lives in `vn` only, because only `vn` owns it.
+
+## Deploying
+
+```bash
+PORT=8102 ./src/serve vn      # one app, locally, no cache
+./src/deploy vn               # one Pages project, one custom domain
+./src/deploy                  # all of them
+```
+
+Each app carries `config.local.js` with the project URL and the publishable key —
+public by design, because the lock is row level security. The migrations are
+pushed from `src/supabase` (`supabase db push`), and the filename is the date, so
+the order is the history.
+
+## What is checked
+
+`./src/tools/test-all.sh` — **29 groups, 57 suites**, four lanes, about eight
+minutes: every app walked like a person, the shared shell in all eight, sharing and
+authorisation with two roles and a stranger, the relay's door and limits, the
+password change, secrets over every commit, and the public addresses. A group that
+exits `78` counts as skipped, and a skip is not a pass.
+
+Also `./src/tools/stage.sh --check` (is every app carrying the current shell?) and
+`./src/tools/secrets-check.sh` (gitleaks over every commit, every file).
+
+## What is deliberately absent
+
+No analytics, no beacon, no cookie banner, no third-party script, no font CDN.
+No realtime subscriptions. No server of ours to patch, no queue to drain, no
+cache to warm. Nothing in the eight applications talks to a host other than its
+own and the database, and the gate fails if one starts to.
+
+Read next: [`rules.md`](rules.md) for why the code is shaped this way,
+[`cookbook.md`](cookbook.md) for the recipes, [`api.md`](api.md) for working
+without a browser, and [`next.md`](next.md) for what is not done.

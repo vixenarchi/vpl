@@ -174,7 +174,7 @@ Never push the dump: it creates tables without `if not exists`.
 
 ## Where the knowledge is
 
-- **`src/docs/state.md`** — where the house stands: what exists, the numbers the gate
+- **`src/docs/current-deployment.md`** — where the house stands: what exists, the numbers the gate
   proves, what is closed, what is open. Read this one first after a break.
 - **`src/docs/reminders.md`** — the practical memory: where the hidden things live,
   the traps that cost time, and what to run in ten minutes.
@@ -189,7 +189,7 @@ Never push the dump: it creates tables without `if not exists`.
 - `src/docs/rules.md` — the index: rule, why, which test proves it.
 - `src/docs/cookbook.md` — recipes: add a table, add a tab, add an app, add a bin.
 - `src/docs/<app>.md` — what each app is, and what it deliberately is not.
-- `src/docs/build-notes.md` — the chronology and the arguments behind decisions.
+- `src/docs/evolution_history/doc_01_build-notes.md` — the chronology and the arguments behind decisions.
   Good for *why*, too long for *what*.
 - `src/docs/security.md` — the four high findings, what fixed them, what is open.
 - `src/prompts/` — three ready prompts for an assistant picking this up cold.

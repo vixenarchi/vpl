@@ -1,7 +1,7 @@
 # Reminders — what a future me needs, that nothing else records
 
 Not rules (those are `src/docs/rules.md`, each with a test). Not the layout (that is
-`src/docs/state.md`). This is the practical memory: where the hidden things live, what
+`src/docs/current-deployment.md`). This is the practical memory: where the hidden things live, what
 bites on this machine, and what to run when there are only ten minutes.
 
 ## Where things live

@@ -107,7 +107,7 @@ done
 
 echo
 echo "the documents that hold the state of the house"
-for f in src/docs/state.md src/docs/reminders.md src/docs/www.md src/docs/next.md src/docs/rules.md; do
+for f in src/docs/current-deployment.md src/docs/reminders.md src/docs/www.md src/docs/next.md src/docs/rules.md; do
   [ -f "$f" ] && printf '  %-22s %s\n' "$f" "$(sed -n 's/^# //p' "$f" | head -1)"
 done
 

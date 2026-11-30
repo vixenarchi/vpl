@@ -66,7 +66,7 @@ Publish one app: `./src/deploy vn` (Cloudflare Pages, one project per app, one c
 ## Do not trust it — check it
 
 ```bash
-./src/tools/test-all.sh          # 58 groups, ~7 minutes, four lanes
+./src/tools/test-all.sh          # 29 groups, 57 suites, ~8 minutes, four lanes
 ./src/tools/stage.sh --check     # is every app carrying the current shell?
 ./src/tools/secrets-check.sh     # every commit, every file: no key in the history
 ```
@@ -81,7 +81,7 @@ The suite needs two accounts of your own project (`VPL_EMAIL` / `VPL_PASS`), and
 | the funnel with a model in it: bubble before field, refusals quoted, a dead relay named | `vi-flow` |
 | who may do what: six apps × two roles × a stranger | `authz-matrix`, `authz-confirm` |
 | the door, the policy, the redirect walk, the bound | `door-check`, `csp-check`, `fetch-check` |
-| no key in 128 commits | `secrets-check` |
+| no key in any commit, in any file | `secrets-check` |
 
 ---
 
@@ -104,10 +104,12 @@ Every rule that has cost somebody a bug is in **[`src/docs/rules.md`](src/docs/r
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | the page an assistant should read first: three commands, ten rules that bite, where things live |
 | [`src/docs/start-here.md`](src/docs/start-here.md) | the tour, in the order the suite was built |
-| [`src/docs/specification.md`](src/docs/specification.md) | the whole shape: tables, permissions, windows, refusal counts |
+| [`src/docs/current-deployment.md`](src/docs/current-deployment.md) | what exists and where it runs: every address, every table, every provider |
+| [`src/docs/where-things-run.md`](src/docs/where-things-run.md) | the same inventory including the front door and what is still the editor's |
 | [`src/docs/cookbook.md`](src/docs/cookbook.md) | recipes: run one app, add a table, add a bin, add a ninth app, deploy, back up |
 | [`src/docs/api.md`](src/docs/api.md) | the way an agent works without a browser: `src/tools/vpl-api.mjs` and the five MCP tools |
-| [`src/docs/state.md`](src/docs/state.md) | what is done, what is open, and what the gate actually checks |
+| [`src/docs/rules.md`](src/docs/rules.md) | every rule that cost somebody a bug, with the test that proves it |
+| [`src/docs/evolution_history/`](src/docs/evolution_history/README.md) | the working papers: the journal, the day-one specification, the drift list |
 
 An agent can pick this up as it stands: `src/skills/vpl-notes` (a note, its body, a share) and `src/skills/vpl-apps` (a project, its rows, a share) are two skills with working scripts, and `src/tools/vpl-mcp.mjs` is the same surface over MCP.
 

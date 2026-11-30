@@ -1,6 +1,6 @@
 # What comes after the code
 
-The suite is built and green (`src/docs/state.md`). The person's next phase is not
+The suite is built and green (`src/docs/current-deployment.md`). The person's next phase is not
 code: it is **marketing, design, a pitch, and a business model**, and this page
 exists so that the work does not get lost in a context change.
 
@@ -55,7 +55,7 @@ These are properties of the thing as built, not aspirations:
 
 - **`w3`** — the generator that turns `vn` notes into a published page with a
   menu, a stored skeleton and CSS, and a modern markdown reader. The person's own
-  description is in `src/docs/w3.md`; three questions there are still open. It is a
+  description is in `src/docs/evolution_history/doc_05_site-generator-proposal.md`; three questions there are still open. It is a
   *product*, not a marketing task, so it waits.
 - **Key-value configuration** instead of a model key in `localStorage`.
 - **The server-side key store** (a day of work, ends "zero servers").
@@ -68,5 +68,5 @@ These are properties of the thing as built, not aspirations:
   app), what it costs to run, and what the ask is.
 - `src/docs/pricing.md` — free / paid line, what is metered, what is never metered
   (privacy is not a tier).
-- Keep **`src/docs/state.md`** updated when the product changes, so the pitch never
+- Keep **`src/docs/current-deployment.md`** updated when the product changes, so the pitch never
   describes a version that no longer exists.

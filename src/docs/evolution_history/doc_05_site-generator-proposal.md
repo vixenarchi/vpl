@@ -1,7 +1,12 @@
 # w3 — a site from a description
 
-*Proposed, not built. Written so that the first slice can be argued about before it
-is code.*
+*Proposed, not built, and not the plan any more. Kept because the argument in it
+(prose needs a title per page and an order, nothing else) still describes what the
+front door turned out to be.*
+
+**Naming note, added 30 November 2026:** the repository `vixenarchi/w3` now holds
+the front door's React source — the site this proposal was meant to generate. If
+the generator is ever built it needs another name; `w3` is taken by a site.
 
 `terg.hr` is hand-written HTML in a folder that is not in this repository. It
 should be generated, by us, with the same engine the other eight use — and then

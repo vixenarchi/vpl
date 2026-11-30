@@ -4,7 +4,7 @@ For a person — or a model — who arrives with no context. Read this, then
 `README.md`, then the one app you were asked to touch. Everything below was true
 on 27 Nov 2026 and is checked by the tests named at the end.
 
-**Three documents to read in order, if you have five minutes:** `src/docs/state.md`
+**Three documents to read in order, if you have five minutes:** `src/docs/current-deployment.md`
 (what exists and the numbers that prove it), `src/docs/reminders.md` (where the
 hidden things live and what bites), `src/docs/rules.md` (the rules, each with the
 test that holds it).
@@ -78,10 +78,10 @@ in `vi`.
 - `src/docs/settings.md` — the one settings dialog: five tabs, test/forget/save, the
   themes, and the three auth bugs it uncovered (a JWT fragment, two tabs sharing
   a session, a logout that left a token behind)
-- `src/docs/unify.md` — the bar, gate texts and share dialog, written down as one
+- `src/docs/evolution_history/doc_04_unification-list.md` — the bar, gate texts and share dialog, written down as one
   unification job for later (settings moved out of it and is done)
-- `src/docs/build-notes.md` — why v2 exists, the gotchas, where Google's redirect URL lives
-- `src/docs/specification.md` — the 0-architecture this is built against
+- `src/docs/evolution_history/doc_01_build-notes.md` — why v2 exists, the gotchas, where Google's redirect URL lives
+- `src/docs/evolution_history/doc_03_specification-day-one.md` — the 0-architecture this is built against
 - `src/docs/configure.md` — every value you can set, what it defaults to, and the two
   things everybody forgets (the proxy's origin list, Supabase's redirect urls)
 
@@ -232,7 +232,7 @@ Two things, both on the same pattern and neither a new architecture:
   deployed `app.js` is checked for the code that was just written.
 - Google sign-in: the button reaches Google with
   `redirect_uri=…supabase.co/auth/v1/callback` and the authorize call carries
-  `redirect_to` = the app's own origin (see `src/docs/build-notes.md`).
+  `redirect_to` = the app's own origin (see `src/docs/evolution_history/doc_01_build-notes.md`).
 - Models: `gemini-3.1-flash-lite` (default), NVIDIA `nemotron-3.5-bolt-e4b` (fast,
   thin), `nemotron-3.5-lightning` (good prose, careless arithmetic),
   `mistral-large-4-1t` (over a minute — unusable). Findings are in the `vn` note
