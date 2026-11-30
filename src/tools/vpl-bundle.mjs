@@ -22,7 +22,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { unzip, zip, zipFromDir, importBundle, exportTree } from './bundle.mjs';
+import { unzip, zip, zipFromDir, importBundle, exportTree, me } from './bundle.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const arg = (name, fallback = '') => {
@@ -39,14 +39,28 @@ const usage = `vpl-bundle — markdown in, a tree of notes out
 
   --into / --from take a note id or a title (case does not matter); omit them to
   work at the top level. export without --out prints the file list only.
+  --as <email> refuses to run if the cached session is somebody else.
 `;
 
 const die = (m) => { console.error('vpl-bundle: ' + m); process.exit(2); };
+
+/* Whose notes these are is not a detail. The cached session is one file for the
+ * whole machine, so a tool that signed in earlier — a test, an agent — can still
+ * be holding it, and an import would then write into the wrong person's notes and
+ * look like it did nothing. Say who, and let the caller insist with --as. */
+async function who(mustBe) {
+  const whoAmI = await me();
+  if (mustBe && whoAmI.email.toLowerCase() !== String(mustBe).toLowerCase())
+    die(`signed in as ${whoAmI.email}, not ${mustBe} — sign in as that person first (vpl-notes login)`);
+  console.log(`as ${whoAmI.email}`);
+  return whoAmI;
+}
 
 try {
   if (cmd === 'import') {
     const source = positional[0];
     if (!source) die(usage);
+    await who(arg('as'));
     const files = source.endsWith('.zip')
       ? unzip(readFileSync(source))
       : zipFromDir(source);
@@ -57,6 +71,7 @@ try {
     console.log(`  ${report.updated} updated, ${report.unchanged} unchanged`);
     if (report.binned) console.log(`  ${report.binned} skipped: in the bin, and an import does not resurrect`);
   } else if (cmd === 'export') {
+    await who(arg('as'));
     const { files } = await exportTree({ from: arg('from') });
     if (!files.length) die('nothing to export: that note has no notes under it');
     const out = arg('out');
@@ -66,6 +81,7 @@ try {
     }
     for (const f of files) console.log(`  ${f.path}  (${f.body.length} chars)`);
   } else if (cmd === 'paths') {
+    await who(arg('as'));
     const { files } = await exportTree({ from: arg('from') });
     for (const f of files) console.log(f.path);
     console.log(`${files.length} file(s)`);
