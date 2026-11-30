@@ -143,11 +143,37 @@ export async function cleanHtml(html) {
    * (font-weight, font-style) can be turned into real tags below; every style
    * attribute is removed again before the html is handed back. */
   const safe = purify.sanitize(String(html || ''), {
-    ALLOWED_TAGS: [...Object.keys(KEEP).map((t) => t.toLowerCase()), 'span', 'font', 'u'],
+    /* table tags are let through the sanitiser only so the flattening below can
+     * read the rows; they never reach the editor, which has no table in it */
+    ALLOWED_TAGS: [...Object.keys(KEEP).map((t) => t.toLowerCase()), 'span', 'font', 'u',
+      'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption'],
     ALLOWED_ATTR: ['href', 'style'],
   });
   const box = document.createElement('div');
   box.innerHTML = safe;
+
+  /* A table has no home in this editor: the alphabet is a note, not a sheet, and
+   * the sanitiser above has already thrown the table tags away. Flattening what is
+   * left by textContent is how a pasted table used to arrive as one run-on
+   * paragraph — "remove | signs in the text" — with every cell welded to its
+   * neighbour. One line per row, cells separated by a pipe, keeps the words and
+   * the shape, and the row order is the table's own. */
+  for (const table of [...box.querySelectorAll('table')]) {
+    const lines = [];
+    for (const row of [...table.querySelectorAll('tr')]) {
+      const cells = [...row.querySelectorAll('th, td')]
+        .map((c) => (c.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter((c, i, all) => c || i < all.length - 1); // keep empty middles, drop trailing air
+      if (cells.length) lines.push(cells.join(' | '));
+    }
+    const frag = document.createDocumentFragment();
+    for (const line of lines) {
+      const p = document.createElement('p');
+      p.textContent = line;
+      frag.append(p);
+    }
+    table.replaceWith(frag);
+  }
 
   /* rewrite to the editor's own alphabet; anything unknown keeps its words */
   const walk = (node) => {
@@ -180,8 +206,11 @@ export async function cleanHtml(html) {
 
       const want = KEEP[child.tagName];
       if (!want) {
-        const text = document.createTextNode(child.textContent || '');
-        child.replaceWith(text);
+        /* Unwrap, never collapse. `textContent` welded an element's children into
+         * one run of words: two paragraphs from a renderer came out as one, and a
+         * table row as a single lump. The words are the same either way — the
+         * difference is whether the reader can still see where one ended. */
+        child.replaceWith(...child.childNodes);
         continue;
       }
       const next = document.createElement(want);

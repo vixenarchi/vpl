@@ -213,6 +213,8 @@ run "settings" ./src/tools/test-settings.sh
 # actually take, in vn and in an app that does not own the account
 # a folder of markdown into the notes and back: the shape has to survive the trip
 run "bundle" node src/apps/vn/test/bundle-check.mjs
+# a table pasted from a chat used to arrive as one run-on paragraph
+run "paste" node src/apps/vn/test/paste-check.mjs
 run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE_URL="http://127.0.0.1:${PORT[vn]}" VPL_OTHER_URL="http://127.0.0.1:${PORT[vi]}" node src/apps/vn/test/password-check.mjs
 # the front door and the reader: a page of words, and one shared note shown as an
 # article. Runs against a local copy of the site, staged the same way it deploys.
