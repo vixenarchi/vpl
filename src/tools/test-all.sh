@@ -209,6 +209,9 @@ else
   run "chrome (all eight)" ./src/tools/test-chrome.sh
 fi
 run "settings" ./src/tools/test-settings.sh
+# the one thing in that dialog nobody had tried: a password change that has to
+# actually take, in vn and in an app that does not own the account
+run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE_URL="http://127.0.0.1:${PORT[vn]}" VPL_OTHER_URL="http://127.0.0.1:${PORT[vi]}" node src/apps/vn/test/password-check.mjs
 # the front door and the reader: a page of words, and one shared note shown as an
 # article. Runs against a local copy of the site, staged the same way it deploys.
 run "www · the door and the reader" env WWW_URL="${WWW_URL:-http://127.0.0.1:${PORT[www]}}" node src/apps/vn/test/www-read.mjs
