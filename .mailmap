@@ -1,0 +1,22 @@
+# One person, one row in the contributors list
+#
+# This repository is built by a person and by agents on the same machine, so the
+# history carries several identities: a placeholder address from before the email
+# privacy setting existed, a domain address for the project's own tools, and the
+# machine accounts that agents commit as. Git and GitHub would show each of them
+# as a separate stranger.
+#
+# A mailmap does not rewrite history — the commits keep their own bytes, and the
+# one line that leaked a real address still leaks it in the objects. What it does
+# is decide how those bytes are *labelled* in a log, a blame, and the contributors
+# page, which is the part anybody actually reads.
+#
+# Rule from 30 November 2026: no personal address in a commit, ever. A human
+# commits as the account's `users.noreply.github.com` address, an agent as its own
+# machine identity, and the project's own tools as the domain address.
+
+Vladimir Ergovic <21042008+vergovic@users.noreply.github.com> Vladimir Ergovic <vergovic@example.com>
+Vladimir Ergovic <21042008+vergovic@users.noreply.github.com> Vladimir Ergovic <vladimir.ergovic@gmail.com>
+Vixen Archi <349274432+vixenarchi@users.noreply.github.com> Terg <req@terg.hr>
+Vixen Archi <349274432+vixenarchi@users.noreply.github.com> vpl <vpl@terg.hr>
+Vixen Archi <349274432+vixenarchi@users.noreply.github.com> Vixen Archi <vixenarchi@terg.hr>
