@@ -1,5 +1,11 @@
 # Where the house stands — 27 November 2026
 
+**Update, 30 November 2026:** the front door (`www.terg.hr`) is now built from its
+own repository (`vixenarchi/w3`), reads this project's database, and its articles
+are rendered at the edge. The inventory of addresses, providers and what runs
+where is `src/docs/where-things-run.md`; this page is the state of the eight
+applications.
+
 A snapshot written so that somebody who has only this repository can pick the
 work up. Everything here is checked by a command, and the command is named.
 Nothing here is a plan; the plan is `src/docs/next.md`.
