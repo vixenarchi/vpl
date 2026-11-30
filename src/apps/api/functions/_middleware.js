@@ -22,6 +22,8 @@ const LIMITS = {
   '/search': { limit: 20, maxBytes: 16 * 1024 },
   '/fetch': { limit: 30, maxBytes: 8 * 1024 },
   '/vp': { limit: 60, maxBytes: 1024 * 1024 },
+  /* a bundle is a folder of markdown: many notes, still no files */
+  '/bundle': { limit: 30, maxBytes: 4 * 1024 * 1024 },
 };
 
 export async function onRequest({ request, next }) {
@@ -33,9 +35,15 @@ export async function onRequest({ request, next }) {
   const { limit, maxBytes } = LIMITS[route];
 
   /* the door's own manners: also checked inside each function, so a door is
-   * safe when it is imported by a test or by another worker */
-  const early = refusal(request, { route, maxBytes });
-  if (early) return early;
+   * safe when it is imported by a test or by another worker.
+   *
+   * `/bundle` also answers GET, because an export is a read: it has no body to
+   * forward and nothing to unpack, so the POST-only rule would refuse the half of
+   * the loop that costs the least. */
+  if (!(route === '/bundle' && request.method === 'GET')) {
+    const early = refusal(request, { route, maxBytes });
+    if (early) return early;
+  }
 
   const gate = await take(globalThis.caches?.default, request, { route, limit, window: 60 });
   if (!gate.ok) return tooMany(request, gate.retryAfter);

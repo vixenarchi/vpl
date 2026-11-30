@@ -1,0 +1,120 @@
+/* bundle — a folder of markdown into the notes, and back out again.
+ *
+ *   node bundle-check.mjs                      # the local database, vn's account
+ *
+ * The claim being tested is round-trip fidelity: what comes out has to be what
+ * went in, in the same shape, and importing twice must not double anything. So
+ * this suite builds a small folder, puts it below a note it makes, exports that
+ * note, compares the two byte for byte, re-imports and expects "unchanged", then
+ * bins everything it made.
+ *
+ * It also checks the two rules that protect a person's notes: a note in the bin is
+ * not resurrected by an import, and a container is a container (no note is created
+ * for a directory that is already there).
+ */
+import { zip, unzip, zipFromDir, fromFiles, toFiles, importBundle, exportTree, site, token, me } from '../../../tools/bundle.mjs';
+import { writeFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+let pass = 0; let fail = 0;
+const ok = (c, what) => { if (c) { pass++; console.log('  ok   ' + what); } else { fail++; console.log('  FAIL ' + what); } };
+
+const stamp = Date.now().toString(36);
+const root = `zz bundle ${stamp}`;
+const work = mkdtempSync(path.join(tmpdir(), 'vpl-bundle-'));
+const made = [];
+
+try {
+  /* ── a folder worth importing ─────────────────────────────────────── */
+  mkdirSync(path.join(work, 'sub', 'deep'), { recursive: true });
+  writeFileSync(path.join(work, 'alpha.md'), '# Alpha\n\nfirst file\n');
+  writeFileSync(path.join(work, 'sub', 'beta.md'), '# Beta\n\nsecond file\n');
+  writeFileSync(path.join(work, 'sub', 'deep', 'gamma.md'), '# Gamma\n\ndeep file\n');
+  const files = zipFromDir(work);
+  ok(files.length === 3 && files.every((f) => f.path.endsWith('.md')),
+    `a folder of markdown reads as ${files.length} files`);
+
+  /* ── a zip is a zip ───────────────────────────────────────────────── */
+  const roundZipped = unzip(zip(files));
+  ok(JSON.stringify(roundZipped.map((f) => f.path)) === JSON.stringify(files.map((f) => f.path))
+    && roundZipped.every((f, i) => f.body === files[i].body), 'zip and unzip keep both the paths and the bytes');
+
+  /* ── the mapping, on its own ──────────────────────────────────────── */
+  const mapped = fromFiles(files);
+  ok(mapped.length === 3 && mapped[1].dirs.join('/') === 'sub' && mapped[1].title === 'beta',
+    'a path becomes directories plus a title without its extension');
+
+  /* ── into a note of its own ───────────────────────────────────────── */
+  const who = await me();
+  const parent = await importBundle({ into: '', files: [{ path: `${root}.md`, body: 'the bundle lives here' }] });
+  ok(parent.created === 1, 'the test makes the note the bundle goes into');
+  const below = await importBundle({ into: root, files });
+  made.push(root);
+  ok(below.created === 5, `importing creates five notes: three files and two containers (${below.created})`);
+  ok(below.dirs === 2, 'and says which of them were containers');
+
+  /* ── twice is the same as once ────────────────────────────────────── */
+  const again = await importBundle({ into: root, files });
+  ok(again.created === 0 && again.updated === 0 && again.unchanged === 3,
+    `re-importing changes nothing (${again.created} new, ${again.updated} updated, ${again.unchanged} unchanged)`);
+
+  /* ── and back out, identical ──────────────────────────────────────── */
+  const out = await exportTree({ from: root });
+  ok(out.files.length === 3, `exporting gives three files back (${out.files.length})`);
+  const pairs = out.files.map((f) => [f.path, f.body]);
+  const expected = files.map((f) => [f.path, f.body]).sort();
+  ok(JSON.stringify(pairs.slice().sort()) === JSON.stringify(expected),
+    'the same paths and the same words, byte for byte');
+
+  /* ── a binned note stays binned ───────────────────────────────────── */
+  const { url, anon } = await site();
+  const t = await token();
+  const hit = await (await fetch(`${url}/rest/v1/vn_notes?select=id&title=eq.beta&deleted_at=is.null`, {
+    headers: { apikey: anon, authorization: `Bearer ${t}` },
+  })).json();
+  const beta = hit[0];
+  if (beta) {
+    await fetch(`${url}/rest/v1/vn_notes?id=eq.${beta.id}`, {
+      method: 'PATCH',
+      headers: { apikey: anon, authorization: `Bearer ${t}`, 'content-type': 'application/json', prefer: 'return=minimal' },
+      body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+    });
+    const afterBin = await importBundle({ into: root, files });
+    ok(afterBin.binned >= 1 && afterBin.created === 0,
+      `a binned note is left in the bin (${afterBin.binned} skipped)`);
+  } else {
+    ok(false, 'the test could not find the note it made to bin');
+  }
+
+  /* ── clean up: bin the whole test tree, parents after children ────── */
+  const rows = await (await fetch(`${url}/rest/v1/vn_notes?select=id,title,parent_id&order=title.desc`, {
+    headers: { apikey: anon, authorization: `Bearer ${t}` },
+  })).json();
+  const byParent = new Map();
+  for (const r of rows) {
+    const k = r.parent_id || 'root';
+    if (!byParent.has(k)) byParent.set(k, []);
+    byParent.get(k).push(r);
+  }
+  const top = rows.find((r) => r.title === root && !r.parent_id);
+  const binned = [];
+  const walk = async (id) => {
+    for (const child of byParent.get(id) || []) await walk(child.id);
+    await fetch(`${url}/rest/v1/vn_notes?title=eq.${encodeURIComponent('')}&id=eq.${id}`, { headers: {} }).catch(() => {});
+    const r = await fetch(`${url}/rest/v1/vn_notes?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: { apikey: anon, authorization: `Bearer ${t}`, 'content-type': 'application/json', prefer: 'return=minimal' },
+      body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+    });
+    binned.push(r.status);
+  };
+  if (top) await walk(top.id);
+  ok(binned.length >= 6 && binned.every((s) => s === 204), `the test bins the ${binned.length} notes it made`);
+  ok(who.email?.endsWith('@terg.hr') === true, `and it ran as ${who.email}`);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+
+console.log(`\nbundle: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

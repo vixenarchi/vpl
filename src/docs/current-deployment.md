@@ -61,6 +61,10 @@ owns them, shipped with that app's deployment. Four projects carry them:
 - `fetch.js` — the search and fetch proxy behind "find facts". `GET` answers 405 on purpose.
 - `search.js` — the search route of the same relay, also POST only.
 - `vp.js` and `vp/[[path]].js` — redeeming a key or a code, so a key is spent where it is counted.
+- `bundle.js` — a folder of markdown in and out of the notes (`POST /bundle`, `GET /bundle?from=`).
+  The zip never reaches the edge: the caller unpacks it and sends paths and bodies, because a
+  hundred files is more CPU than a Worker is given. The route runs as the caller, carries no key of
+  its own, and never resurrects a binned note.
 - `_door.js`, `_limit.js`, `_middleware.js`, `_origins.js` — not routes: the door (who
   may call at all), the limit (how often, per person and per window), the boundary
   around both, and the list of origins allowed to call.

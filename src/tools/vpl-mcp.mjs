@@ -162,6 +162,39 @@ const TOOLS = [
   },
 ];
 
+/* The bundle tools are the one pair that does more than forward a request: a
+ * folder of markdown becomes a tree of notes and back. The mapping and the writes
+ * live in src/tools/bundle.mjs, which is also what the command-line tool runs, so
+ * there is one implementation of the shape rather than two. */
+export const BUNDLE_TOOLS = [
+  {
+    name: 'notes_import_bundle',
+    description: 'Import a folder of markdown into the notes: one .md file is one note titled with its file name, '
+      + 'a directory is a container note. Send "into" to place the whole folder below an existing note (its id or its '
+      + 'title), or leave it out to put it at the top level. Re-running updates notes with the same title under the same '
+      + 'parent and never resurrects a binned one.',
+    inputSchema: {
+      type: 'object', required: ['notes'],
+      properties: {
+        into: { type: 'string', description: 'note id or title to import below; omit for the top level' },
+        notes: {
+          type: 'array',
+          description: 'the files: [{ path: "docs/api.md", body: "# api\n…" }]',
+          items: { type: 'object', required: ['path', 'body'], properties: { path: { type: 'string' }, body: { type: 'string' } } },
+        },
+      },
+    },
+  },
+  {
+    name: 'notes_export_bundle',
+    description: 'Export the notes as a folder of markdown. Send "from" (note id or title) to export the contents of '
+      + 'that note, or omit it for the whole tree. Returns both the tree and the flat file list the same import reads.',
+    inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'note id or title; omit for the whole tree' } } },
+  },
+];
+
+TOOLS.push(...BUNDLE_TOOLS);
+
 const need = (filter, method) => {
   if (!filter || !filter.includes('=')) throw new Error(`a ${method} without a filter writes every row — give one, e.g. id=eq.<uuid>`);
 };
@@ -219,6 +252,16 @@ async function run(name, a = {}) {
       throw new Error('method must be insert, update or delete');
     }
     case 'vpl_rpc': return await call(`/rest/v1/rpc/${a.fn}`, { method: 'POST', body: a.args ?? {} });
+    case 'notes_import_bundle': {
+      const { importBundle } = await import('./bundle.mjs');
+      if (!Array.isArray(a.notes) || !a.notes.length) throw new Error('nothing to import: send notes: [{ path, body }]');
+      return await importBundle({ into: a.into || '', files: a.notes });
+    }
+    case 'notes_export_bundle': {
+      const { exportTree } = await import('./bundle.mjs');
+      const { tree, files } = await exportTree({ from: a.from || '' });
+      return { files, tree };
+    }
     default: throw new Error(`no tool called ${name}`);
   }
 }

@@ -345,3 +345,45 @@ in a shell is enough for both — and signing out is deleting that file.
 
 `node src/tools/vpl-mcp.mjs --tools` prints the list without speaking the protocol,
 which is the quickest way to see what an agent will be offered.
+
+## A folder of markdown, in and out
+
+Two tools and one route carry a folder of notes both ways. The unit is one `.md`
+file per note; the title is the file name without its extension; a directory is a
+container note, so the shape of the folder is the shape of the tree:
+
+```
+docs/
+  api.md          →  note "api"        inside container "docs"
+  vn/
+    notes.md      →  note "notes"      inside container "vn" inside container "docs"
+```
+
+- **`notes_import_bundle`** — `{ into?, notes: [{ path, body }] }`. `into` is a note
+  id or title to place the whole folder below; leave it out for the top level.
+  Re-running updates notes with the same title under the same parent, and a note
+  somebody binned stays in the bin.
+- **`notes_export_bundle`** — `{ from? }` returns `{ files, tree }`, the same shape
+  the import reads. Exporting *from* a note gives that note's contents, never the
+  note itself, so a folder called `sub` imported below `sub` cannot grow a
+  `sub/sub` on every trip.
+- **`POST /bundle`** and **`GET /bundle?from=`** — the same two operations over
+  HTTP on `api.terg.hr`, counted by the same bound as the other doors. The route
+  runs as the caller: send `apikey` and `Authorization: Bearer <token>`, and row
+  level security answers the rest. It carries no key of its own.
+
+The zip itself never reaches Cloudflare: unpacking a hundred files costs more CPU
+than a Worker is given on the free plan, so the caller unpacks — the browser, or
+this shell tool:
+
+```bash
+node src/tools/vpl-bundle.mjs import docs.zip --into "TERG docs"
+node src/tools/vpl-bundle.mjs import ./src/docs
+node src/tools/vpl-bundle.mjs export --from "TERG docs" --out terg-docs.zip
+node src/tools/vpl-bundle.mjs paths --from "TERG docs"     # what would travel
+```
+
+`src/apps/vn/test/bundle-check.mjs` proves the round trip: it builds a small
+folder, imports it below a note it makes, exports it, compares the two byte for
+byte, re-imports and expects `unchanged`, checks that a binned note is skipped, and
+bins everything it made.
