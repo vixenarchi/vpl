@@ -53,6 +53,17 @@ export async function currentToken() {
   return data?.session?.access_token || null;
 }
 
+/* The stored session keeps the user object it was created with, so a name or a
+ * password changed a minute ago is not in it. When a screen has just changed
+ * something about the person, it has to ask the server who they are now — that is
+ * what this is for, and why `who` prefers it to the cached copy. */
+export async function currentUser() {
+  const db = await client();
+  const { data, error } = await db.auth.getUser();
+  if (error) return null;
+  return data.user ?? null;
+}
+
 export async function onAuthChange(fn) {
   const db = await client();
   const { data } = db.auth.onAuthStateChange((_event, s) => fn(s));

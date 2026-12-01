@@ -2751,8 +2751,11 @@ function wireSettings() {
      * data, so it is the one that can say what deleting it would destroy. */
     account: {
       who: async () => {
+        /* the fresh user first: a name saved a moment ago is in the server's
+         * answer and not yet in the session this browser is holding */
+        const fresh = await db.currentUser?.().catch(() => null);
         const s = await db.session().catch(() => null);
-        const u = s?.user;
+        const u = fresh || s?.user;
         if (!u) return null;
         return {
           name: u.user_metadata?.full_name || u.user_metadata?.name || '',

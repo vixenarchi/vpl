@@ -150,7 +150,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       <div class="set-row">
         <label for="set-you-name">name</label>
         <input id="set-you-name" type="text" autocomplete="name"
-               placeholder="what should we call you?">
+               placeholder="at least 6 characters">
       </div>
       <button type="button" class="set-act" data-a="rename">save the name</button>` : ''}
       ${account.password ? `
@@ -310,6 +310,11 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
 
   async function renameMe() {
     const name = ($('#set-you-name')?.value || '').trim();
+    /* A name shorter than six characters is a half-typed name: the field is
+     * saved on a button press, and "Ana" in the bar is usually somebody who meant
+     * "Anastasia" and stopped. Empty is not short — it is the deliberate way to
+     * clear a name, and it keeps its own sentence. */
+    if (name && name.length < 6) return say('a name needs six characters', 'bad');
     try {
       await account.rename(name);
       say(name ? `hello, ${name}.` : 'the name was cleared.', 'ok');

@@ -92,6 +92,21 @@ await pg.click('#ai-dialog [role=tab]:has-text("you")');
 await pg.waitForTimeout(300);
 ok(await pg.locator('#set-you-pass').isVisible(), 'the password field is there, in the you tab');
 
+/* ── the name has a floor too, and it says so ─────────────────────── */
+await pg.fill('#set-you-name', 'Vlad');
+await pg.click('#ai-dialog [data-a="rename"]');
+ok(await until(async () => (await pg.textContent('#ai-dialog .set-msg') || '').includes('name needs six characters')),
+  'a five-character name is refused, in words');
+/* Nothing was written: the sentence is still the refusal, not a greeting. */
+ok(/name needs six characters/.test(await pg.textContent('#ai-dialog .set-msg') || ''),
+  'and the refusal stayed on screen instead of turning into a greeting');
+await pg.fill('#set-you-name', 'Vladimir');
+await pg.click('#ai-dialog [data-a="rename"]');
+/* The proof is the tab's own line, not a toast that may be painted over: after a
+ * successful save the app re-reads who it is and shows the name it now holds. */
+const lineSays = await until(async () => /Vladimir/.test(await pg.textContent('#ai-dialog #set-you-line') || ''));
+ok(lineSays, `six characters are accepted (the tab reads: "${((await pg.textContent('#ai-dialog #set-you-line')) || '').trim().slice(0, 48)}")`);
+
 /* ── the guard is real, not a placeholder ─────────────────────────── */
 await pg.fill('#set-you-pass', '12345');
 await pg.click('#ai-dialog [data-a="password"]');
