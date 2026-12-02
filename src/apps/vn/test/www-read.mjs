@@ -156,7 +156,8 @@ try {
   const session = await auth.json();
   token = session.access_token || '';
   myId = session.user?.id || '';
-  const body = '# A heading\n\nA paragraph a reader can see.\n\n- one item\n- another';
+  const body = '# A heading\n\nA paragraph a reader can see.\n\n- one item\n- another\n\n'
+    + '| Rez | Za koga |\n| --- | --- |\n| Slice 4 | biro |\n| Auftrag | servis |';
   const made = await (await fetch(`${cfg.url}/rest/v1/vn_notes`, {
     method: 'POST',
     headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -182,6 +183,8 @@ await pg.waitForTimeout(300);
 ok((await pg.locator('#article-body p').count()) >= 1, 'and its words, as paragraphs');
 ok((await pg.locator('#article-body h1, #article-body h2').count()) >= 1, 'and its heading, as a heading');
 ok((await pg.locator('#article-body li').count()) === 2, 'and its list, as a list');
+ok((await pg.locator('#article-body table tr').count()) >= 3,
+  'and a table as a table: a document written for other people is mostly tables');
 ok((await pg.locator('#article-empty').isHidden()), 'the empty state is not shown when there is an article');
 ok((await pg.textContent('#article-meta')).includes('open in vn'), 'with a way back to the note in vn');
 
