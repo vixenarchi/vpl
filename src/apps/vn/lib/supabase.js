@@ -188,6 +188,51 @@ export async function purgeNotes(ids) {
   if (error) throw error;
 }
 
+/* ── a folder of markdown, in and out ───────────────────────────────
+ * One call each way. The rules live in the database (`vn_import_bundle`), because
+ * a folder of documentation is a hundred and thirty notes and a call per note is
+ * a minute of waiting; the zip is read and written in the browser
+ * (`lib/zip.js`), because the edge has no CPU to unpack one.
+ *
+ * What a bundle is never decides here: a directory is a container note, a `.md`
+ * is a note, a binned container blocks its branch, and an import does not undo a
+ * deletion. Same contract as `src/tools/vpl-bundle.mjs`.
+ */
+export async function importBundle(intoId, notes) {
+  const db = await client();
+  const { data, error } = await db.rpc('vn_import_bundle', { p_into: intoId || null, p_notes: notes });
+  if (error) throw error;
+  return data;
+}
+
+/* Everything under a note (or the whole top level), shaped the way a zip needs
+ * it. Binned notes are not exported: a bin is not part of the document. */
+export async function exportBundle(rootId = null) {
+  const db = await client();
+  const { data, error } = await db
+    .from('vn_notes')
+    .select('id,title,body,parent_id,position')
+    .is('deleted_at', null)
+    .order('position', { ascending: true });
+  if (error) throw error;
+
+  const children = new Map();
+  for (const n of data) {
+    const k = n.parent_id || 'root';
+    if (!children.has(k)) children.set(k, []);
+    children.get(k).push(n);
+  }
+  const build = (parentId) =>
+    (children.get(parentId) || []).map((n) => ({ id: n.id, title: n.title, body: n.body || '', children: build(n.id) }));
+
+  /* Exporting *from* a note gives that note's contents, never the note itself:
+   * otherwise a folder named `sub`, imported below `sub`, grows a `sub/sub` on
+   * every round trip. */
+  const tree = rootId ? build(rootId) : build('root');
+  const root = rootId ? data.find((n) => n.id === rootId) : null;
+  return { root, tree };
+}
+
 /* ── sharing (one grant table, §4.1 of the spec) ─────────────────────
  * A grant names a note and either a public `code` or an `email` + role.
  * It covers that note and everything under it, so one link shares a whole

@@ -13,6 +13,7 @@
  * for a directory that is already there).
  */
 import { zip, unzip, zipFromDir, fromFiles, toFiles, importBundle, exportTree, site, token, me } from '../../../tools/bundle.mjs';
+import * as browserZip from '../lib/zip.js';
 import { writeFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -39,6 +40,57 @@ try {
   const roundZipped = unzip(zip(files));
   ok(JSON.stringify(roundZipped.map((f) => f.path)) === JSON.stringify(files.map((f) => f.path))
     && roundZipped.every((f, i) => f.body === files[i].body), 'zip and unzip keep both the paths and the bytes');
+
+  /* ── the browser's own zip, which has no dependency ─────────────────
+   * The page reads and writes zips with `DecompressionStream`, not with a
+   * library, so the same module is exercised here — in Node, where those streams
+   * are the same streams. */
+  const zipped = await browserZip.make(files);
+  const asBytes = new Uint8Array(await zipped.arrayBuffer());
+  ok(browserZip.isZip(asBytes), 'the browser zip writer produces something that says it is a zip');
+  const readBack = [];
+  for await (const f of browserZip.entries(asBytes)) readBack.push(f);
+  ok(readBack.length === files.length && readBack.every((f, i) => f.body === files[i].body),
+    `and its reader gives the same ${readBack.length} files back, word for word`);
+
+  /* ── one call, however many files ───────────────────────────────────
+   * The reason this moved into the database: a folder of real documentation is a
+   * hundred and thirty notes, and a request per note is a minute of waiting. Here
+   * the counter is the proof — a hundred notes in, one call out. */
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    path: `bulk/f${String(i).padStart(3, '0')}.md`,
+    body: `# file ${i}\n\nbody of file ${i}\n`,
+  }));
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (...args) => { if (String(args[0]).includes('vn_import_bundle')) calls++; return realFetch(...args); };
+  const started = Date.now();
+  let bulk;
+  try {
+    bulk = await importBundle({ into: '', files: many });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const took = Date.now() - started;
+  ok(bulk.created === 121 && bulk.dirs === 1 && calls === 1,
+    `120 notes and their folder are written in ${calls} call (${bulk.created} notes, ${took} ms)`);
+
+  /* ── a title is a title ─────────────────────────────────────────────
+   * A real folder of documentation contained both `I18N.md` and a folder
+   * `i18n/`. Matching titles without case folded them into one note and the
+   * export came back as `I18N/I18N.md` — one document where the source had two. */
+  const clashing = [
+    { path: 'case/x/I18N.md', body: '# the file\n' },
+    { path: 'case/x/i18n/README.md', body: '# inside the folder\n' },
+  ];
+  const caseRun = await importBundle({ into: '', files: clashing });
+  const caseOut = await exportTree({ from: 'case' });
+  const casePaths = caseOut.files.map((f) => f.path).sort();
+  ok(casePaths.includes('x/I18N.md') && casePaths.some((p) => p.startsWith('x/i18n/')),
+    `names that differ only in case stay two notes (${casePaths.join(', ')})`);
+  const caseAgain = await importBundle({ into: '', files: clashing });
+  ok(caseAgain.created === 0 && caseAgain.unchanged === 2,
+    'and re-importing them is still "nothing changed"');
 
   /* ── the mapping, on its own ──────────────────────────────────────── */
   const mapped = fromFiles(files);
@@ -128,6 +180,28 @@ try {
   };
   if (top) await walk(top.id);
   ok(binned.length >= 6 && binned.every((s) => s === 204), `the test bins the ${binned.length} notes it made`);
+  /* the bulk and case trees are binned by name: they are big, and leaving them
+   * would make the next run's export slower than the thing it measures */
+  for (const name of ['bulk', 'case']) {
+    const row = (await (await fetch(`${url}/rest/v1/vn_notes?select=id&title=eq.${name}&parent_id=is.null&deleted_at=is.null`, {
+      headers: { apikey: anon, authorization: `Bearer ${t}` },
+    })).json())[0];
+    if (!row) continue;
+    const all = await (await fetch(`${url}/rest/v1/vn_notes?select=id,parent_id&limit=2000`, {
+      headers: { apikey: anon, authorization: `Bearer ${t}` },
+    })).json();
+    const kids = new Map();
+    for (const r of all) { const k = r.parent_id || 'root'; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(r.id); }
+    const ids = [];
+    const collect = (id) => { for (const c of kids.get(id) || []) collect(c); ids.push(id); };
+    collect(row.id);
+    for (let i = 0; i < ids.length; i += 50) {
+      await fetch(`${url}/rest/v1/vn_notes?id=in.(${ids.slice(i, i + 50).join(',')})`, {
+        method: 'DELETE', headers: { apikey: anon, authorization: `Bearer ${t}` },
+      });
+    }
+  }
+
   ok(who.email?.endsWith('@terg.hr') === true, `and it ran as ${who.email}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

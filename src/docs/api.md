@@ -371,6 +371,12 @@ docs/
   HTTP on `api.terg.hr`, counted by the same bound as the other doors. The route
   runs as the caller: send `apikey` and `Authorization: Bearer <token>`, and row
   level security answers the rest. It carries no key of its own.
+- **`vn_import_bundle(p_into, p_notes)`** — the import itself, in the database.
+  One call for a whole tree, `security invoker`, no privileges of its own. The
+  route and the shell tool both call it; neither walks a folder note by note,
+  because that was ~145 requests for a real documentation folder. The full
+  reasoning, the measured numbers and what is still missing are in
+  `src/docs/import-export.md`.
 
 The zip itself never reaches Cloudflare: unpacking a hundred files costs more CPU
 than a Worker is given on the free plan, so the caller unpacks — the browser, or

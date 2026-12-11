@@ -71,6 +71,7 @@ echo "the API an agent uses — the apps' own API, as a person with a token"
 [ -f src/tools/vpl-mcp.mjs ] && printf '  %-22s %s\n' "src/tools/vpl-mcp.mjs" "the same five tools over MCP (stdio), the person's token, never the service key"
 [ -f src/tools/mail.mjs ] && printf '  %-22s %s\n' "src/tools/mail.mjs" "list, find, body, send — the project's mailbox (app password)"
 [ -f src/docs/api.md ] && printf '  %-22s %s\n' "src/docs/api.md" "sign in, tables, closed lists, the bin, files, refusals"
+[ -f src/docs/import-export.md ] && printf '  %-22s %s\n' "src/docs/import-export.md" "a folder of markdown in and out: the zip, the one call, what is parked"
 echo "  the surface                 POST /auth/v1/token, /rest/v1/<table>, /storage/v1/object/<bucket>/<project_id>/<file>, /rest/v1/rpc/<fn>"
 
 echo

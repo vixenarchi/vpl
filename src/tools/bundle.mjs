@@ -127,7 +127,7 @@ export function zipFromDir(dir) {
  * the /bundle route: a directory is a container note, a .md file is a note
  * titled with its name, and a path exists only to place a note. */
 export { safeName, cleanPath, fromFiles, toFiles } from '../apps/api/functions/_tree.js';
-import { fromFiles, toFiles, safeName, cleanPath } from '../apps/api/functions/_tree.js';
+import { toFiles, safeName, cleanPath } from '../apps/api/functions/_tree.js';
 
 /* ── the database, as one signed-in person ───────────────────────────────── */
 
@@ -240,62 +240,22 @@ export async function findNode(ref) {
  * deletion.
  */
 export async function importBundle({ into = '', files }) {
-  const who = await me();
   const parent = into ? await findNode(into) : null;
   if (into && !parent) throw new Error(`no note called "${into}" to import into`);
-  const notes = await allNotes();
-  const key = (parentId, title) => `${parentId || 'root'}|${String(title).toLowerCase()}`;
-  const index = new Map();
-  for (const n of notes) index.set(key(n.parent_id, n.title), n);
 
-  const report = { created: 0, updated: 0, unchanged: 0, binned: 0, dirs: 0 };
-  const dirIds = new Map(); // 'a/b' → id
+  /* One call. The loop that used to live here — a lookup, a create and an update
+   * per file — moved into the database (`vn_import_bundle`), because a folder of
+   * documentation is a hundred and thirty notes and every file was a round trip.
+   * The rules did not move: a directory is a container note, a `.md` is a note, a
+   * binned container blocks its branch, and an import never undoes a deletion.
+   *
+   * The call runs as whoever is signed in — the function is `security invoker`, so
+   * row level security answers exactly as it does from the page. */
+  const report = await rest('/rest/v1/rpc/vn_import_bundle', {
+    method: 'POST',
+    body: { p_into: parent?.id ?? null, p_notes: files },
+  });
 
-  const ensureDir = async (segments) => {
-    let parentId = parent?.id ?? null;
-    let walked = '';
-    for (const segment of segments) {
-      walked = walked ? `${walked}/${segment}` : segment;
-      if (dirIds.has(walked)) { parentId = dirIds.get(walked); continue; }
-      const found = index.get(key(parentId, segment));
-      if (found && !found.deleted_at) { dirIds.set(walked, found.id); parentId = found.id; continue; }
-      /* A container in the bin blocks the whole branch. Creating children under
-       * it would put notes somewhere nobody can see — the app hides a binned
-       * subtree — so the import stops here and says how many files it left. */
-      if (found?.deleted_at) return { blocked: true };
-      const [made] = await rest('/rest/v1/vn_notes?select=id,title,parent_id,deleted_at', {
-        method: 'POST', prefer: 'return=representation',
-        body: { title: segment, body: '', parent_id: parentId, user_id: who.id },
-      });
-      index.set(key(parentId, segment), made);
-      dirIds.set(walked, made.id);
-      report.created++;
-      report.dirs++;
-      parentId = made.id;
-    }
-    return { blocked: false, id: parentId };
-  };
-
-  for (const note of fromFiles(files)) {
-    const place = await ensureDir(note.dirs);
-    if (place.blocked) { report.binned++; continue; }
-    const parentId = place.id;
-    const found = index.get(key(parentId, note.title));
-    if (found?.deleted_at) { report.binned++; continue; }
-    if (found) {
-      if ((found.body || '') === note.body) { report.unchanged++; continue; }
-      await rest(`/rest/v1/vn_notes?id=eq.${q(found.id)}`, { method: 'PATCH', body: { body: note.body }, prefer: 'return=minimal' });
-      found.body = note.body;
-      report.updated++;
-      continue;
-    }
-    const [made] = await rest('/rest/v1/vn_notes?select=id,title,parent_id,deleted_at', {
-      method: 'POST', prefer: 'return=representation',
-      body: { title: note.title, body: note.body, parent_id: parentId, user_id: who.id },
-    });
-    index.set(key(parentId, note.title), made);
-    report.created++;
-  }
   return { ...report, into: parent ? { id: parent.id, title: parent.title } : null };
 }
 

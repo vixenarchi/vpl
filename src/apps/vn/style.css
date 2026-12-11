@@ -160,6 +160,10 @@ button.google {
 }
 .list-head input { flex: 1 1 auto; min-width: 0; }
 .list-head .job-bin[data-drop] { background: var(--mark); border-color: var(--mark); color: var(--paper); font-weight: 700; }
+
+/* a .zip carried over the rail is a folder of notes arriving: the whole column
+ * answers, because the drop lands on the tree and not on one row */
+.list.drop-zip { outline: 2px dashed var(--mark); outline-offset: -4px; background: var(--mark-wash, var(--paper-2)); }
 .list-head input {
   width: 100%; padding: 0.35rem 0.5rem;
   border: 1px solid transparent; border-radius: var(--radius);

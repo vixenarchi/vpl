@@ -78,6 +78,11 @@
         <input id="q" type="search" placeholder="filter… (Ctrl+K)" aria-label="filter notes">
         <button id="btn-bin" class="job-bin" type="button" aria-pressed="false"
                 title="the recycle bin of notes"><span aria-hidden="true">♲</span><span class="bin-word">notes</span><span id="bin-count"></span></button>
+        <!-- a folder of notes in, and the same folder out: a .zip goes in here,
+             and the tree it makes is what gets written back out -->
+        <button id="btn-import" class="job-bin" type="button"
+                title="import a .zip of markdown as a tree of notes" aria-label="import a zip"><span aria-hidden="true">⇪</span><span class="bin-word">import</span></button>
+        <input id="import-file" type="file" accept=".zip,application/zip" hidden>
       </div>
 
       <div id="trash-banner" class="trash-banner" hidden>
@@ -116,6 +121,8 @@
           <div class="note-actions">
             <button id="btn-share" class="ghost" title="share this note and everything under it"
                     aria-label="share">⇗ share</button>
+            <button id="btn-export" class="ghost" title="download this note and everything under it as a .zip"
+                    aria-label="export as zip">⇩ zip</button>
             <button id="btn-child" class="ghost" title="new note under this one (Ctrl+Enter)"
                     aria-label="new note under this one">↳ child</button>
             <button id="btn-del" class="ghost danger">delete</button>

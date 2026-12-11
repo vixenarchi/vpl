@@ -8,6 +8,7 @@
  */
 
 import * as db from './lib/supabase.js';
+import * as zip from './lib/zip.js';
 import { render as renderMd, hint, cleanHtml, safeEditorHtml, primeSanitizer } from './lib/markdown.js';
 import { mdToHtml, htmlToMd, wrapInBox } from './lib/editor.js';
 import * as ai from './vendor/ai.js';
@@ -50,6 +51,7 @@ const el = {
   purge: $('purge'), purgeTitle: $('purge-title'), purgeText: $('purge-text'),
   purgeGo: $('purge-go'), purgeCancel: $('purge-cancel'), purgeX: $('purge-x'), btnChild: $('btn-child'), btnDel: $('btn-del'),
   btnShare: $('btn-share'), title: $('title'),
+  btnImport: $('btn-import'), importFile: $('import-file'), btnExport: $('btn-export'),
 
   share: $('share'), shareFor: $('share-for'), shareClose: $('share-close'),
   sharePublic: $('share-public'), shareLinkRow: $('share-link-row'),
@@ -425,6 +427,14 @@ function wire() {
   });
 
   el.btnBin.addEventListener('click', toggleTrash);
+  el.btnImport.addEventListener('click', () => el.importFile.click());
+  el.importFile.addEventListener('change', () => {
+    const file = el.importFile.files?.[0];
+    el.importFile.value = '';
+    if (file) importZip(file);
+  });
+  el.btnExport.addEventListener('click', exportZip);
+  wireZipDrop();
   wireBinDrop();
 
   /* Empty space below the tree means the top level: dropping there lifts a
@@ -2364,6 +2374,131 @@ async function copyReaderToMine() {
     toast(friendly(err));
   } finally {
     setTimeout(() => { btn.disabled = false; btn.textContent = was; }, 1600);
+  }
+}
+
+/* ── a folder of markdown, in and out ───────────────────────────────
+ *
+ * A bundle is the documentation a person already has: a folder of `.md` files,
+ * made into one zip. Reading it is lazy (`lib/zip.js` hands over one note at a
+ * time) and writing it is one call (`vn_import_bundle` inside the database),
+ * because the edge has no CPU to unpack a megabyte and a hundred and thirty
+ * notes is a hundred and thirty round trips if written one by one.
+ *
+ * The rules are the ones the command-line tool has had all along: a directory is
+ * a container note, a `.md` file is a note titled with its name, a binned
+ * container blocks its branch, and an import never undoes a deletion.
+ */
+
+/* A zip dropped on the rail is the same request as the button: a folder of notes
+ * arriving. Dragging a note inside the app is a move; dragging a file from the
+ * desktop is an import, and the two are told apart by what the drag carries. */
+function wireZipDrop() {
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  el.list.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;      // a note being moved is not an import
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    el.list.classList.add('drop-zip');
+  });
+  el.list.addEventListener('dragleave', (e) => {
+    if (e.target === el.list) el.list.classList.remove('drop-zip');
+  });
+  el.list.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    el.list.classList.remove('drop-zip');
+    const file = Array.from(e.dataTransfer.files || []).find((f) => /\.zip$/i.test(f.name));
+    if (file) importZip(file);
+    else toast('drop a .zip of markdown');
+  });
+}
+
+function bundleName() {
+  const t = (S.current?.title || 'notes').trim() || 'notes';
+  return t.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80);
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+let importing = false;
+
+async function importZip(file) {
+  if (importing) return;
+  importing = true;
+  const into = S.current?.id || null;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!zip.isZip(bytes)) throw new Error('that is not a zip file');
+
+    const total = zip.list(bytes).length;
+    toast(`reading ${total} file${total === 1 ? '' : 's'}…`);
+
+    /* one note at a time: peak memory is a note, not the archive */
+    const notes = [];
+    for await (const entry of zip.entries(bytes)) {
+      if (!/\.md$/i.test(entry.path)) continue;
+      notes.push(entry);
+      if (notes.length % 25 === 0) toast(`reading ${notes.length} of ${total}…`);
+    }
+    if (!notes.length) throw new Error('no markdown in that zip');
+
+    toast(`writing ${notes.length} notes…`);
+    const r = await db.importBundle(into, notes.map((n) => ({ path: n.path, body: n.body })));
+    await loadNotes();
+
+    const bits = [];
+    if (r.created) bits.push(`${r.created} new`);
+    if (r.updated) bits.push(`${r.updated} updated`);
+    if (r.unchanged) bits.push(`${r.unchanged} unchanged`);
+    if (r.binned) bits.push(`${r.binned} skipped (in the bin)`);
+    if (r.dirs) bits.push(`${r.dirs} folders`);
+    toast(`imported: ${bits.join(', ') || 'nothing to do'}`);
+  } catch (e) {
+    toast(String(e.message || e));
+  } finally {
+    importing = false;
+  }
+}
+
+async function exportZip() {
+  if (!S.current) return;
+  try {
+    toast('collecting…');
+    const { tree } = await db.exportBundle(S.current.id);
+    /* the same mapping the server uses, so an export is a bundle that imports
+     * back into the same shape */
+    const files = [];
+    const walk = (nodes, prefix) => {
+      for (const n of nodes) {
+        const name = String(n.title || 'untitled').replace(/[/\\:*?"<>|]+/g, '-').trim().slice(0, 120) || 'untitled';
+        const kids = n.children || [];
+        if (kids.length) {
+          /* a container with words of its own keeps them as a file inside itself */
+          if ((n.body || '').trim()) files.push({ path: `${prefix}${name}/${name}.md`, body: n.body });
+          walk(kids, `${prefix}${name}/`);
+        } else {
+          files.push({ path: `${prefix}${name}.md`, body: n.body || '' });
+        }
+      }
+    };
+    walk(tree, '');
+    if (!files.length) throw new Error('nothing to export');
+    toast(`packing ${files.length} notes…`);
+    const blob = await zip.make(files);
+    download(blob, `${bundleName()}.zip`);
+    toast(`exported ${files.length} notes`);
+  } catch (e) {
+    toast(String(e.message || e));
   }
 }
 

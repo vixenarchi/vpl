@@ -119,67 +119,32 @@ export async function onRequestPost({ request }) {
     const files = Array.isArray(body?.notes) ? body.notes : null;
     if (!files?.length) return json({ error: 'nothing to import: send { notes: [{ path, body }] }' }, 400);
 
-    const notes = await liveNotes(callerHeaders);
-    const parent = findNode(notes, body?.into || '');
-    if (body?.into && !parent) return json({ error: `no note called "${body.into}" to import into` }, 404);
-
-    const key = (parentId, title) => `${parentId || 'root'}|${String(title).toLowerCase()}`;
-    const index = new Map(notes.map((n) => [key(n.parent_id, n.title), n]));
-    const report = { created: 0, updated: 0, unchanged: 0, binned: 0, dirs: 0 };
-    const dirIds = new Map();
-
-    const ensureDir = async (segments) => {
-      let parentId = parent?.id ?? null;
-      let walked = '';
-      for (const segment of segments) {
-        walked = walked ? `${walked}/${segment}` : segment;
-        if (dirIds.has(walked)) { parentId = dirIds.get(walked); continue; }
-        const found = index.get(key(parentId, segment));
-        if (found) {
-          /* a container in the bin blocks the branch: its children would be
-           * invisible, because the app hides a binned subtree */
-          if (found.deleted_at) return { blocked: true };
-          dirIds.set(walked, found.id);
-          parentId = found.id;
-          continue;
-        }
-        const [made] = await rest(callerHeaders, '/rest/v1/vn_notes?select=id,title,parent_id,deleted_at', {
-          method: 'POST', headers: { prefer: 'return=representation' },
-          body: JSON.stringify({ title: segment, body: '', parent_id: parentId, user_id: me.id }),
-        });
-        index.set(key(parentId, segment), made);
-        dirIds.set(walked, made.id);
-        report.created++; report.dirs++;
-        parentId = made.id;
-      }
-      return { blocked: false, id: parentId };
-    };
-
-    for (const note of fromFiles(files)) {
-      const place = await ensureDir(note.dirs);
-      if (place.blocked) { report.binned++; continue; }
-      const parentId = place.id;
-      const found = index.get(key(parentId, note.title));
-      if (found?.deleted_at) { report.binned++; continue; }
-      if (found) {
-        if ((found.body || '') === note.body) { report.unchanged++; continue; }
-        await rest(callerHeaders, `/rest/v1/vn_notes?id=eq.${found.id}`, {
-          method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ body: note.body }),
-        });
-        found.body = note.body;
-        report.updated++;
-        continue;
-      }
-      const [made] = await rest(callerHeaders, '/rest/v1/vn_notes?select=id,title,parent_id,deleted_at', {
-        method: 'POST', headers: { prefer: 'return=representation' },
-        body: JSON.stringify({ title: note.title, body: note.body, parent_id: parentId, user_id: me.id }),
-      });
-      index.set(key(parentId, note.title), made);
-      report.created++;
+    /* One call, because the tree is written where the rows are.
+     *
+     * A folder of documentation is a hundred and thirty notes, and this route used
+     * to write them one at a time: a lookup, a create and an update each. That is
+     * ~145 subrequests against a free plan's fifty, and a minute of latency. The
+     * function `vn_import_bundle` does the same work inside one transaction — the
+     * loop moved to the database, not to another server.
+     *
+     * The person is still the caller: the function is `security invoker`, so every
+     * write below is answered by row level security exactly as it would be from
+     * the page. Nothing here holds a key of its own. */
+    let into = null;
+    if (body?.into) {
+      const notes = await liveNotes(callerHeaders);
+      const parent = findNode(notes, body.into);
+      if (!parent) return json({ error: `no note called "${body.into}" to import into` }, 404);
+      into = parent.id;
     }
 
-    return json({ ...report, into: parent ? { id: parent.id, title: parent.title } : null });
+    const report = await rest(callerHeaders, '/rest/v1/rpc/vn_import_bundle', {
+      method: 'POST',
+      body: JSON.stringify({ p_into: into, p_notes: files }),
+    });
+
+    return json({ ...report, into: into ? { id: into } : null });
   } catch (e) {
-    return json({ error: String(e.message || e) }, 400);
+    return json({ error: String(e.message || e) }, /^401/.test(String(e.message)) ? 401 : 400);
   }
 }
