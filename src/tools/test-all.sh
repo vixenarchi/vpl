@@ -245,8 +245,25 @@ run "vi · ideas" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-c
 # the product walked with a model in it: explore, select, simulate, and the two
 # stages that used to spend a call asking an empty question
 run "vi · the funnel, with a model" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-flow.mjs
+# a funnel handed to somebody with no account, and one taken home signed in
+run "vi · a link is not a grant" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-share.mjs
+run "vi · taking it with you" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-take.mjs
+# Search is live here on purpose — the evidence a funnel is built from has to
+# come from somewhere real — so this group needs a search key of its own. With no
+# key it is not queued at all, and the reason is printed: a suite that can never
+# pass in this environment would either teach a person to ignore a red gate or
+# quietly disappear, and both are worse than a line of text.
+if [ -n "${VPL_SEARCH_KEY:-}" ]; then
+  run "vi · the balloon, with evidence" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-ai.mjs
+else
+  echo "  vi · the balloon, with evidence — not run: no VPL_SEARCH_KEY"
+fi
 lane vr
 run "vr · requirements" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-check.mjs
+# the model proposes and the person presses use it — a fake proxy, no spend
+run "vr · the model proposes" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-ai.mjs
+run "vr · a link is not a grant" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-share.mjs
+run "vr · a pasted table" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-paste.mjs
 lane vz
 run "vz · dictionary" env VZ_URL="${VZ_URL:-http://127.0.0.1:${PORT[vz]}}" node vz-check.mjs
 lane vd

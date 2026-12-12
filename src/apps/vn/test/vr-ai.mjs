@@ -43,7 +43,10 @@ function answer(body) {
 
 const br = await chromium.launch();
 
-/* ── no key: the sheet says so instead of failing on click ─────────── */
+/* ── no key: the sheet says so instead of failing on click ───────────
+ * "Without a key" is a state this suite has to arrange, not one it may assume:
+ * a key saved to the account by another suite is adopted on sign-in, and then
+ * the hint is correctly hidden and this test blames the app for it. */
 {
   const ctx = await br.newContext();
   const pg = await ctx.newPage();
@@ -52,17 +55,47 @@ const br = await chromium.launch();
   await pg.fill('#pass', OWNER.pass);
   await pg.click('#btn-login');
   await pg.waitForSelector('#app:not([hidden])');
-  await pg.waitForTimeout(1500);
+  /* the key on the account is wiped first, and this browser starts empty */
+  const wiped = await pg.evaluate(async () => {
+    const cfg = window.__VPL_CONFIG__;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+    let tok = null;
+    try { const s = JSON.parse(localStorage.getItem(k)); tok = s.access_token || s?.currentSession?.access_token; } catch {}
+    const r = await fetch(cfg.url + '/rest/v1/vpl_ai?user_id=not.is.null', {
+      method: 'DELETE', headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok },
+    });
+    localStorage.removeItem('vpl.ai');
+    return r.status;
+  });
+  ok(wiped < 300, 'the suite starts with no key on the account (' + wiped + ')');
+  await pg.reload({ waitUntil: 'networkidle' });
+  await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+  await pg.waitForTimeout(800);
   ok(await pg.locator('#ai-hint').isVisible(), 'without a key the hint is visible');
   await pg.click('#ai-hint-open');
-  await pg.waitForTimeout(300);
-  ok(await pg.locator('#ai-dialog').isVisible(), 'the hint opens the settings');
-  await pg.fill('#ai-key', 'sk-test');
-  await pg.selectOption('#ai-provider', 'openai');
-  await pg.waitForTimeout(200);
-  await pg.click('#ai-save');
-  await pg.waitForTimeout(400);
+  /* opening the dialog adopts whatever the account holds first, so it can arrive
+   * a round trip after the press — wait for it rather than for 300ms */
+  ok(await until(async () => pg.locator('#ai-dialog[open]').isVisible().catch(() => false), 15000),
+    'the hint opens the settings');
+  /* the dialog is the shared one, and its fields are the shell's: #set-provider,
+   * #set-key, #set-model, and a save button in the foot. It was rewritten, and
+   * this suite kept asking for the v1 ids (#ai-key), so it had stopped running. */
+  await pg.waitForSelector('#set-key', { timeout: 15000 });
+  await pg.selectOption('#set-provider', 'openai').catch(() => {});
+  await pg.fill('#set-key', 'sk-test');
+  await pg.click('#ai-dialog [data-a=save]');
+  await until(async () => pg.locator('#ai-hint').isHidden().catch(() => false), 15000);
   ok(await pg.locator('#ai-hint').isHidden(), 'the hint goes away once a key exists');
+  /* and it puts the account back the way it found it */
+  await pg.evaluate(async () => {
+    const cfg = window.__VPL_CONFIG__;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+    let tok = null;
+    try { const s = JSON.parse(localStorage.getItem(k)); tok = s.access_token || s?.currentSession?.access_token; } catch {}
+    await fetch(cfg.url + '/rest/v1/vpl_ai?user_id=not.is.null', {
+      method: 'DELETE', headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok },
+    }).catch(() => {});
+  });
   await ctx.close();
 }
 

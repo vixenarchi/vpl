@@ -252,11 +252,16 @@ ok((await pp.evaluate(() => document.documentElement.scrollWidth - document.docu
 
 // a phone gets cards, not a clipped table, and a row still opens compact.
 // Open *this suite's* project by name: the rail remembers whatever was open
-// last, and on a shared account that is somebody else's empty project.
-await pp.click('#btn-projects').catch(() => {});
+// last, and on a shared account that is somebody else's empty project. The
+// drawer is already open from the check above — pressing the button again closes
+// it, and a click on a row inside a closed drawer waits thirty seconds.
 const phoneProj = pp.locator('.proj-row', { hasText: 'vr-check dog house' }).first();
-await until(async () => (await phoneProj.count()) > 0, 10000);
-await phoneProj.locator('.pick').click().catch(() => {});
+if ((await pp.evaluate(() => document.body.dataset.rail)) !== 'open') {
+  await pp.click('#btn-projects');
+  await until(async () => (await pp.evaluate(() => document.body.dataset.rail)) === 'open', 8000);
+}
+await until(async () => (await phoneProj.count()) > 0, 15000);
+await phoneProj.locator('.pick').click();
 /* a project opens into a sheet of rows, and the rows arrive on their own round
  * trip: a pause long enough for a quiet machine is not long enough for a loaded
  * one, and the click after it lands on a row that is not there yet */

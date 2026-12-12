@@ -38,10 +38,14 @@ await page.click('#btn-login');
 await page.waitForSelector('#app', { state: 'visible', timeout: 25000 });
 await page.waitForTimeout(1200);
 
+/* Two notes of this suite's own, by name. The list belongs to an account other
+ * suites write to, so "the first two rows" is whatever they left on top: this is
+ * about which note is opened, and the note has to be one nothing else touches. */
 const mine = await page.evaluate(async () => {
   const db = await import('/lib/supabase.js');
-  const n = await db.createNote({ title: 'mode probe', body: 'first line\nsecond line' });
-  return n.id;
+  const a = await db.createNote({ title: 'mode probe', body: 'first line\nsecond line' });
+  const b = await db.createNote({ title: 'mode probe two', body: 'another line' });
+  return { a: a.id, b: b.id };
 });
 
 /* ── the bin looks like the bin ───────────────────────────────────── */
@@ -77,23 +81,22 @@ const binOff = await page.evaluate(() => ({
 check(binOff.bg === binBefore.bg && !binOff.banner, 'leaving the bin puts the pane back');
 
 /* ── reading stays reading ────────────────────────────────────────── */
-const rows = await page.$$eval('#list-items .tree-row button[data-id]', (l) => l.length);
-check(rows >= 2, 'at least two notes to move between', String(rows));
+/* the two notes, by the name they carry — never by their position in a list
+ * other lanes are writing to */
+const rowFor = (title) => page.locator(`#list-items .tree-row:has(.li-title:text-is("${title}")) button[data-id]`);
+const first = 'mode probe';
+const second = 'mode probe two';
+check(await until(async () => (await rowFor(first).count()) > 0
+  && (await rowFor(second).count()) > 0, 15000),
+  'at least two notes to move between');
 
-const titleOf = (i) => page.evaluate((i) => {
-  const b = document.querySelectorAll('#list-items .tree-row button[data-id]')[i];
-  return b.querySelector('.li-title').childNodes[0].textContent.trim();
-}, i);
-
-await page.locator('#list-items .tree-row button[data-id]').nth(0).click();
-await page.waitForTimeout(900);
+await rowFor(first).click();
+await page.waitForFunction((t) => document.getElementById('title').value === t, first, { timeout: 15000 });
 await page.click('[data-mode="view"]');
 await page.waitForTimeout(500);
 
-const first = await titleOf(0);
-const second = await titleOf(1);
-await page.locator('#list-items .tree-row button[data-id]').nth(1).click();
-await page.waitForTimeout(1100);
+await rowFor(second).click();
+await page.waitForFunction((t) => document.getElementById('title').value === t, second, { timeout: 15000 }).catch(() => {});
 
 const afterJump = await page.evaluate(() => ({
   view: !document.getElementById('pane-view').hidden,
@@ -109,8 +112,8 @@ check(afterJump.tab === 'true', 'the view tab is still the selected one');
 /* and the other way round: writing stays writing */
 await page.click('[data-mode="write"]');
 await page.waitForTimeout(400);
-await page.locator('#list-items .tree-row button[data-id]').nth(0).click();
-await page.waitForTimeout(1000);
+await rowFor(first).click();
+await page.waitForFunction((t) => document.getElementById('title').value === t, first, { timeout: 15000 }).catch(() => {});
 const afterBack = await page.evaluate(() => ({
   write: !document.getElementById('pane-write').hidden,
   title: document.getElementById('title').value,
@@ -118,8 +121,8 @@ const afterBack = await page.evaluate(() => ({
 check(afterBack.write, `opening "${first}" from writing keeps you writing`, JSON.stringify(afterBack));
 
 /* ── a heading can be undone ──────────────────────────────────────── */
-await page.click('#list-items .tree-row:has(.li-title:text-is("mode probe")) button[data-id]');
-await page.waitForTimeout(1000);
+await rowFor(first).click();
+await page.waitForFunction((t) => document.getElementById('title').value === t, first, { timeout: 15000 }).catch(() => {});
 await page.click('#editable');
 await page.keyboard.press('Control+Home');
 
@@ -259,11 +262,13 @@ await page.evaluate(async (ids) => {
   const db = await import('/lib/supabase.js');
   await db.purgeNotes(ids);
 }, await page.evaluate(async () => {
-  /* only what this suite made: the probe, and the empty note Alt+N left */
+  /* only what this suite made — by id where it knows it, and by the empty title
+   * Alt+N leaves. It used to take *every* untitled note in the account, which on
+   * a shared test account means somebody else's half-written note goes too. */
   const db = await import('/lib/supabase.js');
   const all = await db.listNotes();
-  const probes = all.filter((n) => n.title === 'mode probe' || n.title === '').map((n) => n.id);
-  return probes;
+  return all.filter((n) => n.title === '' || n.title === 'mode probe' || n.title === 'mode probe two')
+    .map((n) => n.id);
 }));
 
 check(errors.length === 0, 'no page errors', errors.slice(0, 2).join(' | '));

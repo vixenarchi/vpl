@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { until } from './_wait.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const PORT = 8096;
@@ -260,11 +261,18 @@ await page.waitForFunction(() => document.getElementById('btn-del').textContent.
 const lockedInBin = await page.evaluate(() => document.getElementById('title').readOnly);
 
 await dragToBin('A1');
-const afterRestore = await page.evaluate(() => ({
+const readState = () => page.evaluate(() => ({
   locked: document.getElementById('title').readOnly,
   del: document.getElementById('btn-del').textContent.trim(),
   child: document.getElementById('btn-child').disabled,
 }));
+/* putting the note back is a write, and the editor is unlocked by the paint that
+ * follows it: read once, right after the drop, and it still says "restore" */
+await until(async () => {
+  const st = await readState();
+  return !st.locked && st.del === 'delete' && !st.child;
+}, 15000);
+const afterRestore = await readState();
 check('the bin locks the open note while it sits there', lockedInBin === true);
 check('restoring the open note gives the editor back',
   !afterRestore.locked && afterRestore.del === 'delete' && !afterRestore.child,

@@ -90,6 +90,15 @@ await pg.route('https://api.terg.hr/chat', async (r) => {
 
 /* ── sign in and open a funnel ─────────────────────────────────────── */
 await pg.goto(B, { waitUntil: 'networkidle' });
+/* The key this suite talks to its fake relay with is its own. It used to inherit
+ * one left in the account by another suite, which made it pass or fail depending
+ * on what had run before it — and when vr-ai started tidying up after itself, it
+ * failed every time with "no model key", which was true and not the app's fault. */
+await pg.evaluate(() => {
+  localStorage.setItem('vpl.ai', JSON.stringify({
+    url: 'https://api.openai.com/v1', key: 'sk-flow-test', model: 'gpt-4o-mini',
+  }));
+});
 await pg.fill('#email', OWNER.email);
 await pg.fill('#pass', OWNER.pass);
 await pg.click('#btn-login');
@@ -212,14 +221,18 @@ await pg.locator('.panel[data-stage="selection"] .bubble-act .primary').click();
 await pg.waitForTimeout(400);
 ok((await pg.inputValue('#pick-reason')).length > 0, '"use this reason" writes the reason into the field');
 
+/* the cards come from the explored ideas, which are a query away: pressing
+ * before they are painted is a click on nothing */
+await until(async () => (await pg.locator('#pick-list .pick-card .primary').count()) > 0, 20000);
 await pg.locator('#pick-list .pick-card .primary').first().click();
-ok(await until(async () => (await pg.textContent('#band-selection')).trim() === '1', 8000), 'choosing moves one idea into the chosen band');
+ok(await until(async () => (await pg.textContent('#band-selection')).trim() === '1', 20000),
+  'choosing moves one idea into the chosen band');
 ok(!(await pg.locator('#chosen').getAttribute('hidden')) && /the one:/.test(await pg.textContent('#chosen')), 'the chosen idea is shown on the sheet');
 
 await pg.click('.step[data-stage="simulation"]');
 await pg.waitForTimeout(300);
 await pg.click('#sim-ai');
-ok(await until(async () => /tests:/.test(await pg.locator('.panel[data-stage="simulation"] .bubble-text').first().textContent().catch(() => '')), 20000),
+ok(await until(async () => /tests:/.test(await pg.locator('.panel[data-stage="simulation"] .bubble-text').first().textContent().catch(() => '')), 30000),
   'simulate answers with a plan in a bubble');
 ok((await pg.inputValue('#sim-text')) === '', 'the plan does not land in the field by itself');
 await pg.locator('.panel[data-stage="simulation"] .bubble-act .primary').click();
@@ -251,11 +264,23 @@ ok(!/<!doctype|<html/i.test(broken), 'and never as pasted markup');
 ok(/characters were sent/.test(broken), 'with the size of the request, which is the part a person can change');
 mode = 'answer';
 
-/* ── reload: the funnel is a row, not a screen ───────────────────── */
+/* ── reload: the funnel is a row, not a screen ─────────────────────
+ * After a reload the app opens whatever the rail remembers — and on an account
+ * other lanes are writing to, that is often a funnel they made a second ago. The
+ * claim is about *this* funnel, so it is opened by name. */
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1800);
-ok((await pg.textContent('#band-exploration')).trim() === '2', 'after a reload both explored ideas are still there');
+await pg.waitForFunction((t) => document.body.innerText.includes(t), STAMP, { timeout: 20000 });
+await pg.locator('#proj-list .proj-row', { hasText: STAMP }).first().locator('.pick').click();
+await pg.waitForFunction((t) => (document.getElementById('proj-title')?.value || '') === t,
+  STAMP, { timeout: 20000 }).catch(() => {});
+/* the title changes as soon as the row is opened; the words of the funnel come
+ * from a second query. Wait for the counts, not for a pause. */
+const bands = await until(async () => (await pg.textContent('#band-exploration')).trim() === '2'
+  && (await pg.textContent('#band-selection')).trim() === '1', 20000);
+ok(bands, 'after a reload both explored ideas are still there');
 ok((await pg.textContent('#band-selection')).trim() === '1', 'and one is still chosen');
+/* the plan is the last thing painted in the simulation panel */
+await until(async () => (await pg.inputValue('#sim-text').catch(() => '')).trim().length > 0, 20000);
 ok((await pg.inputValue('#sim-text')).trim().length > 0, 'and the plan is still saved');
 
 /* ── clean up: the test's funnel is not the owner's data ─────────── */

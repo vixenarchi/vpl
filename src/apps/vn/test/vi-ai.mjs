@@ -25,6 +25,15 @@ const B = process.env.VI_URL || 'http://127.0.0.1:8100';
 const KEY = process.env.VPL_SEARCH_KEY || '';
 const PROV = process.env.VPL_SEARCH_PROVIDER || 'tavily';
 
+/* Search is live here on purpose: the evidence a funnel is built from has to
+ * come from somewhere real. With no key there is nothing to check, and a suite
+ * that fails for want of a key teaches a person to ignore it. 78 is EX_CONFIG —
+ * not passed, not failed, not configured. */
+if (!KEY) {
+  console.log('vi-ai: no search key — set VPL_SEARCH_KEY (and VPL_SEARCH_PROVIDER)');
+  process.exit(78);
+}
+
 let pass = 0, fail = 0;
 const ok = (c, n) => { c ? (pass++, console.log('  ok  ' + n)) : (fail++, console.log('  FAIL ' + n)); };
 
