@@ -161,7 +161,15 @@ ok((await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-val
   'an editor cannot change the strength on screen');
 
 // ── and the database says the same thing, in its own words
-const r = await fetch(`${URL_}/rest/v1/vr_reqs?select=id,project_id,strength&limit=1`, {
+/* The shared document, by name — not "the first row the guest can see". A guest
+ * who has documents of their own may see one of those first, and an editor *may*
+ * change their own: the PATCH below would then succeed, and a working guard would
+ * be reported as a missing one. */
+const proj = await (await fetch(`${URL_}/rest/v1/vr_projects?select=id,title&title=eq.${encodeURIComponent('vr-share test')}`, {
+  headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken },
+})).json();
+const projId = (proj && proj[0] && proj[0].id) || '';
+const r = await fetch(`${URL_}/rest/v1/vr_reqs?select=id,project_id,strength&project_id=eq.${projId}&limit=1`, {
   headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken },
 });
 const [row] = await r.json();
@@ -171,7 +179,13 @@ const bad = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${row.id}`, {
   body: JSON.stringify({ strength: 'wish' }),
 });
 const body = await bad.text();
-ok(bad.status === 400 && body.includes('only the owner'), 'the database refuses a decision by an editor: ' + (JSON.parse(body).code || bad.status));
+/* a refusal is a 400 with a sentence in it; on a busy connection the body can
+ * arrive empty, and `JSON.parse('')` throws — which reads as a broken test rather
+ * than a passing one. Name what came back instead of assuming it parses. */
+let said = '';
+try { said = JSON.parse(body).message || JSON.parse(body).code || ''; } catch { said = body.slice(0, 60); }
+ok(bad.status === 400 && /only the owner/.test(body),
+  'the database refuses a decision by an editor: ' + (said || bad.status));
 
 const good = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${row.id}`, {
   method: 'PATCH',

@@ -260,10 +260,12 @@ else
 fi
 lane vr
 run "vr · requirements" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-check.mjs
-# the model proposes and the person presses use it — a fake proxy, no spend
-run "vr · the model proposes" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-ai.mjs
 run "vr · a link is not a grant" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-share.mjs
 run "vr · a pasted table" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-paste.mjs
+# one row of its own in vpl_ai, so this shares the `keys` lane with the rest of
+# the account-key work (see below). a fake proxy, no spend.
+lane keys
+run "vr · the model proposes" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-ai.mjs
 lane vz
 run "vz · dictionary" env VZ_URL="${VZ_URL:-http://127.0.0.1:${PORT[vz]}}" node vz-check.mjs
 lane vd
@@ -291,8 +293,10 @@ done
 lane api
 run "api · the agent's surface" node api-check.mjs
 run "mcp · the same API as tools" node mcp-check.mjs
-# a key kept on the account must arrive with the person, in all eight (it did
-# not: three apps never handed ai.js the token, and a new browser said "no key")
+# The account's model key is one row (vpl_ai, one per person), so every suite that
+# arranges it — save, adopt, remove — belongs to one lane. They ran in two lanes
+# and erased each other's setup, which read as "the key does not follow you".
+lane keys
 run "account · the key follows the person" node account-key-check.mjs
 lane va
 run "va · canvas" node va-canvas.mjs

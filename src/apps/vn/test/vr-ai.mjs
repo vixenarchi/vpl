@@ -149,11 +149,12 @@ await pg.waitForTimeout(300);
 ok(!(await pg.textContent('#rows')).includes('keep the rain off'), 'closing the dialog changes nothing');
 
 await pg.click('#btn-review');
-await pg.waitForTimeout(1200);
+/* the review is a model call: its list arrives when it arrives */
+await until(async () => (await pg.locator('#review-list li button[data-use]').count()) > 0, 25000);
 await pg.locator('#review-list li button[data-use]').first().click();
-await pg.waitForTimeout(1200);
+/* the row is written, then the sheet repaints from what came back */
+await until(async () => (await pg.locator('#rows').textContent()).includes('keep the rain off the wood'), 20000);
 await pg.click('#review-x');
-await pg.waitForTimeout(300);
 ok((await pg.locator('#rows').textContent()).includes('keep the rain off the wood'), 'use it writes the sentence');
 ok((await pg.locator('#rows').textContent()).includes('says what it does') === false, 'the why is not written anywhere');
 
