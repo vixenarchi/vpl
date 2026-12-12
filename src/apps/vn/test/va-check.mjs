@@ -224,8 +224,10 @@ await gp.fill('#pass', GUEST.pass);
 await gp.click('#btn-login');
 await gp.waitForSelector('#app:not([hidden])');
 ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)')), 'signing in makes the copy on the way');
-await gp.waitForTimeout(900);
-ok((await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 'the copy carries the document');
+/* the copy opens as soon as it exists; its document is fetched after that, so
+ * reading the body at the moment the title changes reads an empty field */
+ok(await until(async () => (await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 15000),
+  'the copy carries the document');
 
 await gp.click('#proj-list .proj-row.on .kill');
 await gp.waitForTimeout(1200);
@@ -244,10 +246,15 @@ await pg.setViewportSize({ width: 1400, height: 950 });
 await pg.waitForTimeout(400);
 await pg.screenshot({ path: '/home/vergovic/vixen/src/.shots/va-desktop.png', fullPage: false });
 
-/* ── tidy: the owner's job goes, and so does the guest's ────────── */
-await pg.click('#proj-list .proj-row.on .kill');
-await pg.waitForTimeout(1200);
-ok(await until(async () => !(await pg.textContent('#proj-list')).includes('va-check ' + STAMP)), 'the job is deleted');
+/* ── tidy: the owner's job goes, and so does the guest's ────────── *
+ * The viewport just changed, so the rail has been re-laid out and the row's ✕
+ * may not be where it was a moment ago. Wait for the row that is actually open
+ * to be in the list before pressing its ✕. */
+const openRow = pg.locator('#proj-list .proj-row.on');
+ok(await until(async () => (await openRow.count()) === 1
+  && (await openRow.textContent()).includes(STAMP), 10000), 'the open job is the one in the rail');
+await openRow.locator('.kill').click();
+ok(await until(async () => !(await pg.textContent('#proj-list')).includes('va-check ' + STAMP), 15000), 'the job is deleted');
 
 /* ✕ must not be final: the job goes to the bin in the rail, comes back, and
  * only a second, named question ends it. */
@@ -258,7 +265,7 @@ ok(await until(async () => pg.evaluate(() => document.querySelector('#btn-job-bi
   'the bin opens as a place, and says so');
 ok(await until(async () => /binned|nothing in it/.test(await pg.textContent('#job-bin-note')), 6000),
   'a sentence at the top names it and counts what is in it');
-ok(await until(async () => (await pg.textContent('#proj-list')).includes(STAMP), 8000),
+ok(await until(async () => (await pg.textContent('#proj-list')).includes(STAMP), 15000),
   'the binned job is there to restore');
 await pg.locator('#proj-list [data-back]').first().click();
 ok(await until(async () => ((await pg.inputValue('#proj-title')) || '').includes(STAMP), 10000),

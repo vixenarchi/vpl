@@ -250,15 +250,26 @@ ok((await pp.evaluate(() => document.body.dataset.rail)) === 'open', 'the rail o
 ok((await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0,
   'a phone does not scroll sideways');
 
-// a phone gets cards, not a clipped table, and a row still opens compact
-await pp.locator('.proj-row.on .pick').click().catch(() => {});
-await pp.waitForTimeout(2200);
+// a phone gets cards, not a clipped table, and a row still opens compact.
+// Open *this suite's* project by name: the rail remembers whatever was open
+// last, and on a shared account that is somebody else's empty project.
+await pp.click('#btn-projects').catch(() => {});
+const phoneProj = pp.locator('.proj-row', { hasText: 'vr-check dog house' }).first();
+await until(async () => (await phoneProj.count()) > 0, 10000);
+await phoneProj.locator('.pick').click().catch(() => {});
+/* a project opens into a sheet of rows, and the rows arrive on their own round
+ * trip: a pause long enough for a quiet machine is not long enough for a loaded
+ * one, and the click after it lands on a row that is not there yet */
+await pp.waitForSelector('#rows tr[data-id]', { timeout: 25000 }).catch(() => {});
+await pp.waitForFunction(() => getComputedStyle(document.querySelector('#sheet')).display === 'block',
+  null, { timeout: 25000 }).catch(() => {});
 ok((await pp.evaluate(() => getComputedStyle(document.querySelector('#sheet')).display)) === 'block',
   'on a phone the sheet is a list of sentences, not a table');
 ok(await pp.locator('#sheet tbody tr[data-id] .c-status').first().isVisible(),
   'and the status is not pushed off the screen');
-await pp.locator('#rows tr[data-id]').first().locator('.req-open').click();
-await pp.waitForTimeout(700);
+const phoneRow = pp.locator('#rows tr[data-id]').first();
+await phoneRow.locator('.req-open').click({ timeout: 25000 });
+await pp.waitForSelector('#rows tr.detail', { timeout: 15000 }).catch(() => {});
 ok((await pp.locator('#rows tr.detail').evaluate((tr) => Math.round(tr.getBoundingClientRect().height))) < 300,
   'an opened row stays a strip, not a form');
 ok((await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0,

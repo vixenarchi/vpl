@@ -5,6 +5,7 @@
  *   node mode-check.mjs            (needs ../src/serve running on PORT)
  */
 import { chromium } from 'playwright';
+import { settle, until, stable } from './_wait.mjs';
 
 const PORT = process.env.PORT || 8099;
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -149,26 +150,36 @@ check(kept, 'turning it back keeps the words');
 
 await page.waitForTimeout(1200);   /* let autosave land */
 
-/* ── Alt+N makes a note, not a browser window ─────────────────────── */
-const before = await page.evaluate(() => document.querySelectorAll('#list-items .tree-row').length);
+/* ── Alt+N makes a note, not a browser window ───────────────────────
+ * The claim is "a note is opened by this keystroke", so that is what is
+ * measured: a new address and an empty note. The list length is not the claim,
+ * and it cannot be — other suites write to this account in other lanes, and a
+ * count that moved because somebody else's 121-note bundle landed says nothing
+ * about Alt+N. */
+const where = () => page.evaluate(() => location.hash);
+const before = await where();
 const pagesBefore = ctx.pages().length;
 await page.keyboard.press('Alt+n');
-await page.waitForTimeout(1500);
-const after = await page.evaluate(() => ({
-  rows: document.querySelectorAll('#list-items .tree-row').length,
-  hash: location.hash,
-}));
-check(after.rows === before + 1, 'Alt+N adds a note', `${before} -> ${after.rows}`);
+const opened = await until(async () => {
+  const h = await where();
+  if (h === before || !/^#\/n\//.test(h)) return false;
+  const t = await page.inputValue('#title').catch(() => null);
+  return t === '' ? h : false;
+}, 12000);
+check(!!opened, 'Alt+N opens a new, empty note', opened ? 'a new note' : `${before} -> ${await where()}`);
 check(ctx.pages().length === pagesBefore, 'Alt+N does not open a browser window');
 
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+const beforeCtrl = await where();
 const controlN = await page.evaluate(() => {
   const ev = new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true });
   document.dispatchEvent(ev);
   return true;
 });
-await page.waitForTimeout(700);
-const afterCtrl = await page.evaluate(() => document.querySelectorAll('#list-items .tree-row').length);
-check(controlN && afterCtrl === after.rows, 'Ctrl+N is left to the browser', `${after.rows} -> ${afterCtrl}`);
+await page.waitForTimeout(900);
+const afterCtrl = await where();
+check(controlN && afterCtrl === beforeCtrl, 'Ctrl+N is left to the browser', `${beforeCtrl} -> ${afterCtrl}`);
 
 /* ── help is a combination; "?" belongs to the text ───────────────── */
 await page.keyboard.press('Escape');

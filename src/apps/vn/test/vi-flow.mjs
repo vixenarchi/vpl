@@ -231,15 +231,20 @@ await pg.waitForTimeout(700);
 await pg.click('.step[data-stage="exploration"]');
 await pg.waitForTimeout(300);
 mode = 'refuse';
+/* the box already holds whatever the last attempt said, so "not empty" is true
+ * before the click lands. Wait for the sentence to *change*. */
+const wasSaid = (await pg.textContent('#explore-msg').catch(() => '')).trim();
 await pg.click('#explore-ai');
-await until(async () => (await pg.textContent('#explore-msg')).trim().length > 0);
-const refused = (await pg.textContent('#explore-msg')).trim();
+const refused = await until(async () => {
+  const t = (await pg.textContent('#explore-msg').catch(() => '')).trim();
+  return t && t !== wasSaid ? t : false;
+}, 20000) || (await pg.textContent('#explore-msg')).trim();
 ok(/the model said/.test(refused), 'a refusal is quoted as the model said it');
 ok(/non-empty/.test(refused), 'and the provider\'s own words survive the trip');
 
 mode = 'html';
 await pg.click('#explore-ai');
-await until(async () => /relay answered/.test(await pg.textContent('#explore-msg')));
+await until(async () => /relay answered/.test(await pg.textContent('#explore-msg')), 20000);
 const broken = (await pg.textContent('#explore-msg')).trim();
 ok(/relay answered 502/.test(broken), 'a dead relay is reported as a status');
 ok(!/<!doctype|<html/i.test(broken), 'and never as pasted markup');

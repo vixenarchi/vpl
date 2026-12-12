@@ -307,7 +307,10 @@ await pg.click('#art-x');
 /* ── deleting the standard for good leaves the copy alone ───────── */
 await pg.click('#btn-from-lib');
 await pg.waitForFunction(() => !!document.getElementById('lib-dialog')?.open);
+/* the dialog opens before its list is fetched: a hover on a row that is not
+ * there yet is a thirty-second timeout, not a finding */
 const again = pg.locator('#lib-list .lib-item', { hasText: TITLE }).first();
+await until(async () => (await again.count()) > 0, 15000);
 await again.hover();
 await again.locator('.del').click();
 await until(async () => !(await pg.locator('#lib-bin-line').isHidden()));

@@ -7,6 +7,7 @@
  *   APP=vr PORT=8101 VPL_EMAIL=… VPL_PASS=… node bin-check.mjs
  */
 import { chromium } from 'playwright';
+import { settle } from './_wait.mjs';
 
 const APP = process.env.APP || 'vi';
 const PORT = process.env.PORT || 8100;
@@ -159,11 +160,15 @@ const MAP = {
     del: '#btn-del', restore: '#btn-del', purge: '.row-purge',
     make: async (pg, text) => {
       await pg.click('#btn-new');
-      await pg.waitForTimeout(1100);
+      await pg.waitForSelector('#title', { timeout: 15000 });
+      /* the row in the list shows the title, and every check in this file looks
+       * for *this row* by its own words — so the words have to be in the title,
+       * not only in the body */
+      await pg.fill('#title', text);
       await pg.click('#app [data-mode=write]').catch(() => {});
       await pg.click('#editable');
-      await pg.keyboard.type(text);
-      await pg.waitForTimeout(1000);
+      await pg.keyboard.type('the body of ' + text);
+      await settle(pg, { quiet: 300, min: 900 });
     },
     mode: 'notes',
   },
@@ -225,8 +230,18 @@ check(place.hit && place.w >= 30 && place.h >= 30,
 
 const liveCount = () => pg.locator(spec.live).count();
 const binCount = () => pg.locator(spec.binRow).count();
+
+/* A count is a fact about the whole list, and this list belongs to an account
+ * other suites write to in other lanes: a bundle of 121 notes landing mid-run
+ * moves every count in this file and reads as a broken bin. Every claim here is
+ * about *this* row, so the row is what is looked for — by the stamp it carries,
+ * which nothing else can have. */
+const inList = async (sel, text) => (await pg.locator(sel).filter({ hasText: text }).count()) > 0;
+const rowThere = (sel) => inList(sel, TEXT);
+const rowGone = (sel) => until(async () => !(await inList(sel, TEXT)), 15000);
+
 const before = await liveCount();
-check(before >= 1, `the row is there to lose (${before})`);
+check(await until(() => rowThere(spec.live), 10000), `the row is there to lose (${before} in the list)`);
 
 /* ── ✕ puts it in the bin, and says so ─────────────────────────────── */
 /* vn's delete is a button of its own, and it acts on the open note; every
@@ -234,10 +249,13 @@ check(before >= 1, `the row is there to lose (${before})`);
 /* vn opens a note by its address — the same route the row's button sets, and
  * the only one that survives a row being a folder, a filter, or a repaint. */
 async function openRow(rowSel) {
-  const id = await pg.locator(rowSel).first().locator('button[data-id]').first()
+  /* *this* row, not the first one in the list. The list belongs to an account
+   * other suites write to, and the first row is whatever they left on top. */
+  const mine = pg.locator(rowSel).filter({ hasText: TEXT }).first();
+  const id = await mine.locator('button[data-id]').first()
     .getAttribute('data-id').catch(() => null);
   if (id) await pg.evaluate((i) => { location.hash = '#/n/' + i; }, id);
-  else await pg.locator(rowSel).first().click();
+  else await mine.click();
   await pg.waitForTimeout(1000);
 }
 
@@ -258,9 +276,10 @@ async function discard(rowSel, sel) {
     return;
   }
   /* vz (and vn's rail) keep the row tools for the row you are on */
-  await pg.locator(rowSel).first().hover();
+  const mine = pg.locator(rowSel).filter({ hasText: TEXT }).first();
+  await mine.hover();
   await pg.waitForTimeout(150);
-  await pg.locator(rowSel).first().locator(sel).first().click({ force: true });
+  await mine.locator(sel).first().click({ force: true });
 }
 
 /* The bin may already hold things — an account that has used the app has
@@ -302,22 +321,20 @@ await pg.waitForTimeout(1300);
 /* Under load the list repaints between hover and click, and a click can land on
  * a button that is already gone — no error, no effect. Ask again, the way a
  * person would, before calling it a break. */
-let gone = await until(async () => (await liveCount()) === before - 1, 6000);
+let gone = await rowGone(spec.live);
 if (!gone) {
   await discard(spec.live, spec.del);
-  gone = await until(async () => (await liveCount()) === before - 1, 8000);
+  gone = await rowGone(spec.live);
 }
-check(gone, 'pressing ✕ takes it off the list' + (gone ? '' : ` (still ${await liveCount()} of ${before})`));
+check(gone, 'pressing ✕ takes it off the list');
 check(await until(async () => /\S/.test((await pg.textContent(spec.count)) || '')), 'and the bin button carries the count');
 
 await pg.click(spec.btn);
 /* Opening the bin is a query against the server, and the answer arrives when it
- * arrives. Reading the count on a timer made this suite flaky on a slow round
- * trip (a green run one minute, 9/14 the next) — so wait for the number. */
-await until(async () => (await binCount()) === binBefore + 1, 8000);
-
-const inBin = await binCount();
-check(inBin === binBefore + 1, 'the bin holds the row it took', `${binBefore} → ${inBin}`);
+ * arrives. The question is not the size of the bin, it is whether this row is in
+ * it. */
+const landed = await until(() => rowThere(spec.binRow), 15000);
+check(landed, 'the bin holds the row it took', `${binBefore} → ${await binCount()}`);
 
 /* the clothes are painted in the same frame as the state, but the fill is a
  * class the app sets after its own repaint — so wait for the shape, then judge it */
@@ -360,7 +377,7 @@ await (spec.restore === '#btn-del'
     await openRow(spec.binRow);
     await pg.click('#btn-del');
   })()
-  : pg.locator(spec.binRow).first().locator(spec.restore).first().click());
+  : pg.locator(spec.binRow).filter({ hasText: TEXT }).first().locator(spec.restore).first().click());
 await pg.waitForTimeout(1500);
 
 /* vn opens the binned note and leaves the bin when it is put back, so "is the
@@ -371,37 +388,34 @@ if ((await binCount()) === 0) {
   await pg.waitForTimeout(900);
   await snap('bin-reopened');
 }
-check(await until(async () => (await binCount()) === binBefore), 'restore takes it back out of the bin');
+check(await rowGone(spec.binRow), 'restore takes it back out of the bin');
 
 await leaveBin();
 await snap('after-leave-1');
 /* The question is not "how many rows" — a list can hold rows from an earlier
  * run, and a count is a fact about the whole list. The question is whether *this
  * row* came back, so the row is what is looked for. */
-const backText = await until(async () => (await pg.locator(spec.live).allTextContents()).join(' ').includes(STAMP)
-  || (await pg.locator(spec.live).allTextContents()).join(' ').includes(TEXT), 8000);
-check(backText, 'and the row is on the list again', `${before} → ${await liveCount()}`);
+check(await until(() => rowThere(spec.live), 15000), 'and the row is on the list again');
 
 /* ── for good is for good ──────────────────────────────────────────── */
 /* the second half starts from the list as it is now, not as it was before the
  * first half ran — reading `before` again here is what keeps the arithmetic
  * honest on a rerun against a project that already had rows */
-const before2 = await liveCount();
 await discard(spec.live, spec.del);
-await until(async () => (await liveCount()) === before2 - 1, 8000);
+await rowGone(spec.live);
 await pg.click(spec.btn);
-await until(async () => (await binCount()) === binBefore + 1, 8000);
-await pg.locator(spec.binRow).first().locator(spec.purge).first().click();
-await pg.waitForTimeout(1300);
+await until(() => rowThere(spec.binRow), 15000);
+await pg.locator(spec.binRow).filter({ hasText: TEXT }).first().locator(spec.purge).first().click();
+/* some apps ask first, some do not; the dialog is a paint away either way */
+await pg.waitForTimeout(400);
 if (await pg.locator('#purge-go').isVisible().catch(() => false)) {
   await pg.click('#purge-go');
-  await pg.waitForTimeout(900);
 }
-check((await binCount()) === binBefore, 'deleting for good takes it out of the bin');
+check(await rowGone(spec.binRow), 'deleting for good takes it out of the bin');
 
 await leaveBin();
-const afterPurge = await liveCount();
-check(afterPurge === before2 - 1, 'and it does not come back to the list', `${before2 - 1} expected, ${afterPurge} there`);
+check(await until(async () => !(await rowThere(spec.live)), 15000),
+  'and it does not come back to the list');
 
 check(errors.length === 0, 'no page errors', errors.slice(0, 2).join(' | '));
 
