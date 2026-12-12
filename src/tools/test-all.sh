@@ -299,6 +299,12 @@ run "authz · one proof per finding" node authz-confirm.mjs
 # must not look alike — and a shared row must not carry a ✕ it cannot use
 run "shared · the word on a rail that is not mine" node shared-rail-check.mjs
 
+# A box that is shorter than its own text, while its overflow says "hide", is a
+# row nobody can read. The reader's chapter list was 143 rows of ten pixels for
+# a whole release; this asks the question of every page in all eight. The list
+# is stuffed with a hundred rows first, because a list that fits never squeezes.
+run "clip · no box shorter than its own text" node clip-check.mjs
+
 # ── 3c. the security regressions, one per finding that crossed a line ─
 # These are not the audit: they are the four questions a person may ask again
 # after any change — may an editor start a machine, may an editor take a row,

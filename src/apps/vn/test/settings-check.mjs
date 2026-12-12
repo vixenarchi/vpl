@@ -88,6 +88,13 @@ ok(!(await pg.locator('#ai-dialog [data-panel=model]').isVisible()), 'and hides 
 /* ── the fifth tab: the person, not the model ─────────────────────
  * A name and a password are auth calls against the same user, so every app
  * offers them; only vn also owns the data, so only vn offers to delete it. */
+/* vi loads its three faces from Google, and a face that arrives after the dialog
+ * opens makes every row about a pixel taller — five rows, five pixels, which read
+ * as "the dialog changes size when the tab changes" on half the runs. The claim
+ * being tested is about the tab, so wait for the type to settle first. */
+await pg.evaluate(() => document.fonts.ready);
+await pg.waitForTimeout(150);
+
 const heights = {};
 heights.model = await pg.evaluate(() => Math.round(document.getElementById('ai-dialog').getBoundingClientRect().height));
 if (tabs.includes('you')) {

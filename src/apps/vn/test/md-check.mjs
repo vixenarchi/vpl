@@ -286,9 +286,15 @@ await page.evaluate(async (id) => {
   const db = await import('/lib/supabase.js');
   await db.openNote(id);
 }, xssId).catch(() => {});
-/* open it the way a person would: through the list */
+/* open it the way a person would: through the list. The click is not instant —
+ * the row only exists after the list has loaded, and the note only becomes the
+ * one on screen after its body does, so wait for the title rather than for a
+ * pause: under the parallel gate the pause was the thing that failed. */
+await page.waitForSelector(`[data-id="${xssId}"]`, { timeout: 20000 });
 await page.locator(`[data-id="${xssId}"]`).click();
-await page.waitForTimeout(600);
+await page.waitForFunction(() => (document.getElementById('title')?.value || '') === 'xss probe',
+  null, { timeout: 20000 }).catch(() => {});
+await page.waitForTimeout(300);
 
 const surface = await page.evaluate(() => {
   const ed = document.getElementById('editable');

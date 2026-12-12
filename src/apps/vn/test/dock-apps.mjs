@@ -28,6 +28,19 @@ const check = (ok, label, extra = '') => {
   fail++; console.log(`  FAIL ${label}${extra ? ' — ' + extra : ''}`);
 };
 
+/* Every step here is a round trip to the database, and a fixed pause is a guess
+ * about how busy the machine is: under the parallel gate the guess failed and the
+ * app was blamed. Wait for the thing itself instead. */
+const until = async (fn, ms = 15000) => {
+  const t0 = Date.now();
+  for (;;) {
+    let v; try { v = await fn(); } catch { v = false; }
+    if (v) return v;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+};
+
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
 const page = await ctx.newPage();
@@ -73,9 +86,9 @@ await page.evaluate(() => {
 
 /* the job opens from the rail, like a person opens it */
 await page.goto(BASE, { waitUntil: 'networkidle' });
-await page.waitForTimeout(1800);
+await page.waitForFunction((t) => document.body.innerText.includes(t), TITLE, { timeout: 20000 });
 await page.getByText(TITLE, { exact: false }).first().click();
-await page.waitForTimeout(1400);
+await until(async () => (await page.inputValue('#out-body').catch(() => '')).includes('Prvi odlomak'), 20000);
 
 const onDesk = await page.locator('#out-body').isVisible().catch(() => false);
 check(onDesk, 'the job opens with its document on the desk');
@@ -85,7 +98,8 @@ await page.click('#out-body');
 await page.keyboard.press('Control+End');
 await page.fill('#dock .dock-input', 'dodaj rečenicu');
 await page.keyboard.press('Enter');
-await page.waitForTimeout(1200);
+await until(async () => (await page.locator('#dock [data-use]').count()) > 0
+  && !(await page.locator('#dock [data-use]').first().isDisabled().catch(() => true)), 20000);
 
 const brief = sent[0]?.messages?.slice(-1)[0]?.content || '';
 check(/Prvi odlomak dokumenta/.test(brief), 'the model is given the document, not the page chrome',
@@ -97,14 +111,19 @@ const label = (await page.textContent('#dock [data-use]')).trim();
 check(label === 'use it', 'the button says what it will do', label);
 
 await page.click('#dock [data-use]');
-await page.waitForTimeout(1600);
+await until(async () => (await page.inputValue('#out-body').catch(() => '')).includes('DODANO IZ DOCKA'), 20000);
 
-const saved = await page.evaluate(async ({ outId, projectId }) => {
+/* the field is painted first and the row is written a moment later — the editor
+ * saves on a debounce, so "on the screen" and "in the database" are two different
+ * moments and checking them at once reads as a lost save */
+const readSaved = () => page.evaluate(async ({ outId, projectId }) => {
   const db = await import('/lib/db.js');
   const rows = await db.listOutputs(projectId);
   const row = (rows || []).find((r) => r.id === outId);
   return { body: (row && row.body) || '', field: document.getElementById('out-body').value };
 }, { outId: made.out, projectId: made.job }).catch(() => ({ body: '', field: '' }));
+await until(async () => /DODANO IZ DOCKA/.test((await readSaved()).body), 20000);
+const saved = await readSaved();
 
 check(/DODANO IZ DOCKA/.test(saved.field), 'the answer is in the document on the screen');
 check(/DODANO IZ DOCKA/.test(saved.body), 'and it is saved, not only typed',

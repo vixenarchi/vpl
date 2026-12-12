@@ -197,9 +197,19 @@ const closed = await page.evaluate(() => ({
 check(closed.log, 'the transcript folds away');
 check(closed.dockH <= 60, 'and the dock returns to one line', `${closed.dockH}px`);
 
-/* ── the settings dialog keeps one height ─────────────────────────── */
+/* ── the settings dialog keeps one height ───────────────────────────
+ * The tall panel is the tallest of five, and one of them is filled from the
+ * server after the dialog opens: "this deletes 577 notes and 9 shared links"
+ * arrives a moment later and is a line of its own. Measure after that has
+ * landed, or the first tab reads 14px shorter than the rest and the dialog is
+ * blamed for a race in the suite. */
 await page.click('#btn-ai');
-await page.waitForTimeout(500);
+await page.waitForFunction(() => {
+  const what = document.getElementById('set-you-what');
+  return !!what && what.textContent.trim().length > 0;
+}, null, { timeout: 15000 }).catch(() => {});
+await page.evaluate(() => document.fonts.ready);
+await page.waitForTimeout(400);
 const heights = {};
 for (const t of ['model', 'search', 'key', 'theme']) {
   await page.click(`#ai-dialog [data-tab="${t}"]`);

@@ -69,14 +69,30 @@ const MAP = {
     btn: '#btn-bin', banner: '#bin-banner-note', count: '#bin-count',
     del: '[data-bin]', restore: '[data-restore]', purge: '[data-purge]',
     make: async (pg, text) => {
+      /* The add form is on screen before the new sheet has finished loading, so
+       * typing into it the instant #btn-new returns writes into the *previous*
+       * sheet and is then wiped by the paint that follows. Wait for the new sheet
+       * to be the one on screen — an empty title and an empty pair list. */
       await pg.click('#btn-new').catch(() => {});
-      await pg.waitForTimeout(1200);
+      /* The add form is on screen the whole time, so "type now" writes into the
+       * *previous* sheet and the paint that follows wipes it. The new project
+       * focuses and selects its title when it opens; that is the moment the sheet
+       * on screen is the new one. */
+      await pg.waitForSelector('#add-key, #key-add, input[placeholder^="key"]', { timeout: 20000 });
+      await until(async () => (await pg.evaluate(() => document.activeElement?.id)) === 'proj-title', 20000);
+      await until(async () => (await pg.locator('#pairs li').count()) === 0, 20000);
+      /* remember what this probe made, so the tidy-up can remove it: a suite that
+       * leaves a dictionary behind every run is a suite that slowly fills
+       * somebody's rail */
+      const made = await pg.evaluate(() => document.querySelector('#proj-list li.on')?.dataset.id || '');
+      if (made) await pg.evaluate((id) => localStorage.setItem('vpl.binjob', id), made);
       const add = pg.locator('#add-key, #key-add, input[placeholder^="key"]').first();
       await add.fill(text.split('=')[0]);
       const val = pg.locator('#add-val, #val-add, input[placeholder^="value"]').first();
       if (await val.count()) await val.fill(text.split('=')[1] || '');
-      await pg.keyboard.press('Enter');
-      await pg.waitForTimeout(1000);
+      await pg.locator('#add button[type=submit], #key-add-form button[type=submit]').first()
+        .click().catch(async () => { await pg.keyboard.press('Enter'); });
+      await until(async () => (await pg.locator('#pairs li').count()) > 0, 15000);
     },
     mode: 'view',
   },
@@ -442,7 +458,7 @@ if (gripBox) {
 
 /* tidy up whatever the probe made */
 await pg.evaluate(async (app) => {
-  if (!['vd', 'vc', 'va'].includes(app)) return;
+  if (!['vd', 'vc', 'va', 'vz'].includes(app)) return;
   const db = await import('/lib/db.js');
   await db.deleteProject(localStorage.getItem('vpl.binjob')).catch(() => {});
   localStorage.removeItem('vpl.binjob');

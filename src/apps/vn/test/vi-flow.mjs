@@ -104,10 +104,15 @@ await pg.waitForTimeout(900);
 ok(true, 'a new funnel opens with a title field');
 
 /* ── ideate: the wall takes words, the band counts them ───────────── */
-for (const line of ['a sharpening round', 'knife rental', 'chef training']) {
-  await pg.fill('#note-input', line);
+/* Each idea is a round trip, and a fixed pause is a guess about how loaded the
+ * machine is: under the parallel gate it was the guess that failed, not the app.
+ * Wait for the wall to count the row that was just sent. */
+const ideas = ['a sharpening round', 'knife rental', 'chef training'];
+for (let i = 0; i < ideas.length; i++) {
+  await pg.fill('#note-input', ideas[i]);
   await pg.press('#note-input', 'Enter');
-  await pg.waitForTimeout(220);
+  const landed = await until(async () => (await pg.locator('#notes > li').count()) === i + 1, 10000);
+  if (!landed) break;
 }
 ok((await pg.locator('#notes > li').count()) === 3, 'three ideas land on the wall');
 ok((await pg.textContent('#band-ideation')).trim() === '3', 'the ideate band counts three');
