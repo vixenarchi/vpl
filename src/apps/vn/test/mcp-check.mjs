@@ -70,9 +70,13 @@ try {
 
   const list = await ask('src/tools/list', {});
   const names = (list.result?.tools || []).map((t) => t.name);
-  ok(names.length === 5, 'five tools, no more', names.join(' '));
-  ok(['vpl_login', 'vpl_whoami', 'vpl_query', 'vpl_write', 'vpl_rpc'].every((n) => names.includes(n)),
-    'and they are the five an agent needs', names.join(' '));
+  /* the five the API has always had, plus the two that carry a folder of
+   * markdown in and out — the same pair the page and the CLI offer */
+  const CORE = ['vpl_login', 'vpl_whoami', 'vpl_query', 'vpl_write', 'vpl_rpc'];
+  const BUNDLE = ['notes_import_bundle', 'notes_export_bundle'];
+  ok(names.length === CORE.length + BUNDLE.length, 'the surface, and no more', names.join(' '));
+  ok([...CORE, ...BUNDLE].every((n) => names.includes(n)),
+    'and they are the tools an agent needs', names.join(' '));
 
   const schema = (list.result?.tools || []).find((t) => t.name === 'vpl_write')?.inputSchema;
   ok(schema?.required?.includes('method'), 'vpl_write says method is required', JSON.stringify(schema?.required));

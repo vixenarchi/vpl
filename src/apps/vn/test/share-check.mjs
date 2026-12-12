@@ -181,6 +181,51 @@ check('the reader has no editor',
   || (await anon.locator('#pane-write').isHidden()),
   'write pane hidden');
 
+/* The chapter list is a flex column with a max-height, so a subtree of any real
+ * size shrank every row until the titles were clipped to a hairline: the list
+ * was there, and unreadable. A tall window hides this — a short one, or a big
+ * subtree, is the case that broke. The rows must stay as tall as their type. */
+const readChapterRows = (p) => p.$$eval('.reader-link', (as) => as.map((a) => {
+  const cs = getComputedStyle(a);
+  return { text: a.textContent.trim(), h: a.getBoundingClientRect().height,
+           fs: parseFloat(cs.fontSize) };
+}));
+const squeezedIn = (rows) => rows.filter((r) => r.h < r.fs * 1.3);
+
+const navRows = await readChapterRows(anon);
+check('every chapter is tall enough to read', squeezedIn(navRows).length === 0,
+  squeezedIn(navRows).slice(0, 3).map((r) => `${r.text} ${r.h}px/${r.fs}px`).join(', ')
+  || navRows.length + ' rows');
+
+/* The tree this broke on was a real set of documentation: 143 chapters, a nav
+ * taller than the window, and every row squeezed to ten pixels. Five chapters
+ * fit, so the short-tree case cannot see the bug — the overflowing list can.
+ * The rows are added here rather than created through the API: what is being
+ * checked is the layout, and it must hold for any subtree size. */
+const bigRows = await anon.evaluate(() => {
+  const nav = document.getElementById('reader-nav');
+  const added = [];
+  for (let i = 0; i < 140; i++) {
+    const a = document.createElement('a');
+    a.className = 'reader-link';
+    a.textContent = 'chapter ' + i;
+    nav.append(a);
+    added.push(a);
+  }
+  const out = added.map((a) => ({
+    text: a.textContent, h: a.getBoundingClientRect().height,
+    fs: parseFloat(getComputedStyle(a).fontSize),
+  }));
+  const scrolls = nav.scrollHeight > nav.clientHeight;
+  added.forEach((a) => a.remove());
+  return { out, scrolls };
+});
+check('a long chapter list scrolls instead of squeezing',
+  bigRows.scrolls && squeezedIn(bigRows.out).length === 0,
+  (bigRows.scrolls ? '' : 'the nav did not overflow; ')
+  + (squeezedIn(bigRows.out).slice(0, 3).map((r) => `${r.text} ${r.h}px/${r.fs}px`).join(', ')
+     || bigRows.out.length + ' rows'));
+
 /* a phone must not be able to scroll sideways, whatever the note contains */
 const phone = await newPage();
 await phone.setViewportSize({ width: 320, height: 720 });

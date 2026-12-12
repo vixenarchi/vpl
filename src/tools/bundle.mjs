@@ -153,6 +153,15 @@ export async function site() {
   return got;
 }
 
+/* An access token that has not expired can still be a dead session: signing in
+ * somewhere else, signing out, or a password change kills the session_id, and the
+ * token keeps looking fresh until it is used. Supabase answers that with
+ * `session_not_found`, so the cache is dropped and the person is signed in again
+ * — a test failing because a session was rotated is not a finding. */
+function forgetToken() {
+  try { writeFileSync(CACHE, JSON.stringify({}), { mode: 0o600 }); } catch {}
+}
+
 export async function token() {
   const { url, anon } = await site();
   if (process.env.VPL_TOKEN) return process.env.VPL_TOKEN;
@@ -208,10 +217,18 @@ let cachedMe = null;
 export async function me() {
   if (cachedMe) return cachedMe;
   const { url, anon } = await site();
-  const t = await token();
-  const res = await fetch(`${url}/auth/v1/user`, {
+  let t = await token();
+  let res = await fetch(`${url}/auth/v1/user`, {
     headers: { apikey: anon, authorization: `Bearer ${t}` },
   });
+  if (res.status === 403) {
+    /* the session behind the cached token is gone: sign in again, once */
+    forgetToken();
+    t = await token();
+    res = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: anon, authorization: `Bearer ${t}` },
+    });
+  }
   if (!res.ok) throw new Error(`cannot read the signed-in person (${res.status})`);
   const u = await res.json();
   cachedMe = { id: u.id, email: u.email };

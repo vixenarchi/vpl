@@ -57,8 +57,12 @@ try {
    * The reason this moved into the database: a folder of real documentation is a
    * hundred and thirty notes, and a request per note is a minute of waiting. Here
    * the counter is the proof — a hundred notes in, one call out. */
+  /* The folder is named for this run. It used to be a fixed `bulk`, and a
+   * second run found the first one's container in the bin — an import must not
+   * undo a deletion — so the counter read 0 and a green suite said FAIL. */
+  const bulkRoot = `bulk ${stamp}`;
   const many = Array.from({ length: 120 }, (_, i) => ({
-    path: `bulk/f${String(i).padStart(3, '0')}.md`,
+    path: `${bulkRoot}/f${String(i).padStart(3, '0')}.md`,
     body: `# file ${i}\n\nbody of file ${i}\n`,
   }));
   const realFetch = globalThis.fetch;
@@ -182,7 +186,7 @@ try {
   ok(binned.length >= 6 && binned.every((s) => s === 204), `the test bins the ${binned.length} notes it made`);
   /* the bulk and case trees are binned by name: they are big, and leaving them
    * would make the next run's export slower than the thing it measures */
-  for (const name of ['bulk', 'case']) {
+  for (const name of [bulkRoot, 'case']) {
     const row = (await (await fetch(`${url}/rest/v1/vn_notes?select=id&title=eq.${name}&parent_id=is.null&deleted_at=is.null`, {
       headers: { apikey: anon, authorization: `Bearer ${t}` },
     })).json())[0];

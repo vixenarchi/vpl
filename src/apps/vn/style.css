@@ -945,8 +945,13 @@ kbd {
   max-height: calc(100dvh - 6rem); overflow-y: auto;
 }
 .reader-link {
+  /* A chapter is never squeezed. The nav is a flex column with a max-height,
+   * so a subtree of a hundred files shrank every row to ten pixels and the
+   * titles were clipped to nothing: the list was there, and unreadable. */
+  flex: 0 0 auto;
   display: block; padding: 0.32rem 0.5rem; border-radius: var(--radius);
-  font-size: 0.86rem; color: var(--ink-2); text-decoration: none;
+  font-size: 0.86rem; line-height: 1.5; color: var(--ink-2);
+  text-decoration: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .reader-link:hover { background: var(--paper-3); color: var(--ink); }
