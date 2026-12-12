@@ -18,6 +18,7 @@
 import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stable } from './_wait.mjs';
 import { tmpdir } from 'node:os';
 import { OWNER } from './_account.mjs';
 
@@ -117,14 +118,30 @@ pg.on('dialog', (d) => d.accept());
 
 await login(pg);
 
-/* ── a check to put a standard into ─────────────────────────────── */
-if (await pg.locator('#welcome').isVisible()) await pg.click('#btn-first');
-await pg.waitForSelector('#spec:not([hidden])');
-await pg.waitForTimeout(600);
+/* ── a check to put a standard into ───────────────────────────────
+ * The welcome screen is not a fixture: an account that already has a check opens
+ * straight onto one, and the welcome can also fade out on its own while the
+ * click is in flight ("element is not stable" → "not visible"). Wait for either
+ * outcome, and only press the button if the welcome is still the thing on screen. */
+await until(async () => (await pg.locator('#spec').isVisible())
+  || (await pg.locator('#btn-first').isVisible()), 20000);
+if (!(await pg.locator('#spec').isVisible())) {
+  await pg.locator('#btn-first').click({ timeout: 15000 }).catch(() => {});
+}
+await pg.waitForSelector('#spec:not([hidden])', { timeout: 20000 });
 await pg.fill('#proj-title', 'lib-check ' + STAMP);
 await pg.waitForTimeout(900);              // the autosave is a network round trip
 
-const standardsBefore = await pg.locator('#standards .art').count();
+/* the sheet's standards arrive on their own round trip after the check opens;
+ * counting before they land makes the arithmetic below compare against zero and
+ * report "keeping it puts it in the check" on a run where nothing was wrong */
+let standardsBefore = 0;
+await until(async () => {
+  const n = await pg.locator('#standards .art').count();
+  standardsBefore = n;
+  return n > 0;
+}, 15000);
+standardsBefore = await stable(() => pg.locator('#standards .art').count());
 
 /* ── the drawer opens ───────────────────────────────────────────── */
 ok(await pg.locator('#btn-from-lib').isVisible(), 'a check offers the library beside ＋ standard');
@@ -151,17 +168,24 @@ ok(await until(async () => (await pg.locator('#lib-list .lib-item').count()) ===
   'keeping it puts it in the drawer');
 ok(await pg.locator('#lib-edit').isHidden(), 'the form steps aside for the list');
 const row = pg.locator('#lib-list .lib-item', { hasText: TITLE }).first();
-ok((await row.locator('.line').textContent()).includes('characters'),
+/* The row is painted with the list, and the list is a round trip. It is also
+ * inside the drawer's only scroller, and a later repaint can put the edit form
+ * back over it — so wait for the row to be *visible and in the list*, not merely
+ * present in the DOM, before hovering it. */
+await until(async () => (await row.count()) > 0
+  && (await row.isVisible().catch(() => false)), 20000);
+ok(((await row.locator('.line').textContent().catch(() => '')) || '').includes('characters'),
   'the row says how many characters it carries');
 
 /* ── nothing has entered the check yet ──────────────────────────── */
-ok((await pg.locator('#standards .art').count()) === standardsBefore,
+ok((await stable(() => pg.locator('#standards .art').count())) === standardsBefore,
   'keeping it does not put it in the check');
 
 /* ── add copies the text ────────────────────────────────────────── */
+await row.scrollIntoViewIfNeeded().catch(() => {});
 await row.hover();
 await row.locator('.add').click();
-ok(await until(async () => (await pg.locator('#standards .art').count()) === standardsBefore + 1),
+ok(await until(async () => (await pg.locator('#standards .art').count()) === standardsBefore + 1, 20000),
   'add copies it into the check as a standard');
 ok(await until(async () => !(await libOpen())), 'and closes the drawer');
 
@@ -333,8 +357,9 @@ await pg.click('#art-x');
 /* ── a guest never sees the drawer ──────────────────────────────── */
 await pg.click('#btn-share');
 await pg.waitForSelector('#share-dialog[open]');
-await pg.click('#share-make');
-ok(await until(async () => (await pg.inputValue('#share-link')).includes('?s=')), 'a link is made');
+await pg.locator('#share-make').click();
+ok(await until(async () => (await pg.inputValue('#share-link').catch(() => '')).includes('?s='), 20000),
+  'a link is made');
 const link = await pg.inputValue('#share-link');
 await pg.click('#share-x');
 

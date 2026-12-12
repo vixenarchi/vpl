@@ -144,10 +144,14 @@ let token = '';
 let myId = '';
 let probeId = '';
 let probeCode = '';
+let probeUrl = '';
+let probeAnon = '';
 try {
   const raw = await pg.evaluate(() => window.__VPL_CONFIG__ || {});
   const cfg = { ...raw, url: String(raw.url || '').replace(/\/$/, '') };
   const anon = cfg.anon;
+  probeUrl = cfg.url;
+  probeAnon = anon;
   const auth = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
     method: 'POST',
     headers: { apikey: anon, 'Content-Type': 'application/json' },
@@ -221,12 +225,18 @@ await pg.waitForTimeout(600);
 ok(foreign.length === 0, 'the page makes no request to anybody else' + (foreign.length ? ': ' + foreign.slice(0, 3).join(' ') : ''));
 ok(bad.length === 0, 'and no console error or policy refusal' + (bad.length ? ': ' + bad.slice(0, 2).join(' | ') : ''));
 
-if (probeId && token) {
-  const raw = await pg.evaluate(() => window.__VPL_CONFIG__ || {});
-  const cfg = { ...raw, url: String(raw.url || '').replace(/\/$/, '') };
-  await fetch(`${cfg.url}/rest/v1/vn_notes?id=eq.${probeId}`, {
+/* The probe note and its share are removed at the end, from the config that was
+ * read on the reader page — not from whatever page is open now. Re-reading
+ * `window.__VPL_CONFIG__` here found nothing on the site's own pages, so every
+ * run left a `zz reader …` note behind: eleven of them had accumulated. */
+if (probeId && token && probeUrl && probeAnon) {
+  await fetch(`${probeUrl}/rest/v1/vn_shares?note_id=eq.${probeId}`, {
     method: 'DELETE',
-    headers: { apikey: cfg.anon, Authorization: `Bearer ${token}` },
+    headers: { apikey: probeAnon, Authorization: `Bearer ${token}` },
+  }).catch(() => {});
+  await fetch(`${probeUrl}/rest/v1/vn_notes?id=eq.${probeId}`, {
+    method: 'DELETE',
+    headers: { apikey: probeAnon, Authorization: `Bearer ${token}` },
   }).catch(() => {});
 }
 
