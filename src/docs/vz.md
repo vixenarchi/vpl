@@ -119,7 +119,9 @@ scroll sideways — the test asserts it.
 
 ## Tests
 
-`vz-check.mjs` — **53 checks**, in `src/apps/vn/test` with the rest:
+`vz-check.mjs` — **53 checks locally, 59 against a deployment** (the six
+about the published service need a real origin, and say `skip` without one), in
+`src/apps/vn/test` with the rest:
 
 ```bash
 PORT=8103 ./src/serve vz &
