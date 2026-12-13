@@ -145,13 +145,24 @@ ok(lastUser.includes('UNKNOWN means the evidence was not in the inputs'), 'the t
 const body = await pg.inputValue('#out-body');
 await pg.fill('#out-body', body.replace('- UNKNOWN — Šifriranje diska — nema dokaza u ulazima.',
   '- FAIL — Šifriranje diska — nema dokaza u ulazima.'));
-await pg.waitForTimeout(400);
-ok((await pg.textContent('#n-unknown')) === '1' && (await pg.textContent('#n-fail')) === '2',
+ok(await until(async () => (await pg.textContent('#n-unknown')) === '1'
+  && (await pg.textContent('#n-fail')) === '2', 10000),
   'editing a verdict line moves the count');
-await pg.waitForTimeout(1000);
+/* the answer saves itself on a debounce; the reload must follow the write, not
+ * a second's pause — under a loaded gate the write landed after the page had
+ * already reloaded, and a saved edit was reported as a lost one */
+/* the app's own module reads the row back the way the page will */
+await until(() => pg.evaluate(async (stamp) => {
+  const db = await import('/lib/db.js');
+  const ps = await db.listProjects();
+  const p = ps.find((x) => (x.title || '').includes(stamp));
+  if (!p) return false;
+  const rows = await db.listOutputs(p.id).catch(() => []);
+  return rows.some((o) => (o.body || '').includes('- FAIL — Šifriranje diska'));
+}, STAMP).catch(() => false), 20000);
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1600);
-ok((await pg.inputValue('#out-body')).includes('- FAIL — Šifriranje diska'), 'the edit is saved');
+ok(await until(async () => (await pg.inputValue('#out-body')).includes('- FAIL — Šifriranje diska'), 20000),
+  'the edit is saved');
 ok((await pg.textContent('#n-fail')) === '2', 'and the strip is right after a reload');
 
 /* ── notes and a second version ─────────────────────────────────── */

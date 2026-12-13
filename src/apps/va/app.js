@@ -205,6 +205,7 @@ async function enterApp() {
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
   wireAi();
+  const seqAtBoot = _loadSeq;
   await loadProjects();
   const bring = localStorage.getItem('va.copy');
   if (bring) {
@@ -212,6 +213,13 @@ async function enterApp() {
     await copyFromCode(bring);
     return;
   }
+  /* The list takes a round trip, and a person can act while it is in flight:
+   * click "new job" in that window and this used to open the *last* job on top
+   * of the one they had just asked for — the desk showed somebody's old work,
+   * named it "untitled job", and everything done next landed on the wrong row.
+   * Whoever touched the desk last wins, so a job opened meanwhile ends this.
+   * (`_loadSeq` moves every time a job is opened.) */
+  if (_loadSeq !== seqAtBoot) return;
   const last = localStorage.getItem('va.last');
   const open = S.projects.find((p) => p.id === last) || S.projects[0];
   if (open) await openJob(open.id);
@@ -345,15 +353,27 @@ let _loadSeq = 0;
 
 async function openJob(id) {
   const seq = ++_loadSeq;
-  S.project = S.projects.find((p) => p.id === id) || null;
-  if (!S.project) return renderWelcome();
+  const p = S.projects.find((x) => x.id === id) || null;
+  if (!p) { S.project = null; return renderWelcome(); }
   localStorage.setItem('va.last', id);
-  S.artifacts = await db.listArtifacts(id);
-  S.bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
-  S.outputs = await db.listOutputs(id);
-  S.jobs = await db.listJobs(id).catch(() => []);
-  S.role = await db.roleOn(S.project);
+  /* Everything below is a round trip, and a person can open another job while
+   * these are in flight. S.project was set here before the answers came back,
+   * so a slow, superseded open left the desk showing one job while every save
+   * went to another — a title typed on screen landed on somebody's older work.
+   * The job that is on screen and the job being saved to are now the same
+   * object: the assignment happens at the end, and only for the last open. */
+  const artifacts = await db.listArtifacts(id);
+  const bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
+  const outputs = await db.listOutputs(id);
+  const jobs = await db.listJobs(id).catch(() => []);
+  const role = await db.roleOn(p);
   if (seq !== _loadSeq) return;             // only the last answer counts
+  S.project = p;
+  S.artifacts = artifacts;
+  S.bin = bin;
+  S.outputs = outputs;
+  S.jobs = jobs;
+  S.role = role;
   S.current = S.outputs[0]?.id || null;
   document.body.dataset.role = S.role || 'view';
   document.body.dataset.guest = '';

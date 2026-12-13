@@ -446,6 +446,15 @@ const chipFit = () => pg.evaluate(() => {
     onHead: headBox ? boxes.some((b) => over(b.box, headBox)) : false,
     inside: boxes.every((b) => b.box.left >= rail.left - 1 && b.box.right <= rail.right + 1),
     widths: boxes.map((b) => Math.round(b.box.width)),
+    /* A chip is as wide as its own content. It sits in a flex row beside a field
+     * that is told to shrink, and with the default `flex-shrink: 1` the chip
+     * shrank too: "import" arrived as a slice of a word cut at the column's edge.
+     * scrollWidth past clientWidth is that clipping, measured. */
+    clipped: [...nav.querySelectorAll('.job-bin')].filter((b) => b.scrollWidth > b.clientWidth + 1)
+      .map((b) => ({ text: b.textContent.replace(/\s+/g, ''), needs: b.scrollWidth, has: b.clientWidth })),
+    /* and the mark has to be the thing it means: a trash can for the bin, a tray
+     * for the import. A bare ♲ was a puzzle next to the word. */
+    marks: [...nav.querySelectorAll('.job-bin .bin-mark')].map((m) => m.textContent.trim()),
   };
 });
 
@@ -454,6 +463,10 @@ if (!chipsWide.count) { console.log('   (no bin chips in this rail)'); }
 check(!chipsWide.overlap, 'the two bin chips do not run over each other', JSON.stringify(chipsWide));
 check(!chipsWide.onHead, 'and do not sit on the word that names the list', JSON.stringify(chipsWide));
 check(chipsWide.inside, 'and stay inside the rail', JSON.stringify(chipsWide));
+check(!chipsWide.clipped.length, 'and are never narrower than their own word',
+  JSON.stringify(chipsWide.clipped));
+check(chipsWide.marks.length > 0 && chipsWide.marks.every((m) => /\p{Extended_Pictographic}/u.test(m)),
+  'each chip carries a mark that says what it does', JSON.stringify(chipsWide.marks));
 
 /* the grip lives on whichever column this app calls a rail */
 const gripBox = await pg.locator('.rail-grip').first().boundingBox().catch(() => null);
@@ -466,6 +479,8 @@ if (gripBox) {
   await pg.waitForTimeout(700);
   const narrow = await chipFit();
   check(!narrow.overlap && narrow.inside, 'a rail dragged narrow wraps them instead of overlapping', JSON.stringify(narrow));
+  check(!narrow.clipped.length, 'and a narrow rail still never cuts a chip\'s word',
+    JSON.stringify(narrow.clipped));
 } else {
   check(false, 'the rail has a grip to drag', 'no #projects .rail-grip');
 }

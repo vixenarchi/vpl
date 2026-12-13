@@ -160,6 +160,7 @@ async function enterApp() {
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
   wireAi();
+  const seqAtBoot = _loadSeq;
   await loadProjects();
   const bring = localStorage.getItem('vd.copy');
   if (bring) {
@@ -167,6 +168,9 @@ async function enterApp() {
     await copyFromCode(bring);
     return;
   }
+  /* a person can open a job while the list is still in flight; whoever touched
+   * the desk last wins (see va) */
+  if (_loadSeq !== seqAtBoot) return;
   const last = localStorage.getItem('vd.last');
   const open = S.projects.find((p) => p.id === last) || S.projects[0];
   if (open) await openJob(open.id);
@@ -300,14 +304,22 @@ let _loadSeq = 0;
 
 async function openJob(id) {
   const seq = ++_loadSeq;
-  S.project = S.projects.find((p) => p.id === id) || null;
-  if (!S.project) return renderWelcome();
+  const p = S.projects.find((x) => x.id === id) || null;
+  if (!p) { S.project = null; return renderWelcome(); }
   localStorage.setItem('vd.last', id);
-  S.artifacts = await db.listArtifacts(id);
-  S.bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
-  S.outputs = await db.listOutputs(id);
-  S.role = await db.roleOn(S.project);
+  /* the answers are gathered first and adopted at the end: a superseded open
+   * used to set S.project on its way in, so the desk could show one job while
+   * every save went to another (see va) */
+  const artifacts = await db.listArtifacts(id);
+  const bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
+  const outputs = await db.listOutputs(id);
+  const role = await db.roleOn(p);
   if (seq !== _loadSeq) return;             // only the last answer counts
+  S.project = p;
+  S.artifacts = artifacts;
+  S.bin = bin;
+  S.outputs = outputs;
+  S.role = role;
   S.current = S.outputs[0]?.id || null;
   document.body.dataset.role = S.role || 'view';
   document.body.dataset.guest = '';

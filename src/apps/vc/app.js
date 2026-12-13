@@ -175,6 +175,7 @@ async function enterApp() {
   /* the drawer is small and private: it comes with the account, so an input can
    * always say which standard it was copied from */
   loadLibrary().catch(() => {});
+  const seqAtBoot = _loadSeq;
   await loadProjects();
   const bring = localStorage.getItem('vd.copy');
   if (bring) {
@@ -182,7 +183,9 @@ async function enterApp() {
     await copyFromCode(bring);
     return;
   }
-  const last = localStorage.getItem('vd.last');
+  /* whoever touched the desk last wins (see va) */
+  if (_loadSeq !== seqAtBoot) return;
+  const last = localStorage.getItem('vc.last');
   const open = S.projects.find((p) => p.id === last) || S.projects[0];
   if (open) await openJob(open.id);
   else renderWelcome();
@@ -314,24 +317,36 @@ let _loadSeq = 0;
 
 async function openJob(id) {
   const seq = ++_loadSeq;
-  S.project = S.projects.find((p) => p.id === id) || null;
-  if (!S.project) return renderWelcome();
-  localStorage.setItem('vd.last', id);
-  S.artifacts = await db.listArtifacts(id);
-  S.targets = await db.listTargets(id).catch(() => []);
-  S.targetBin = [];
+  const p = S.projects.find((x) => x.id === id) || null;
+  if (!p) { S.project = null; return renderWelcome(); }
+  /* This app kept its last job under the *other* app's name ("vd.last"), so a
+   * check on one app could reopen the other app's job at boot. Its own now. */
+  localStorage.setItem('vc.last', id);
+  /* and nothing is adopted until the last answer is in: a superseded open used
+   * to leave the desk on one job and every save on another (see va) */
+  const artifacts = await db.listArtifacts(id);
+  const targets = await db.listTargets(id).catch(() => []);
   /* a queue never survives a page: nobody is watching a row that says it is
    * running, so it is queued again, in its own place */
-  if (S.targets.some((t) => t.status === 'running')) db.requeueRunning(id).catch(() => {});
-  S.target = S.targets[0]?.id || null;
+  if (targets.some((t) => t.status === 'running')) db.requeueRunning(id).catch(() => {});
+  const target = targets[0]?.id || null;
+  const tArtifacts = target ? await db.listArtifacts(id, { targetId: target }) : [];
+  const bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
+  const outputs = await db.listOutputs(id, { targetId: target });
+  const role = await db.roleOn(p);
+  if (seq !== _loadSeq) return;             // only the last answer counts
+  S.project = p;
+  S.artifacts = artifacts;
+  S.targets = targets;
+  S.targetBin = [];
+  S.target = target;
   S.selT = new Set();
   S.selStd = new Set();
   S.selEv = new Set();
-  S.tArtifacts = S.target ? await db.listArtifacts(id, { targetId: S.target }) : [];
-  S.bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
-  S.outputs = await db.listOutputs(id, { targetId: S.target });
-  S.role = await db.roleOn(S.project);
-  if (seq !== _loadSeq) return;             // only the last answer counts
+  S.tArtifacts = tArtifacts;
+  S.bin = bin;
+  S.outputs = outputs;
+  S.role = role;
   S.current = S.outputs[0]?.id || null;
   document.body.dataset.role = S.role || 'view';
   document.body.dataset.guest = '';

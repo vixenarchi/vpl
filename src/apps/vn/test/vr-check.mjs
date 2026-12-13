@@ -68,8 +68,14 @@ await pg.waitForTimeout(200);
 await pg.fill('#brief-text', 'a dog house for one medium dog, built by three people in a weekend');
 await pg.fill('#brief-scope', 'no heating, no electricity');
 await pg.click('#brief-save');
-ok(await until(async () => (await pg.textContent('#brief-msg')).trim() === 'saved', 8000),
-  'the brief saves');
+/* "saved" is a message that erases itself; the row is the record. Under a
+ * loaded gate the message had already come and gone, the read happened in the
+ * gap, and a saved brief was reported as a missing one. Ask the database. */
+ok(await until(() => pg.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listProjects();
+  return rows.some((r) => r.title === 'vr-check dog house' && (r.brief || '').includes('medium dog'));
+}), 20000), 'the brief saves');
 
 // ── rows: type, Enter, next
 let n = 0;
@@ -127,8 +133,9 @@ await pg.locator('#rows tr[data-id]').first().locator('.req-open').click();
 await pg.waitForTimeout(500);
 ok(await pg.locator('tr.detail').isVisible(), 'a row opens into its own detail');
 await pg.fill('#rows tr.detail textarea[data-field="statement"]', 'The floor shall be raised 5 cm above the grass.');
-await pg.waitForTimeout(1400);
-ok((await pg.locator('#rows tr[data-id]').first().textContent()).includes('above the grass'),
+/* the field is written 700ms after the last keystroke, and then the row above
+ * is repainted from the saved row: the check is the repaint, not the pause */
+ok(await until(async () => (await pg.locator('#rows tr[data-id]').first().textContent()).includes('above the grass'), 20000),
   'editing the sentence in the detail changes the row');
 
 // ── one attachment per row, and two megabytes is the limit
@@ -177,7 +184,10 @@ await pg.click('#glossary-x');
 // ── copy as markdown
 await pg.bringToFront();
 await pg.click('#btn-copy');
-const clip = await until(() => pg.evaluate(() => navigator.clipboard.readText()), 6000) || '';
+/* the clipboard still holds the last thing copied, so a fast read can return a
+ * previous run's document: wait for the copy to be this one */
+const clip = await until(() => pg.evaluate(() => navigator.clipboard.readText()).then(
+  (t) => (t.includes('# vr-check dog house') && t.includes('## glossary') ? t : '')), 15000) || '';
 ok(clip.includes('# vr-check dog house'), 'copy gives a markdown document' + (clip.includes('# vr-check dog house') ? '' : ' — got: ' + JSON.stringify(clip.slice(0, 60))));
 ok(!clip.includes('VR-001'), 'and no internal names in the markdown');
 ok(clip.includes('## glossary'), 'and the glossary');
@@ -274,9 +284,19 @@ ok(await pp.locator('#sheet tbody tr[data-id] .c-status').first().isVisible(),
   'and the status is not pushed off the screen');
 const phoneRow = pp.locator('#rows tr[data-id]').first();
 await phoneRow.locator('.req-open').click({ timeout: 25000 });
-await pp.waitForSelector('#rows tr.detail', { timeout: 15000 }).catch(() => {});
-ok((await pp.locator('#rows tr.detail').evaluate((tr) => Math.round(tr.getBoundingClientRect().height))) < 300,
-  'an opened row stays a strip, not a form');
+/* the sheet repaints under the finger: the row that was clicked may be gone by
+ * the time the browser reports it. Ask again, and ask for the detail — never
+ * wait for a pause and then read a locator that may not exist. */
+const opened = await until(async () => {
+  if (await pp.locator('#rows tr.detail').count()) return true;
+  await phoneRow.locator('.req-open').click({ timeout: 5000 }).catch(() => {});
+  return false;
+}, 25000);
+ok(opened, 'a row opens on a phone too');
+const stripH = opened
+  ? await pp.locator('#rows tr.detail').evaluate((tr) => Math.round(tr.getBoundingClientRect().height))
+  : Infinity;
+ok(stripH < 300, 'an opened row stays a strip, not a form (' + stripH + 'px)');
 ok((await pp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0,
   'and opening it still does not scroll sideways');
 await phone.close();
@@ -284,12 +304,12 @@ await phone.close();
 // ── delete a row, then the document
 await pg.locator('#rows tr[data-id]').nth(2).hover();
 await pg.locator('#rows tr[data-id]').nth(2).locator('button[data-del]').click();
-await pg.waitForTimeout(900);
-ok((await pg.locator('#rows tr[data-id]').count()) === 3, 'a row can be deleted');
+ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 3, 20000),
+  'a row can be deleted');
 
 await pg.locator('.proj-row.on .kill').click();
-await pg.waitForTimeout(1200);
-ok((await pg.textContent('#proj-meta')).indexOf('vr-check') === -1, 'the document is gone again');
+ok(await until(async () => (await pg.textContent('#proj-meta')).indexOf('vr-check') === -1, 20000),
+  'the document is gone again');
 
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 

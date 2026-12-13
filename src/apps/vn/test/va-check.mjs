@@ -105,12 +105,29 @@ await mockModel(pg);
 await login(pg, OWNER);
 ok(await pg.locator('#app').isVisible(), 'signed in, the desk is up');
 
-/* ── a job ───────────────────────────────────────────────────────── */
+/* ── a job ───────────────────────────────────────────────────────── *
+ * The new job is a row created over the network. A leftover "untitled job"
+ * from an interrupted run already carries that name, so waiting for the title
+ * says nothing and can pass on the old job: the title was then typed into a job
+ * that the new one replaced a moment later, and everything after — the link,
+ * the guest, the bin — was about a job nobody had named. Wait for the rail to
+ * grow, and for the desk to be showing the row that made it grow. */
+const railBefore = await pg.locator('#proj-list .proj-row').count();
 if (await pg.locator('#welcome').isVisible()) await pg.click('#btn-first');
 else await pg.click('#btn-new');
-await until(async () => (await pg.inputValue('#proj-title')) === 'untitled job');
+/* "at least one more", not "exactly one more": the boot's own repaint can land
+ * in the same breath as the click's, and counting the difference turns that
+ * into a failure about the number rather than about the job. */
+ok(await until(async () => (await pg.locator('#proj-list .proj-row').count()) >= railBefore + 1
+  && (await pg.inputValue('#proj-title')) === 'untitled job', 20000),
+  'a new job opens, and it is the new one');
 await pg.fill('#proj-title', 'va-check ' + STAMP);
-await pg.waitForTimeout(1300);
+/* The title saves itself on a debounce. A fixed pause is not the round trip:
+ * under a loaded gate the write landed after the reload below, the job came
+ * back as "untitled job", and every later check was asking about a nameless
+ * job. The rail row is repainted from the saved row, so waiting for it is
+ * waiting for the write. */
+await until(async () => (await pg.textContent('#proj-list')).includes('va-check ' + STAMP), 20000);
 ok((await pg.textContent('#proj-meta')).includes('0 inputs'), 'a new job has no inputs');
 ok(await pg.locator('#out-none').isVisible(), 'the output pane says what will happen here');
 ok((await pg.inputValue('#proj-title')).includes('va-check'), 'the job has a name');
@@ -140,11 +157,19 @@ await pg.click('#art-x2');
 
 /* ── the template is a decision and it persists ─────────────────── */
 await pg.selectOption('#template', 'overview');
-await pg.waitForTimeout(800);
-ok((await pg.textContent('#template-about')).includes('components inside'), 'the template explains itself in words');
+ok(await until(async () => (await pg.textContent('#template-about')).includes('components inside')),
+  'the template explains itself in words');
+/* the template is a row too, and it is written on change: the reload must wait
+ * for the write, not for an eighth of a second. The rail's own db module is the
+ * honest witness — it reads the row back the way the page will. */
+ok(await until(() => pg.evaluate(async (t) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listProjects();
+  return rows.some((r) => r.title === t && r.template === 'overview');
+}, 'va-check ' + STAMP), 20000), "the template is written to the job's row");
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1500);
-ok((await pg.inputValue('#template')) === 'overview', 'the template survives a reload');
+ok(await until(async () => (await pg.inputValue('#template')) === 'overview', 20000),
+  'the template survives a reload');
 await pg.selectOption('#template', 'context');
 await pg.waitForTimeout(700);
 

@@ -56,9 +56,13 @@ await pg.fill('#pass', OWNER.pass);
 await pg.click('#btn-login');
 await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(1200);
+/* The rail keeps whatever an interrupted run left behind: seven live
+ * "vr-share test" documents were still there after a few crashes, and a lookup
+ * by that name could pick a stranger's row. A run names its own document. */
+const TITLE = 'vr-share ' + Date.now();
 await pg.click('#btn-new');
 await pg.waitForTimeout(1200);
-await pg.fill('#proj-title', 'vr-share test');
+await pg.fill('#proj-title', TITLE);
 await pg.waitForTimeout(800);
 
 await pg.click('.brief summary');
@@ -141,7 +145,7 @@ await sp.waitForTimeout(1600);
 const rows = sp.locator('.proj-row .pick');
 let found = false;
 for (let i = 0; i < await rows.count(); i++) {
-  if ((await rows.nth(i).textContent()).includes('vr-share test')) { await rows.nth(i).click(); found = true; break; }
+  if ((await rows.nth(i).textContent()).includes(TITLE)) { await rows.nth(i).click(); found = true; break; }
 }
 ok(found, 'the shared document is in the guest rail');
 await sp.waitForTimeout(1200);
@@ -165,7 +169,7 @@ ok((await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-val
  * who has documents of their own may see one of those first, and an editor *may*
  * change their own: the PATCH below would then succeed, and a working guard would
  * be reported as a missing one. */
-const proj = await (await fetch(`${URL_}/rest/v1/vr_projects?select=id,title&title=eq.${encodeURIComponent('vr-share test')}`, {
+const proj = await (await fetch(`${URL_}/rest/v1/vr_projects?select=id,title&title=eq.${encodeURIComponent(TITLE)}`, {
   headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken },
 })).json();
 const projId = (proj && proj[0] && proj[0].id) || '';

@@ -79,7 +79,10 @@ body { font-family: var(--round); background: var(--paper-page); }
   display: flex; flex-direction: column; min-height: 0;
 }
 .proj-head {
-  display: flex; align-items: center; justify-content: space-between;
+  /* the name, and the chips that clear it: on a narrow rail they take the
+   * second line instead of being pushed out of the column */
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  row-gap: 0.2rem;
   padding: 0.55rem 0.6rem 0.35rem;
   font-family: var(--display); font-size: 0.95rem; letter-spacing: 0.09em;
   text-transform: uppercase; color: var(--ink-line);

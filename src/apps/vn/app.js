@@ -800,9 +800,17 @@ function listRow(n, depth, hasKids, collapsed, hidden) {
   const text = document.createElement('span');
   text.className = 'li-text';
 
+  /* The title is the part that gives way: it ellipsises. The badge beside it
+   * must not, so the two are separate boxes in one row rather than the badge
+   * living inside the ellipsised line — there "public" was cut through a letter
+   * and read as "P…" at the edge of the rail. The words stay in .li-title so
+   * that the title remains the one element that holds the title. */
   const t = document.createElement('span');
   t.className = 'li-title';
   t.textContent = n.title?.trim() || 'untitled';
+  const tRow = document.createElement('span');
+  tRow.className = 'li-title-row';
+  tRow.append(t);
 
   const tone = noteTone(n);
   const badgeText = noteBadge(n);
@@ -817,14 +825,14 @@ function listRow(n, depth, hasKids, collapsed, hidden) {
         ? 'anyone with the link can read this note and everything under it'
         : 'you shared this note and everything under it')
       : 'shared with you';
-    t.append(badge);
+    tRow.append(badge);
   }
 
   const h = document.createElement('span');
   h.className = 'li-hint';
   h.textContent = hint(n.body || '', 40) || 'empty';
 
-  text.append(t, h);
+  text.append(tRow, h);
   b.append(text);
   b.addEventListener('click', () => { location.hash = '#/n/' + n.id; });
 

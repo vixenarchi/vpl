@@ -27,9 +27,13 @@ await pg.click('#btn-login');
 await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(1200);
 
+/* The rail is shared with every other suite, and a project left live by an
+ * earlier crash made "the test project was deleted" fail against a stranger's
+ * row. This run's name is its own. */
+const TITLE = 'vi-share ' + Date.now();
 await pg.click('#btn-new');
 await pg.waitForTimeout(1200);
-await pg.fill('#proj-title', 'vi-share test');
+await pg.fill('#proj-title', TITLE);
 await pg.press('#proj-title', 'Enter');
 await pg.waitForTimeout(400);
 
@@ -84,7 +88,8 @@ ok(await gp.locator('#app').isHidden(), 'a revoked link shows the gate instead o
 pg.on('dialog', (d) => d.accept());
 await pg.click('.proj-row.on .kill');
 await pg.waitForTimeout(1200);
-ok((await pg.inputValue('#proj-title').catch(() => '')) !== 'vi-share test', 'the test project was deleted again');
+await pg.waitForFunction((t) => document.getElementById('proj-title')?.value !== t, TITLE, { timeout: 10000 });
+ok((await pg.inputValue('#proj-title').catch(() => '')) !== TITLE, 'the test project was deleted again');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await br.close();

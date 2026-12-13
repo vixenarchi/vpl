@@ -153,12 +153,18 @@ button.google {
   min-height: 0;
 }
 /* the head holds the filter and the bin: the bin is a chip here in every app,
- * and this strip is also the drop zone, so it fills while a note is dragged */
+ * and this strip is also the drop zone, so it fills while a note is dragged.
+ * The row wraps: two chips and a field do not fit a 240px rail, and clipping the
+ * last chip is how "import" became "impor" cut through the letter. */
 .list-head {
-  display: flex; align-items: center; gap: 0.35rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
   padding: 0.5rem; border-bottom: 1px solid var(--line);
 }
-.list-head input { flex: 1 1 auto; min-width: 0; }
+/* The field takes the first line on its own and the chips share the second:
+ * a 240px rail cannot hold a field and two chips in one row, and a row that
+ * breaks wherever it runs out puts one chip beside the field and the other
+ * under it. Two lines, and both of them tidy. */
+.list-head input { flex: 1 1 100%; min-width: 0; }
 .list-head .job-bin[data-drop] { background: var(--mark); border-color: var(--mark); color: var(--paper); font-weight: 700; }
 
 /* a .zip carried over the rail is a folder of notes arriving: the whole column
@@ -206,7 +212,9 @@ button.google {
 }
 .list-items button:hover { background: var(--paper-3); }
 .list-items button[aria-current='true'] { background: var(--paper-3); }
+.list-items .li-title-row { display: flex; align-items: baseline; gap: 0.3rem; min-width: 0; }
 .list-items .li-title {
+  flex: 0 1 auto; min-width: 0;
   display: block; font-size: 0.87rem; font-weight: 500;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -479,7 +487,10 @@ html.touch-dragging .list, html.touch-dragging .tree-row { user-select: none; -w
 .twisty.spacer { cursor: default; }
 
 .li-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+/* the title line is a row: the words give way, the badge does not */
+.li-title-row { display: flex; align-items: baseline; gap: 0.3rem; min-width: 0; }
 .li-title {
+  flex: 0 1 auto; min-width: 0; display: block;
   font-size: 0.9rem; line-height: 1.35;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -765,6 +776,7 @@ kbd {
   border-style: dashed; color: var(--ink-2);
 }
 .share-badge {
+  flex: 0 0 auto;
   margin-left: 0.4rem; padding: 0.02rem 0.35rem;
   font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.04em;
   border: 1px solid var(--line-strong); border-radius: 999px;
