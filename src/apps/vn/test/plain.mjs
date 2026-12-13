@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
-const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), PORT = 8099;
+const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), PORT = 8098;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.png': 'image/png' };
 const srv = createServer((q, r) => {

@@ -223,13 +223,23 @@ Two things, both on the same pattern and neither a new architecture:
   strip, vp holds a drawer of slips. An app whose sentence is a paragraph will
   be a paragraph of interface.
 
-`vn` has its own checks, and the gate runs them: `mode`, `markdown`, `dock`,
-`drag` (`dnd-check`), `touch`, `tree`, `sharing` (`share-check`) and `taking it
-with you` (`take-check`). Three of those — `tree-check`, `share-check` and
-`take-check` — were written before the gate existed and were cited by
-`src/docs/rules.md` while nothing ran them; `tree-check` was failing on a title
-read before its write the whole time. A check nobody runs is not a check, so all
-three are queued now.
+`vn` has its own checks, and the gate runs every one of them: `mode`,
+`markdown`, `dock`, `drag` (`dnd-check`), `touch`, `tree`, `sharing`
+(`share-check`), `taking it with you` (`take-check`), `end to end` (`e2e`) and
+`plain`. Four of those — `tree-check`, `share-check`, `take-check` and `e2e` —
+were written before the gate existed and were cited by `src/docs/rules.md` while
+nothing ran them; `tree-check` was failing on a title read before its write the
+whole time. A check nobody runs is not a check, so they are queued now.
+
+`e2e` and `plain` are the two that bring their own server (ports 8099 and 8098)
+and their own throwaway accounts: they never touch the shared test account, and
+`e2e` refuses a non-local address unless `VPL_ALLOW_REMOTE=1`.
+
+**One suite stays out of the gate on purpose.** `vi-real.mjs` is not a test: it
+has no assertions, it walks a named project through a *real* model at a real
+price and prints the answers to `/tmp/model-*.txt` so two models can be compared
+by reading. It is a measuring instrument, not a gate — the gate must be
+repeatable and free.
 
 ## What is verified, and how
 

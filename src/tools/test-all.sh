@@ -240,6 +240,13 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   run "vn · tree" env PORT="${PORT[vn]}" node tree-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
+  # end to end as a stranger: two throwaway accounts of its own, its own server on
+  # 8099, RLS exercised for real, and it refuses to run against a non-local
+  # address unless VPL_ALLOW_REMOTE=1. Nothing here touches the shared account.
+  run "vn · end to end" node e2e.mjs
+  # plain: no service worker, no caches, no manifest — nothing survives a reload
+  # but the session. It serves the app itself on its own port.
+  run "vn · plain" node plain.mjs
   for a in vd vc va; do
     run "${a} · dock" env APP="${a}" PORT="${PORT[$a]}" node dock-apps.mjs
   done
@@ -300,6 +307,9 @@ run "mcp · the same API as tools" node mcp-check.mjs
 # and erased each other's setup, which read as "the key does not follow you".
 lane keys
 run "account · the key follows the person" node account-key-check.mjs
+# the same row from the buttons' side: save to the account, adopt on another
+# origin, remove, forget, and the table shut to an anon key
+run "account · the buttons on the key" env VD_URL="${VD_URL:-http://127.0.0.1:${PORT[vd]}}" VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node key-check.mjs
 lane va
 run "va · canvas" node va-canvas.mjs
 lane va
@@ -313,6 +323,8 @@ run "va · hand-off" node va-handoff.mjs
 # page carries) — no network, one browser walk per app
 lane security
 run "doors · four refusals + the bound" node door-check.mjs
+# the door's own logic with both sides faked: no network, no spend
+run "doors · the proxy, without spending" node vp-proxy.mjs
 run "csp · the policy, in all eight" node csp-check.mjs
 # VC-3: /fetch follows a redirect only after checking where it goes
 run "fetch · the redirect walk" node fetch-check.mjs

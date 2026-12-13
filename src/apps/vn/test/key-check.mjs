@@ -79,11 +79,18 @@ pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 pg.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 pg.on('dialog', (d) => d.accept());
 
-/* clean slate: no key in this browser, and none on the account */
+/* Clean slate: no key in this browser, and none on this account.
+ * Scoped to the person running it. `user_id=not.is.null` on a table a token can
+ * see the whole of is a delete of everybody's key — the test's own row is the
+ * only one it has any business clearing. */
 await pg.goto(VD, { waitUntil: 'networkidle' });
 await login(pg, VD, OWNER);
-const wiped = await rest(pg, 'vpl_ai?user_id=not.is.null', 'DELETE');
-ok(wiped.status < 300, 'the account starts with no key (' + wiped.status + ')');
+const me = await pg.evaluate(() => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  try { const s = JSON.parse(localStorage.getItem(k)); return (s.user || s?.currentSession?.user)?.id || null; } catch { return null; }
+});
+const wiped = await rest(pg, `vpl_ai?user_id=eq.${me}`, 'DELETE');
+ok(wiped.status < 300 && !!me, 'the account starts with no key (' + wiped.status + ')');
 await pg.evaluate(() => localStorage.removeItem('vpl.ai'));
 await pg.reload({ waitUntil: 'networkidle' });
 await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });

@@ -76,16 +76,20 @@ await pg.click('#btn-values');
 await pg.waitForTimeout(700);
 ok((await pg.locator('#pairs .val.folded').count()) === 0, '“show values” puts them on the sheet');
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1800);
-ok((await pg.locator('#pairs .pair').count()) === 3, 'after a reload the project is the one we left');
-ok((await pg.locator('#pairs .val.folded').count()) === 0, 'and values stay shown');
+/* the project is reopened by boot: a listing, a role read and a sheet, three
+ * round trips. A pause long enough for a quiet machine read an empty sheet as
+ * "the project did not come back". */
+ok(await until(async () => (await pg.locator('#pairs .pair').count()) === 3, 20000),
+  'after a reload the project is the one we left');
+ok(await until(async () => (await pg.locator('#pairs .val.folded').count()) === 0, 10000),
+  'and values stay shown');
 
 // ── a name ignores case; a second write is a replace
 await pg.fill('#add-key', 'DB.HOST');
 await pg.fill('#add-val', 'db3.dev.local');
 await pg.press('#add-val', 'Enter');
 ok(await until(async () => (await pg.textContent('#add-msg')).includes('replaced')), 'DB.HOST replaces db.host instead of adding');
-ok((await pg.locator('#pairs .pair').count()) === 3, 'the count did not grow');
+ok(await until(async () => (await pg.locator('#pairs .pair').count()) === 3, 10000), 'the count did not grow');
 
 // ── editing: key and value, saved as you type
 await pg.locator('#pairs [data-edit]').first().click();

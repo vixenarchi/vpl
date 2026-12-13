@@ -119,7 +119,7 @@ scroll sideways — the test asserts it.
 
 ## Tests
 
-`vz-check.mjs` — **59 checks**, in `src/apps/vn/test` with the rest:
+`vz-check.mjs` — **53 checks**, in `src/apps/vn/test` with the rest:
 
 ```bash
 PORT=8103 ./src/serve vz &
@@ -131,3 +131,24 @@ It plays one person with a project (add, replace, edit, search, paginate, bin,
 restore, paste, copy), a guest with a link (read, then copy to mine), a guest
 with a grant (write), the published service (map, one key, case, 404, CORS) and
 a phone. It deletes every project it made, including the copy.
+
+## v1.9 — the sheet on screen is the sheet being read
+
+Three faults, all of them "a pause where a round trip belongs", all found by the
+gate rather than by a person:
+
+- **The reload waited 1.8 s.** Reopening a project is a listing, a role read and
+  a sheet — three round trips — so on a loaded machine the sheet was still empty
+  at 1.8 s and a working reload was reported as "the project did not come back".
+  Measured: at 1.8 s a sheet holding one key shows 0 rows, at 7.8 s it shows 1.
+  The check polls for the rows now.
+- **Boot opened the first project over the one a person had just made.** The
+  listing is a round trip and a click can land inside it; `enterApp` then called
+  `openProject` on top of that. `_loadSeq` records that somebody touched the
+  desk, and boot steps aside (`seqAtBoot`). The same fix is in `va`, `vd` and
+  `vc`.
+- **`openProject` adopted the project before reading the role.** A superseded
+  open could leave `S.project` on the older dictionary while the sheet was
+  drawn from the newer one. The role is read first and adopted with the project
+  afterwards, and the fifth check (`the count did not grow`) reads the count
+  through a poll too.

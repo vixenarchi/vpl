@@ -175,7 +175,14 @@ async function enterApp() {
   $('#who').textContent = displayName(S.session);
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
+  const seqAtBoot = _loadSeq;
   await loadProjects();
+  /* The list is a round trip, and a person can click "new project" inside it.
+   * This then opened the first project on top of the one they had just asked
+   * for, and wrote its id into vz.last — so the reload after that reopened
+   * somebody else's dictionary and every check about keys was about the wrong
+   * project. Whoever touched the desk last wins. */
+  if (_loadSeq !== seqAtBoot) return;
   const last = localStorage.getItem('vz.last');
   const open = S.projects.find((p) => p.id === last) || S.projects[0];
   if (open) await openProject(open.id);
@@ -322,9 +329,11 @@ function renderWelcome() {
 /* ── one project ──────────────────────────────────────────────────── */
 async function openProject(id) {
   const project = S.projects.find((p) => p.id === id) || null;
-  if (!project) return renderWelcome();
+  if (!project) { S.project = null; return renderWelcome(); }
+  /* the role is a round trip; adopt the project after it, not before (see va) */
+  const role = await db.roleOn(project).catch(() => null);
   S.project = project;
-  S.role = await db.roleOn(project).catch(() => null);
+  S.role = role;
   S.guest = null;
   S.q = '';
   $('#q').value = '';
