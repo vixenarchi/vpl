@@ -234,6 +234,12 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # the target still takes a note — a moved bin is silent otherwise
   run "vn · drag" env PORT="${PORT[vn]}" node dnd-check.mjs
   run "vn · touch" env PORT="${PORT[vn]}" node touch-check.mjs
+  # The tree, the sharing rules and the two transfer buttons were written before
+  # the gate existed and have been cited by src/docs/rules.md ever since while
+  # nothing ran them: tree-check was failing on a title read before its write.
+  run "vn · tree" env PORT="${PORT[vn]}" node tree-check.mjs
+  run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
+  run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   for a in vd vc va; do
     run "${a} · dock" env APP="${a}" PORT="${PORT[$a]}" node dock-apps.mjs
   done

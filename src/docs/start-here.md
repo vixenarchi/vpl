@@ -173,19 +173,19 @@ VI_URL=http://127.0.0.1:8100 node vi-ai.mjs         # balloons, both doors mocke
 VI_URL=http://127.0.0.1:8100 node vi-share.mjs       # sharing, 12 checks
 node take-check.mjs                                 # copy markdown into my notes, 12
 node vi-take.mjs                                    # copy a funnel home, 16
-VR_URL=http://127.0.0.1:8101 node vr-check.mjs      # sheet, 59 checks
+VR_URL=http://127.0.0.1:8101 node vr-check.mjs      # sheet, 60 checks
 VR_URL=http://127.0.0.1:8101 node vr-paste.mjs      # spreadsheet, 11 checks
 VR_URL=http://127.0.0.1:8101 node vr-ai.mjs         # model proposals, 21 checks
 VR_URL=http://127.0.0.1:8101 node vr-share.mjs      # sharing, the refusal, the copy + its file, 29 checks
-VZ_URL=http://127.0.0.1:8103 node vz-check.mjs      # dictionary, bin, guest, the service, phone, 59 checks
+VZ_URL=http://127.0.0.1:8103 node vz-check.mjs      # dictionary, bin, guest, the service, phone, 53 checks
 node va-check.mjs                                   # architecture desk, 50 checks
 node va-canvas.mjs                                  # the box list drawn, 21 checks
-node va-handoff.mjs                                 # a job to an agent and back, 14 checks
-node settings-check.mjs                             # one dialog: tabs, save, test, theme, 22
+node va-handoff.mjs                                 # a job to an agent and back, 21 checks
+node settings-check.mjs                             # one dialog: tabs, save, test, theme, 30
 node auth-check.mjs                                 # two tabs, one storage, a real logout, 11
 ./src/tools/test-settings.sh                            # both, in every app that has them
 ./src/tools/test-settings.sh VPL_PROD=1                 # the same against the deployments
-node chrome-check.mjs                               # bar, name, gear, dock, 24
+node chrome-check.mjs                               # bar, name, gear, dock, 49
 ./src/tools/test-chrome.sh                              # all eight apps
 VPL_PROD=1 ./src/tools/test-chrome.sh                   # the same against the deployments
 node ux-sniff.mjs                                   # tap targets, tiny type, sideways scroll, 0
@@ -223,8 +223,13 @@ Two things, both on the same pattern and neither a new architecture:
   strip, vp holds a drawer of slips. An app whose sentence is a paragraph will
   be a paragraph of interface.
 
-`vn` has its own checks: `e2e.mjs`, `dnd-check.mjs`, `tree-check.mjs`,
-`share-check.mjs`, `touch-check.mjs`, `mode-check.mjs`.
+`vn` has its own checks, and the gate runs them: `mode`, `markdown`, `dock`,
+`drag` (`dnd-check`), `touch`, `tree`, `sharing` (`share-check`) and `taking it
+with you` (`take-check`). Three of those — `tree-check`, `share-check` and
+`take-check` — were written before the gate existed and were cited by
+`src/docs/rules.md` while nothing ran them; `tree-check` was failing on a title
+read before its write the whole time. A check nobody runs is not a check, so all
+three are queued now.
 
 ## What is verified, and how
 

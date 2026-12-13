@@ -70,12 +70,21 @@ check('each level is indented deeper',
   depths[0].pad < depths[1].pad && depths[1].pad < depths[2].pad,
   depths.map((d) => d.pad + 'rem').join(' < '));
 
-const relations = await page.evaluate(async () => {
+/* The title is written on a debounce (~900 ms) and this is the first read of the
+ * database, so a fixed pause raced it: the row was there and nameless, which
+ * read as "the nesting is wrong". Ask until the words are in the rows. */
+const readRelations = () => page.evaluate(async () => {
   const { listNotes } = await import('/lib/supabase.js');
   const all = await listNotes();
   const byId = new Map(all.map((n) => [n.id, n]));
   return all.map((n) => `${n.title} <- ${n.parent_id ? byId.get(n.parent_id)?.title : 'root'}`);
 });
+let relations = [];
+for (let i = 0; i < 100; i++) {
+  relations = await readRelations().catch(() => []);
+  if (relations.includes('GRAND <- CHILD')) break;
+  await page.waitForTimeout(200);
+}
 check('the database holds the same nesting', relations.includes('GRAND <- CHILD'), JSON.stringify(relations));
 
 /* ── collapse keeps the parent visible ───────────────────────────── */

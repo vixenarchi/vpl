@@ -103,6 +103,12 @@ if (tabs.includes('you')) {
   heights.you = await pg.evaluate(() => Math.round(document.getElementById('ai-dialog').getBoundingClientRect().height));
   ok(Math.abs(heights.you - heights.model) <= 1,
     'the dialog does not change size when the tab changes (' + heights.model + ' → ' + heights.you + 'px)');
+  /* The panel is painted from two async reads (who is signed in, and what
+   * deleting would destroy): it opens showing "…" and fills in when they land.
+   * Reading it the instant the tab is visible read the placeholder, and a working
+   * panel was reported as a blank one. Wait for the line to say something. */
+  await until(() => pg.evaluate(() => (document.querySelector('#set-you-line')?.textContent || '').includes('@')), 15000);
+  await until(() => pg.evaluate(() => (document.querySelector('#set-you-what')?.textContent || '').trim().length > 0), 15000);
   const who = await pg.evaluate(() => ({
     line: document.querySelector('#set-you-line')?.textContent || '',
     name: document.querySelector('#set-you-name')?.value ?? null,

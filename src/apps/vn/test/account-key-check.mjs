@@ -138,7 +138,14 @@ for (const app of list) {
     await pg.fill('#pass', PASS);
     await pg.click('#btn-login');
     await untilVisible(pg, '#app:not([hidden])', 20000);
-    await pg.waitForTimeout(2600);
+    /* Adoption is a database read started at sign-in and not awaited by the app
+     * (a page must not wait on it to paint). A fixed 2.6 s is a guess about the
+     * machine: under the gate it arrived late and the check reported that
+     * nothing had adopted the key. Poll for the key itself. */
+    await untilTruthy(async () => pg.evaluate(async () => {
+      const mod = await import('/vendor/ai.js');
+      return !!mod.readAi().key;
+    }).catch(() => false), 20000);
   }
 
   /* 1. the key is in the browser before any settings dialog is opened */

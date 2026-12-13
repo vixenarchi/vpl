@@ -241,7 +241,7 @@ migration: **none in this matrix**, and all seven shut, while `share-check` 23,
 ## How to ask again
 
 ```
-./src/tools/test-all.sh          # 70 groups, incl. the eight below
+./src/tools/test-all.sh          # 73 groups, incl. the eight below
 ```
 
 The authorization grid needs **three accounts** on the project — an owner, a
