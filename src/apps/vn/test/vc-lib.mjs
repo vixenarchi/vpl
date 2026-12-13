@@ -153,7 +153,9 @@ ok(await until(libOpen), 'the library opens');
 ok(await until(async () => !(await pg.locator('#lib-none').isHidden())
   || (await pg.locator('#lib-list .lib-item').count()) > 0), 'and it says what it holds, or that it holds nothing');
 
-const keptBefore = await pg.locator('#lib-list .lib-item').count();
+/* The drawer holds *the whole library*, kept across runs: counting it says how
+ * many standards the account has, not whether this run's was kept. The check
+ * below looks for this run's own row by its stamp instead. */
 
 /* ── a standard is kept ─────────────────────────────────────────── */
 await pg.click('#lib-new');
@@ -164,7 +166,9 @@ await pg.fill('#lib-text', LAW);
 ok((await pg.textContent('#lib-chars')).includes(String(LAW.length.toLocaleString('en')),
   ), 'the form shows how much text it is (' + await pg.textContent('#lib-chars') + ')');
 await pg.click('#lib-save');
-ok(await until(async () => (await pg.locator('#lib-list .lib-item').count()) === keptBefore + 1),
+/* one more than before, and the row is this run's own: a count of the whole
+ * library is also a count of everything nine earlier runs left behind */
+ok(await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1, 20000),
   'keeping it puts it in the drawer');
 ok(await pg.locator('#lib-edit').isHidden(), 'the form steps aside for the list');
 const row = pg.locator('#lib-list .lib-item', { hasText: TITLE }).first();
@@ -294,11 +298,15 @@ ok((await pg.textContent('#lib-bin-line')).includes('in the bin'),
 
 /* ── showing the bin, and taking it back ────────────────────────── */
 const showingBin = async () => (await pg.textContent('#lib-bin-line')).includes('back to the library');
-await pg.locator('#lib-bin-line button').click();
+/* the switch says which list it will show *after* the press; pressing before the
+ * bin line has settled pressed a button whose meaning was still the old one */
+await until(async () => (await pg.textContent('#lib-bin-line') || '').includes('in the bin'), 10000);
+if (!(await showingBin())) await pg.locator('#lib-bin-line button').click();
 ok(await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1),
   'the bin lists the standard it took');
 const binned = pg.locator('#lib-list .lib-item', { hasText: TITLE }).first();
-ok(await binned.locator('.back').count() === 1, 'with a way back');
+ok(await until(async () => (await binned.locator('.back').count()) === 1, 10000),
+  'with a way back');
 await binned.locator('.back').click();
 /* one of two things is right, depending on what is left in the bin: the view
  * goes back to the library when the bin is now empty, and stays in the bin (with
@@ -367,8 +375,10 @@ const gctx = await br.newContext({ viewport: { width: 1200, height: 900 } });
 const gp = await gctx.newPage();
 gp.on('pageerror', (e) => errors.push('guest pageerror: ' + e.message));
 await gp.goto(link, { waitUntil: 'networkidle' });
-await gp.waitForTimeout(1400);
-ok((await gp.inputValue('#proj-title')).includes('lib-check ' + STAMP), 'a guest reads the check');
+/* the link is a read through the share function, which is its own round trip:
+ * reading the title after a pause read an empty field on a loaded machine */
+ok(await until(async () => ((await gp.inputValue('#proj-title').catch(() => '')) || '').includes('lib-check ' + STAMP), 20000),
+  'a guest reads the check');
 ok(!(await gp.locator('#btn-from-lib').isVisible()), 'the library is the owner\'s drawer, and the guest has no door to it');
 await gctx.close();
 

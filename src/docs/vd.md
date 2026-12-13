@@ -85,7 +85,7 @@ load).
 
 ## Tests
 
-`src/apps/vn/test/vd-check.mjs` — 40 checks: a job, a pasted input, a text file read
+`src/apps/vn/test/vd-check.mjs` — 47 checks: a job, a pasted input, a text file read
 into text, template persistence, a mocked model at the shared door (inputs and
 notes must reach it), versions, the person's edit surviving a reload, copy, a
 guest link, the copy-on-the-way-in, a phone at 390 px with no sideways scroll,
@@ -96,3 +96,15 @@ PORT=8104 OAUTH_PORT=0 ./src/serve vd
 VD_URL=http://127.0.0.1:8104 node vd-check.mjs
 VD_URL=https://vd.<your-domain> node vd-check.mjs       # production
 ```
+
+## v1.9 — the document on screen is the document being saved
+
+The same fault `va` and `vc` had, in the same function: `openJob` set `S.project`
+on its way in and only then did the round trips, so a superseded open could leave
+the desk showing one document while the title, brief and answers saved into
+another. The answers are gathered first and adopted at the end, and boot does not
+open a document on top of one a person opened while the list was in flight.
+
+`vd-check` was already reading the saved row back through `/lib/db.js` for the
+brief; it now does the same everywhere a debounce is involved instead of pausing
+and hoping.

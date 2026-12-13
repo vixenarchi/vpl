@@ -10,7 +10,7 @@ deliberately not done yet.
 
 ## What exists
 
-- **`vn` in the browser — `⇪ import` in the rail**, or a `.zip` dropped anywhere
+- **`vn` in the browser — `📥 import` in the rail**, or a `.zip` dropped anywhere
   on the note list. A zip of `.md` files becomes a tree: a directory is a
   container note, a file is a note titled with its name.
 - **`vn` in the browser — `⇩ zip` in the note bar.** That note and everything

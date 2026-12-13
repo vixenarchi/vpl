@@ -127,10 +127,11 @@ can be left to rot; deleting it is a click in their portal.
 
 ## 7. How it is checked
 
-- `./src/tools/test-all.sh` — 29 named groups (57 suites) in four lanes, about
-  eight minutes: every app's own suite, the shared shell, the front door and the
+- `./src/tools/test-all.sh` — 70 named groups in four lanes, about twelve
+  minutes: every app's own suite, the shared shell, the front door and the
   reader, the public addresses, secrets over the whole history, and a browser pass
-  over what changed.
+  over what changed. Nothing it needs is a secret: the suites answer their own
+  model and search doors.
 - `./src/tools/stage.sh --check` — every app carries the current shell.
 - `./src/tools/secrets-check.sh` — gitleaks over every commit, every file.
 - `WWW_PUBLIC=1 node src/apps/vn/test/www-read.mjs` — the addresses from outside:

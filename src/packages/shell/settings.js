@@ -289,7 +289,11 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
   /* Who you are, in one line, and only the fields this app can actually act on.
    * `who` may say nothing (signed out) — then the tab says so instead of
    * showing a name box that would fail. */
-  async function paintYou() {
+  /* `known` is a name this tab wrote a moment ago. Asking the server again is a
+   * second round trip and it can answer with an older person (a cached session,
+   * a 429 under load), which used to turn a saved name back into "no name yet"
+   * one line under "hello, Vladimir.". What this tab just wrote is a fact. */
+  async function paintYou(known = '') {
     if (!account) return;
     const line = $('#set-you-line');
     let who = null;
@@ -298,9 +302,12 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       line.textContent = 'not signed in — this tab is empty until you are.';
       return;
     }
-    line.textContent = [(who.name || '').trim() || 'no name yet', who.email || '',
+    const name = (who.name || '').trim() || known;
+    line.textContent = [name || 'no name yet', who.email || '',
       who.google ? 'name from Google' : ''].filter(Boolean).join(' · ');
-    if (account.rename) $('#set-you-name').value = (who.name || '').trim();
+    if (account.rename && document.activeElement !== $('#set-you-name')) {
+      $('#set-you-name').value = name;
+    }
     if (account.destroy) {
       let what = '';
       try { what = await account.what?.() || ''; } catch { what = ''; }
@@ -318,11 +325,14 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     try {
       await account.rename(name);
       say(name ? `hello, ${name}.` : 'the name was cleared.', 'ok');
-      await paintYou();
+      /* the line is repainted from what was just written, and the re-read only
+       * fills in what it did not know (the email, whether Google named them) */
+      await paintYou(name);
     } catch (e) {
       say(e.message || 'the name did not save', 'bad');
     }
   }
+
 
   async function changeMyPassword() {
     const field = $('#set-you-pass');

@@ -1,10 +1,18 @@
-/* vi — the balloon and the evidence, without spending a model call.
+/* vi — the balloon and the evidence, without spending a call.
  *
- * The model is mocked by a route, so the whole real code path runs (fetch ->
- * balloon -> "use it" -> database) but the answer is ours. Search is live: it
- * needs a key in VPL_SEARCH_KEY and VPL_SEARCH_PROVIDER (tavily by default).
+ * Both doors are mocked by a route, so the whole real code path runs — fetch ->
+ * balloon -> "use it" -> database, and fetch -> results -> bubble -> draft — but
+ * the answers are ours and nothing is spent.
  *
- *   VPL_SEARCH_KEY=tvly-… node vi-ai.mjs
+ * The search *used* to be live and to need a real key, which meant this suite sat
+ * outside the gate: a check that cannot run without a secret is a check that is
+ * not running. What the suite is about is the path, not Tavily's index, so the
+ * route answers the /api/search request with two canned results and a
+ * placeholder key is enough to make the app ask. With a real VPL_SEARCH_KEY set
+ * the same script searches for real; VPL_MOCK_SEARCH=1 keeps it mocked anyway.
+ *
+ *   node vi-ai.mjs                          # mocked, no key needed, in the gate
+ *   VPL_SEARCH_KEY=tvly-… node vi-ai.mjs    # live search
  */
 import { chromium } from 'playwright';
 import { OWNER, GUEST } from './_account.mjs';
@@ -22,17 +30,9 @@ async function darkMode(pgOrPage) {
 }
 
 const B = process.env.VI_URL || 'http://127.0.0.1:8100';
-const KEY = process.env.VPL_SEARCH_KEY || '';
+const KEY = process.env.VPL_SEARCH_KEY || 'test-search-key-not-real';
 const PROV = process.env.VPL_SEARCH_PROVIDER || 'tavily';
-
-/* Search is live here on purpose: the evidence a funnel is built from has to
- * come from somewhere real. With no key there is nothing to check, and a suite
- * that fails for want of a key teaches a person to ignore it. 78 is EX_CONFIG —
- * not passed, not failed, not configured. */
-if (!KEY) {
-  console.log('vi-ai: no search key — set VPL_SEARCH_KEY (and VPL_SEARCH_PROVIDER)');
-  process.exit(78);
-}
+const MOCK_SEARCH = !process.env.VPL_SEARCH_KEY || process.env.VPL_MOCK_SEARCH === '1';
 
 let pass = 0, fail = 0;
 const ok = (c, n) => { c ? (pass++, console.log('  ok  ' + n)) : (fail++, console.log('  FAIL ' + n)); };
@@ -58,6 +58,32 @@ await pg.route('**/api/chat', async (route) => {
     body: JSON.stringify({ choices: [{ message: { content } }] }),
   });
 });
+
+/* The search door, answered the way Tavily answers it: title, url, content.
+ * The app does its own work on top — hosts, a bubble, a source link, a draft —
+ * and none of that is the search provider's business. */
+if (MOCK_SEARCH) {
+  await pg.route('**/api/search', async (route) => {
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type, authorization, apikey',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+    return route.fulfill({
+      status: 200,
+      headers: { ...cors, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        results: [
+          { title: 'Croatian roofing firms: market size 2024', url: 'https://example.hr/trziste-krovova',
+            content: 'There are about 1 900 roofing firms in Croatia and Austria, most under 80 people.' },
+          { title: 'Why quotes fail: margin is invisible', url: 'https://example.at/studie-quotes',
+            content: 'Firms that quote from a spreadsheet cannot see the margin until the job is done.' },
+        ],
+      }),
+    });
+  });
+}
 
 await pg.goto(B, { waitUntil: 'networkidle' });
 await pg.evaluate(([k, p]) => {

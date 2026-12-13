@@ -87,10 +87,16 @@ Keep them in a 600 file outside the repository (we use
 credential is in this repository, and a suite with no account prints which two
 variables it wanted and exits 0.
 
-Some suites take more, each documented in its header: `VPL_SEARCH_KEY` for the
-one live search, `VPL_MODEL_URL` / `VPL_MODEL_KEY` / `VPL_MODEL` for a real pass
-through the funnel, and `VR_URL`, `VI_URL`, `VD_URL`, `VC_URL`, `VP_URL` to point
+Some suites take more, each documented in its header: `VPL_MODEL_URL` /
+`VPL_MODEL_KEY` / `VPL_MODEL` for a real pass through the funnel, `VPL_SEARCH_KEY`
+(and `VPL_SEARCH_PROVIDER`) to make `vi-ai` search the live provider instead of
+its canned results, and `VR_URL`, `VI_URL`, `VD_URL`, `VC_URL`, `VP_URL` to point
 a suite at another address.
+
+**Nothing the gate needs is a secret.** Every suite in `src/tools/test-all.sh`
+answers its own model and search doors with a route, so `./src/tools/test-all.sh`
+runs whole with only the two test accounts. A key makes a suite stricter, never
+possible.
 
 ## 6. Deploying
 

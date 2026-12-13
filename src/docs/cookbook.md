@@ -89,16 +89,20 @@ The bin is a shape, not a feature. Copy the shape from `src/apps/vc`:
 2. `src/apps/<app>/lib/db.js`: `binRow(id)`, `restoreRow(id)`, `purgeRow(id)`,
    `listBin(' <app>_artifacts?deleted_at=not.is.null')`.
 3. `index.html`: a chip in the rail's head —
-   `<button id="btn-bin" class="job-bin" hidden>♲ <span class="bin-word">inputs</span><span id="bin-count"></span></button>`
+   `<button id="btn-bin" class="job-bin" hidden><span class="bin-mark" aria-hidden="true">🗑️</span><span class="bin-word">inputs</span><span id="bin-count"></span></button>`
    and `<div id="bin-banner" class="bin-banner" hidden>` with a title, a
-   `#bin-banner-note`, and `#btn-bin-empty` inside it.
+   `#bin-banner-note`, and `#btn-bin-empty` inside it. The mark is a **pictograph**
+   in `.bin-mark` (🗑️ for a bin, 📥 for import) and the word is never optional:
+   two bins with no words are a puzzle. `bin-check` asserts both.
 4. `app.js`: `paintBin()` sets `hidden`/`.on`/`aria-pressed`/title, the count,
    the banner sentence with the app's noun, and hides *empty all* unless open.
 5. The row's ✕ calls `binRow`, never `delete`.
 6. `src/apps/vn/test/bin-check.mjs`: add the app to `SPECS` — the five shape
    assertions are already generic.
 
-Proof: `APP=<app> PORT=<port> node src/apps/vn/test/bin-check.mjs` → 19/19.
+Proof: `APP=<app> PORT=<port> node src/apps/vn/test/bin-check.mjs` → 26/26
+(the chip assertions — never narrower than its own word, carries a pictograph —
+run for every app, not per-app).
 
 ## Do something as a person, without the browser
 

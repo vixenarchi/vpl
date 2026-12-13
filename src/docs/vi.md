@@ -250,3 +250,40 @@ No kanban columns, no drag-and-drop between stages, no scores, no deadlines, no
 reminders, no attachments, no teams, no realtime, no vector search, no charts.
 
 The funnel is the picture. The decisions are the product.
+
+## Tests
+
+All in `src/apps/vn/test`, run from there; reachable in one go through
+`./src/tools/test-all.sh`.
+
+```bash
+VI_URL=http://127.0.0.1:8100 node vi-check.mjs    # the funnel, 20 checks
+VI_URL=http://127.0.0.1:8100 node vi-flow.mjs     # the five stages with a model, 37
+VI_URL=http://127.0.0.1:8100 node vi-ai.mjs       # balloon + evidence, 14
+VI_URL=http://127.0.0.1:8100 node vi-share.mjs    # a link is not a grant, 12
+VI_URL=http://127.0.0.1:8100 node vi-take.mjs     # taking a funnel home, 16
+```
+
+**Both doors are mocked, and nothing is spent.** `vi-flow` and `vi-ai` answer
+`/api/chat` with a route and the answer travels the real path — fetch, balloon,
+*use it*, database. `vi-ai` also answers `/api/search` with two canned results,
+because what that suite is about is the path (a fact becomes a bracketed
+sentence with a host, and the host reaches the prompt), not Tavily's index.
+
+**This used to be the opposite, and it cost the gate a suite.** `vi-ai` demanded a
+real `VPL_SEARCH_KEY` and exited 78 without one, so it sat outside
+`src/tools/test-all.sh` and printed "not run" instead. A check that cannot run in
+the environment the gate runs in is a check that is not running: the search path
+was unverified for as long as the key was unset. With a key in the environment
+the same suite searches for real and is stricter; without one it is still a
+check. `VPL_MOCK_SEARCH=0` forces live search even when a key is present.
+
+`vi-flow` sets its own model key in `localStorage` rather than inheriting one,
+because the suites share an account: when `vr-ai` began tidying up after itself,
+`vi-flow` failed four times with "no model key" — true, and not the app's fault.
+
+Every suite here looks for **its own** rows. This account is written by other
+lanes at the same time, so a count over the whole list is a count of somebody
+else's work: `vi-flow` waits for the wall to count a row, not for 220 ms, and
+`mode-check`'s Alt+N probe checks the address and an empty title rather than
+the length of the list.

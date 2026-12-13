@@ -109,9 +109,9 @@ A place belongs where you can see it from anywhere, and it needs a name. After
 the first real walk through `vc`, the same complaint was found in five more
 apps, so the shape became one shape everywhere:
 
-- **The bin sits in the left column, in words.** `♲ inputs`, `♲ notes`,
-  `♲ rows`, `♲ words`, `♲ checks N`, `♲ jobs N` — a mark, a word, and the number
-  when there is something in it. `vn` keeps its bin at the foot of the tree
+- **The bin sits in the left column, in words.** `🗑️ inputs`, `🗑️ notes`,
+  `🗑️ rows`, `🗑️ words`, `🗑️ checks N`, `🗑️ jobs N` — a mark, a word, and the
+  number when there is something in it. `vn` keeps its bin at the foot of the tree
   because it is also a **drag target** (*drop a note on the bin*), and the tree
   is the thing you drag across.
 - **No bar at the foot of the work column.** `vi`, `vr`, `vd`, `va` and `vz` each
@@ -121,7 +121,7 @@ apps, so the shape became one shape everywhere:
   `empty all` moved into the banner, so the banner now owns the whole place: the
   title, the sentence, the noting-for-good.
 - **Two bins do not share a glyph.** `vd`, `va`, `vc` keep the rows bin and the
-  job bin side by side in the rail's head; without a word two `♲` are a puzzle.
+  job bin side by side in the rail's head; without a word two bins are a puzzle.
 - **The chip is the shell's**, in `src/packages/shell/tokens.css` (`.job-bin`,
   `.bin-word`), so the seven apps agree on its height (`1.9rem`, above the 30 px
   tap floor), its fill when open, and its quietness when empty.
@@ -136,7 +136,7 @@ a button, it is in the left column, it carries a word, no `.bin-foot` remains
 visible, and `elementFromPoint` over its middle lands on it. `vn`'s passes on the
 left-column test rather than the rail test, because its bin lives in the tree.
 
-Proved in all seven: `bin-check` **19/19** each (vn, vi, vr, vz, vd, vc, va);
+Proved in all seven: `bin-check` **26/26** each (vn, vi, vr, vz, vd, vc, va);
 `chrome-check` 48–50/0; `ux-sniff` 0 problems; `vi-check` 20, `vr-check` 59,
 `vz-check` 53, `vd-check` 47, `vc-check` 41, `va-check` 47.
 
@@ -156,8 +156,9 @@ Now the container is a row like the others:
 - **✕ in the rail bins.** No confirm. The rail's bin chip carries the count, and
   the list itself changes colour — the same promise the rows get.
 - **The rail's bin is a second switch in the rail's head**, beside the rows'
-  bin: `♲ docs` next to `♲ rows` in vr, `♲ docs` beside `♲ words` in vz, `♲
-  funnels` in vi. Two bins do not share a glyph or a word.
+  bin: `🗑️ documents` next to `🗑️ rows` in vr, `🗑️ dictionaries` beside
+  `🗑️ words` in vz, `🗑️ funnels` in vi. Two bins do not share a glyph or a
+  word.
 - **Restoring opens what came back.** A document that returns into a list nobody
   is looking at returned silently; the restore puts it back *and* opens it.
 - **Deleting for good asks with the name in the sentence**, in the bin only.
@@ -166,7 +167,58 @@ Now the container is a row like the others:
   `deleted_at is null` as well as `published`. Measured: a binned published
   project returns `null`, a live one still returns its keys.
 
-Proved in all three: `bin-check` 19/19, plus a probe that bins, restores and
+Proved in all three: `bin-check` 26/26, plus a probe that bins, restores and
 purges a container in vi (122 → 121 → 122 → 0 in the bin), vr (50 → 49 → 50),
 vz (57 → 56 → 57). `vr-check` 59, `vz-check` 53, `vi-check` 20, `e2e` 25,
 `mode-check` 23 — all green after the change.
+
+## v1.9 — a chip is as wide as its own word
+
+The complaint came with a screenshot: the two chips looked *broken*. The bin
+said `🗑️ notes` and the import beside it said `imp` — the rest of the word cut
+through a letter at the column's edge.
+
+The cause is the flex default. `.list-head` in `vn` is a row (a filter field and
+the bin), and the field is told `flex: 1 1 auto; min-width: 0` so it gives way to
+the chips. Every other child of that row gave way *too*: a chip with
+`flex-shrink: 1` and `min-width: 1.9rem` shrank below the width of its own text,
+and `overflow` then hid the difference. At 240 px the bin needed 69 px and had
+53; "import" needed 46 and had 40.
+
+Three fixes, and each one is the shape of the rule:
+
+- **`.job-bin` is `flex: 0 0 auto`.** A chip is as wide as its content, always.
+  The field is the thing that gives way, because the field is what a person meant
+  to look at next.
+- **The head wraps, with the field on its own line** (`flex-wrap: wrap` on
+  `.list-head`, `flex: 1 1 100%` on the field). A row that breaks wherever it runs
+  out of room puts one chip beside the field and the other under it; two lines,
+  and both of them tidy.
+- **`.proj-head` wraps too.** `vi`, `vr`, `vz`, `vd`, `vc` and `va` put their two
+  bins in the rail's head beside a name. Once the chips stopped shrinking they
+  were pushed *out* of the column instead, which the drag-a-narrow-rail case in
+  `bin-check` caught immediately.
+
+**The mark is a picture now.** `♲` (U+2672) and `⇪` (U+21EA) were a puzzle next to
+a word, and not emoji at all. They are `🗑️` (U+1F5D1 U+FE0F) and `📥` (U+1F4E5).
+The variation selector after the wastebasket is not decoration: without it many
+fonts render U+1F5D1 in **text** presentation, and a thin monochrome glyph on a
+dark chip is a smudge. `.bin-mark` carries the size (`0.78rem`, `line-height: 1`)
+so the mark does not set the chip's height.
+
+`bin-check.mjs` gained two assertions and now asks all seven apps:
+
+- **`and are never narrower than their own word`** — `scrollWidth >
+  clientWidth + 1` on any chip. With the old rule put back it fails with the
+  measurement, not an opinion: `{"text":"🗑️notes190","needs":69,"has":53}` and
+  `{"text":"📥import","needs":46,"has":40}`. The sibling suite `clip-check` asks
+  the same question of every box in every app and counted **141** clipped boxes
+  under the old rule — the whole `vn` list inherits the head's layout.
+- **`each chip carries a mark that says what it does`** —
+  `/\p{Extended_Pictographic}/u` on `.bin-mark`.
+
+and the narrow-rail case asks the first one again after the grip is dragged in.
+
+Measured after the change: all seven apps, both at 1280 px and at 320 px, every
+chip `clipped: false`, `right` inside the rail, no horizontal scroll. Live on
+`vn.terg.hr`, `vpl-vi/vr/vz/vd/vc/va.pages.dev`.

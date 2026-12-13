@@ -53,7 +53,17 @@ field that is not drawn. A tab that cannot do what it says is worse than a tab
 that is not there.
 
 `who()` returns `{ name, email, google }`; `paintYou()` is called on every
-`open()`, because who is signed in can change between two openings. Deleting is
+`open()`, because who is signed in can change between two openings.
+
+**What this tab just wrote outranks what the server says a moment later.**
+Saving a name repaints the line from a *second* call (`who()` asks the auth
+server, because the stored session still holds the person as they were when they
+signed in). Under load that call can be slow, cached or refused, and it used to
+come back with the old person — so a saved name reverted to "no name yet" one
+line under "hello, Vladimir.". `paintYou(known)` takes the name the tab just
+wrote and uses it when the answer has none; the re-read only fills in what it did
+not know. The name field is not overwritten while somebody is typing in it.
+→ `password-check` Deleting is
 typed, not clicked — the word `delete` is the only thing between a tired person
 and every note they have — and `after()` takes the app home (sign out, `#/`,
 reload).

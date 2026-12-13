@@ -417,3 +417,23 @@ an answer is shown, accepted item by item, and nothing enters a field by itself;
 the terraform output is a code block, not prose; print prints the whole document.
 `va-agent.mjs` drives a fake agent (a script that writes `out/`) so the hand-off
 is proven without an agent.
+
+## v1.9 — the desk shows one job and saves to it
+
+Under the gate, `va-check` failed in a way that read like a flaky test and was
+not one: a title typed on screen landed on a different job, and the read-only
+link opened a job nobody had named.
+
+`openJob` set `S.project` **before** its four round trips (inputs, bin, outputs,
+jobs, role). Two opens can overlap — boot's own "open the last job" and a person
+clicking *new job* while the rail was still loading — and `_loadSeq` only stopped
+the *paint* of the older one. The older one had already moved `S.project`, so
+every later write (`saveProject` on a 700 ms debounce, the share link, the bin)
+went to the job from before.
+
+- **Gather first, adopt last.** `openJob` keeps the answers in locals and assigns
+  `S.project` and the rest only after `if (seq !== _loadSeq) return;`.
+- **Boot does not open a job over one a person just opened.** `enterApp` records
+  `_loadSeq` before `loadProjects()` and returns if it moved.
+
+`vd` and `vc` carry the same fix; `bin-check` and the three suites are the proof.

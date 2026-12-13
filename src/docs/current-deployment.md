@@ -141,8 +141,8 @@ the order is the history.
 
 ## What is checked
 
-`./src/tools/test-all.sh` — **29 groups, 57 suites**, four lanes, about eight
-minutes: every app walked like a person, the shared shell in all eight, sharing and
+`./src/tools/test-all.sh` — **70 groups** across the eight apps, four lanes,
+about twelve minutes: every app walked like a person, the shared shell in all eight, sharing and
 authorisation with two roles and a stranger, the relay's door and limits, the
 password change, secrets over every commit, and the public addresses. A group that
 exits `78` counts as skipped, and a skip is not a pass.

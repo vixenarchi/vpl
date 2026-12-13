@@ -169,7 +169,7 @@ Playwright lives in `src/apps/vn/test/node_modules`; run everything from
 
 ```bash
 VI_URL=http://127.0.0.1:8100 node vi-check.mjs       # funnel, 20 checks
-VPL_SEARCH_KEY=… VI_URL=http://127.0.0.1:8100 node vi-ai.mjs   # balloons, 14 checks
+VI_URL=http://127.0.0.1:8100 node vi-ai.mjs         # balloons, both doors mocked, 14 checks
 VI_URL=http://127.0.0.1:8100 node vi-share.mjs       # sharing, 12 checks
 node take-check.mjs                                 # copy markdown into my notes, 12
 node vi-take.mjs                                    # copy a funnel home, 16
@@ -178,7 +178,7 @@ VR_URL=http://127.0.0.1:8101 node vr-paste.mjs      # spreadsheet, 11 checks
 VR_URL=http://127.0.0.1:8101 node vr-ai.mjs         # model proposals, 21 checks
 VR_URL=http://127.0.0.1:8101 node vr-share.mjs      # sharing, the refusal, the copy + its file, 29 checks
 VZ_URL=http://127.0.0.1:8103 node vz-check.mjs      # dictionary, bin, guest, the service, phone, 59 checks
-node va-check.mjs                                   # architecture desk, 40 checks
+node va-check.mjs                                   # architecture desk, 50 checks
 node va-canvas.mjs                                  # the box list drawn, 21 checks
 node va-handoff.mjs                                 # a job to an agent and back, 14 checks
 node settings-check.mjs                             # one dialog: tabs, save, test, theme, 22

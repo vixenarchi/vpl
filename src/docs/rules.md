@@ -49,6 +49,16 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
   wrote into a button's own label. → `chrome-check`
 - **Every button and standing link is ≥ 30 px; a link inside a sentence is text,
   not a control.** → `ux-sniff`
+- **A control is never narrower than its own word.** A flex child with the default
+  `flex-shrink: 1` shrinks below its text and `overflow` hides the evidence;
+  "import" arrived as "imp" cut through a letter. The *field* gives way, the
+  control does not. → `bin-check` (×7)
+- **A row that breaks wherever it runs out puts one chip beside the field and the
+  other under it.** Two lines, both tidy, is a decision; wrap-anywhere is not.
+  → `bin-check`
+- **A mark next to a word is a picture, and the word is not optional.** `♲` was a
+  puzzle; a glyph without `U+FE0F` renders monochrome on a dark chip and becomes a
+  smudge. → `bin-check`
 - **Typed text is never centred; a stretched button in a one-column grid reads as
   centred text.** → `ux-sniff` (geometry), review
 - **Only one thing scrolls at a time.** The page does not scroll; the work column
@@ -63,8 +73,22 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
 - **A paste is cleaned at the door.** → `md-check`
 - **A blank line is a separator**, and it survives the round trip. → `md-check`
 - **Silent autosave, ~700–800 ms, one save path per app.** → each app's suite
+- **What is on screen is what gets saved.** An `openJob` that set its state on the
+  way *in* and only then did four round trips could be superseded mid-flight,
+  leaving the desk on one job and every write on another — a title typed on
+  screen landed on somebody's older work. Gather first, adopt last, and let only
+  the newest request paint. → `va-check`, `vd-check`, `vc-check`
+- **A boot that opens a job by itself must not open one on top of the job a
+  person just clicked.** The list is a round trip; a person can act inside it.
+  Whoever touched the desk last wins. → `va-check`
+- **One app, one key in `localStorage`.** `vc` kept its last job under `vd.last`
+  and its copy code under `vd.copy`, so the two apps reopened each other's work.
+  → `vc-check`
 - **A repaint must never write into a field somebody is typing in** — and must
   give the caret back. → `mode-check`
+- **What this tab just wrote outranks what the server says a moment later.** A
+  saved name re-read through a second call came back as "no name yet" under load,
+  one line under "hello, Vladimir.". → `password-check`
 - **Names and addresses ignore case; passwords never do.** → `auth-check`
 - **The browser talks to one origin of ours**; providers send no CORS headers.
   → `vp-proxy`, `src/docs/configure.md`
@@ -78,7 +102,7 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
 - **A ✕ bins; it never destroys.** Emptying is a separate verb that names what it
   will destroy. → `bin-check` ×7
 - **The bin is a chip in the rail's head, with a word and a number** — in *every*
-  app. `vn`'s is in the tree's head because it is also a drop target. → `bin-check` (19 checks ×7)
+  app. `vn`'s is in the tree's head because it is also a drop target. → `bin-check` (26 checks ×7)
 - **No bar at the foot of the work column.** It is the thing you scroll past and
   the thing that covers what is under it. → `bin-check`
 - **An open bin is visible from anywhere in the list** (sticky banner, sticky

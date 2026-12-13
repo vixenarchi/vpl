@@ -146,13 +146,13 @@ candidate or offer: its own proofs, its own report, its own tally.
 
 ## Tests
 
-`src/apps/vn/test/vc-check.mjs` — 34 checks: two piles, a standard and a proof and a
+`src/apps/vn/test/vc-check.mjs` — 41 checks: two piles, a standard and a proof and a
 text file, the dialog knowing which pile it is adding to, a mocked model at the
 shared door, the strip counting 3 / 1 / 2, the strip following an edited verdict,
 the report surviving a reload, notes and versions, copy, a guest link (strip and
 piles visible, no generate), a phone at 390 px, and cleanup.
 
-`src/apps/vn/test/vc-lib.mjs` — 44 checks: the drawer opens beside ＋ standard, a
+`src/apps/vn/test/vc-lib.mjs` — 45 checks: the drawer opens beside ＋ standard, a
 standard is kept with its character count, keeping it does not put it in the
 check, *add* copies the whole text and says where it came from, ✕ bins rather
 than destroys, the bin counts it and can give it back, editing or deleting the
@@ -160,7 +160,7 @@ standard never touches the copy, a link becomes the text through the door (and a
 source off the list gets a sentence, not a silence), a pdf becomes text while the
 original is kept and named, and a guest has no door to the drawer.
 
-`src/apps/vn/test/vc-batch.mjs` — 40 checks: a tender check names its own piles, rows
+`src/apps/vn/test/vc-batch.mjs` — 53 checks: a tender check names its own piles, rows
 are numbered and renamed in place, each row keeps its own proofs while the rules
 stay shared, `run all` makes one call per row one after another (each call
 carrying only its own candidate), the tallies land on the row, one report per row
@@ -183,11 +183,11 @@ wants all of it: sometimes one row, sometimes two of three, sometimes one rule
 against everything. That choice is now a tick, and an **empty tick means all of
 it** — a list nobody narrowed is a list that runs whole.
 
-- **Two bins, both in the rail, both with a word.** `♲ inputs` (the rules and
-  proofs of the open check) and `♲ checks` (the checks themselves). The row bin
+- **Two bins, both in the rail, both with a word.** `🗑️ inputs` (the rules and
+  proofs of the open check) and `🗑️ checks` (the checks themselves). The row bin
   used to sit at the bottom of the work column, under the candidates, where it
   read as one more piece of the check; a place with a name belongs on the left.
-  Two ♲ glyphs alone would be a puzzle, so each carries its word and its number.
+  Two bins alone would be a puzzle, so each carries its word and its number.
 - **A tick on every row, every rule, every proof.** It is the same control in all
   three lists: press to include, press again to leave out. The count beside the
   heading says how much a run will use (`2 of 3`), the button says what it will
@@ -206,3 +206,26 @@ it** — a list nobody narrowed is a list that runs whole.
 carrying a word, no bin left in the work column, the count lines, ▶ running one,
 only the ticked rule in the request body, two of three chosen, `all`/`none`.
 
+
+## v1.9 — the check on screen is the check being saved
+
+Two faults in the same idea: an app whose open check and stored check were not
+guaranteed to be the same row.
+
+- **`openJob` adopted its state too early.** It set `S.project` on the way in and
+  only then did the round trips (artifacts, targets, outputs, role). A second
+  open superseded the first with `_loadSeq`, but the first had already moved
+  `S.project` — so the desk showed one check while `saveOutput`, `saveProject`
+  and the share button all wrote to another. Under the gate this showed as "the
+  edit is saved" failing after a reload, and as a link that opened a check nobody
+  had named. The answers are gathered first and adopted at the end now, and boot
+  no longer opens a check on top of one a person opened while the list was in
+  flight (`seqAtBoot`).
+- **It kept its last check under the other app's name.** `localStorage['vd.last']`
+  in `vc` and `localStorage['vd.copy']` for a pending copy — so `vc` and `vd`, on
+  the same origin, reopened each other's work. It is `vc.last` / `vc.copy` now.
+
+`vc-check` gained the rule underneath both: the reload waits for the row, not for
+a pause. The check reads the saved document back through the app's own
+`/lib/db.js` and matches it **by this run's stamp**, because the rail is shared
+and `listProjects()[0]` is whoever saved last.

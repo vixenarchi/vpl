@@ -273,14 +273,16 @@ Importance, kind, name and order stay with the owner.
 
 ## Tests
 
-Five scripts (one is screenshots), 119 checks, all in `src/apps/vn/test` (Playwright lives there):
+Five scripts (one is screenshots), 120 checks, all in `src/apps/vn/test` (Playwright lives there):
 
-- `vr-check.mjs` — 59: naming (in the database, not on the screen), strength
+- `vr-check.mjs` — 60: naming (in the database, not on the screen), strength
   cycling, sorting, find, the sheet's five headings and nothing else, detail
   autosave, one attachment (and the two-megabyte refusal), moving, `Alt+↑`, the
   tree (a theme, the quick add going into it, the theme column stepping aside),
   print media, a phone at 390 px (cards, five of them, no sideways scroll, and a
-  detail under 300 px), copy, reload, delete.
+  detail under 300 px), copy, reload, delete. The reload waits for the saved
+  brief in the row, not for a pause, and the clipboard wait asks for *this*
+  document — a fast read still holds the previous run's copy.
 - `vr-paste.mjs` — 11: a T-com shaped header, tabs, commas, quoted commas, names
   continuing, header not becoming a row.
 - `vr-ai.mjs` — 20: the no-key hint, the proxy call, proposals before writing,

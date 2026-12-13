@@ -65,7 +65,7 @@ openable under the text.
 
 ## 3. Bulk, independent — **built**
 
-`src/supabase/migrations/20261213000000_vc_targets.sql`, `vc-batch.mjs` (40 checks),
+`src/supabase/migrations/20261213000000_vc_targets.sql`, `vc-batch.mjs` (53 checks),
 `src/docs/vc.md` "A batch".
 
 Fifty offers of 200 pages; a job ad and a pile of CVs. Same verdict grammar —
