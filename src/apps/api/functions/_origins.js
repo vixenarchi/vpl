@@ -25,6 +25,7 @@ export const ORIGINS = [
   'https://vc.terg.hr',
   'https://vp.terg.hr',
   'https://va.terg.hr',
+  'https://vf.terg.hr',
   /* a Pages project answers on <hash>.<project>.pages.dev and on the stable
    * <project>.pages.dev; the leading dot allows both */
   '.vpl.pages.dev',
@@ -35,6 +36,7 @@ export const ORIGINS = [
   '.vpl-vc.pages.dev',
   '.vpl-vp.pages.dev',
   '.vpl-va.pages.dev',
+  '.vpl-vf.pages.dev',
 ];
 
 /* No Origin at all means a server is calling, not a page: the key it holds is

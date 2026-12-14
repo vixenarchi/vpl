@@ -41,6 +41,8 @@ No other service is registered. No VM, no container, no cron, no queue.
 - **`vd.terg.hr`** — documents: an editor that writes words, an owner who decides.
 - **`vc.terg.hr`** — compliance: standards, targets, runs, verdicts.
 - **`vp.terg.hr`** — keys and codes: what you spend, who you spend it on.
+- **`vf.terg.hr`** — files: folders of documents, sketches and zips, shared by
+  link. The one app whose public link reaches the bytes, with no account.
 - **`va.terg.hr`** — architecture: boxes, arrows, a canvas that becomes a job.
 - **`api.terg.hr`** — the relay the AI features call: a door, a limit, a fetch, and
   key redemption. `GET /chat` answers 405 by design; it is POST only.
