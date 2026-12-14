@@ -189,7 +189,7 @@ class NoCache(SimpleHTTPRequestHandler):
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 raw = r.read()
                 status = r.status
                 ctype = r.headers.get('Content-Type') or 'application/json'

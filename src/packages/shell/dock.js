@@ -284,7 +284,11 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     try {
       const body = JSON.stringify({
         url: aiEndpoint(ai.url), key: ai.key, model: ai.model || 'gpt-4o-mini',
-        messages, max_tokens: 900, temperature: 0.2,
+        /* A reasoning model spends max_tokens thinking first, and a budget
+         * that suits an ordinary model leaves it with nothing to say: the
+         * answer comes back as `content: null` with finish_reason 'length'.
+         * The extra room is for the thinking, not for a longer answer. */
+        messages, max_tokens: 900 + 1800, temperature: 0.2,
       });
       let res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
       if ((res.status === 404 || res.status === 405) && PROXY) {
@@ -302,8 +306,13 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
         say(String(why).slice(0, 200), 'bad');
         return;
       }
-      const answer = String(data?.choices?.[0]?.message?.content ?? data?.content ?? '').trim();
-      if (!answer) return say('the model answered with nothing', 'bad');
+      const choice = data?.choices?.[0];
+      const answer = String(choice?.message?.content ?? data?.content ?? '').trim();
+      if (!answer) {
+        return say(choice?.finish_reason === 'length'
+          ? 'the model ran out of room while thinking — ask something shorter'
+          : 'the model answered with nothing', 'bad');
+      }
       say('');
 
       /* a little memory, so "shorter still" is a sentence with a subject */
@@ -343,6 +352,21 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     open: () => show(true),
     close: () => show(false),
     ask,
-    get open() { return !log.hidden; },
+    /* An answer that was worked out elsewhere — a summary of a 1000-page
+     * document takes many calls, so the app makes them and hands the finished
+     * text here. It is shown exactly like an answer to a question, because to
+     * the person that is what it is. */
+    tell(question, answer) {
+      show(true);
+      if (question) bubble('me', question);
+      bubble('it', answer);
+    },
+    /* a line in the dock's own status, for work that takes minutes */
+    say,
+    /* `open` above is the verb; this is the adjective. They were the same name
+     * once, and a getter silently wins over a method in an object literal — so
+     * `dock.open()` was a boolean being called, in every app, and nobody had
+     * called it yet. */
+    get isOpen() { return !log.hidden; },
   };
 }

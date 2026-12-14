@@ -16,6 +16,7 @@
  */
 
 import * as db from './lib/db.js';
+import * as read from './lib/read.js';
 import { paintTree, paintDir, pathOf, fmtSize } from './lib/tree.js';
 import * as settings from './vendor/settings.js';
 import * as engine from './vendor/engine.js';
@@ -71,6 +72,7 @@ const S = {
   shareNode: null,        // the node the share dialog is talking about
   purging: null,          // the node the purge dialog is talking about
   uploads: 0,
+  reading: null,          // { node, text, note } — a file the dock has opened
 };
 
 const myId = () => S.me?.id || null;
@@ -195,13 +197,70 @@ async function loadShares() {
  * cannot drift into two dialogs. It is mounted here, after the first paint,
  * because it needs a signed-in session to talk about the account. */
 let SET = null;
+let DOCK = null;
+
+/* What the dock is allowed to see. Without this it falls back to scraping the
+ * page, which in a file app is a list of whatever happens to be scrolled into
+ * view — so "how many files do I have" got a different number each time it was
+ * asked, because it was counting rows on screen rather than rows in the tree.
+ *
+ * The inventory is written out in full rather than counted at the model's end:
+ * a count is one number to get wrong, and a list is something it can check. */
+function dockContext() {
+  const live = S.nodes.filter((n) => !n.deleted_at);
+  const dirs = live.filter((n) => n.kind === 'dir');
+  const files = live.filter((n) => n.kind === 'file');
+  const bytes = files.reduce((s, n) => s + (Number(n.file_size) || 0), 0);
+
+  const parts = [];
+  parts.push(`This is vf, a file app. The person has ${files.length} file${files.length === 1 ? '' : 's'} `
+    + `in ${dirs.length} folder${dirs.length === 1 ? '' : 's'}, ${fmtSize(bytes)} in total. `
+    + 'That count is of everything they own or were given, not of what is on screen.');
+
+  if (dirs.length) {
+    parts.push('Folders (path — files directly inside):');
+    for (const d of dirs.slice(0, 200)) {
+      const inside = files.filter((f) => (f.parent_id || null) === d.id);
+      parts.push(`- ${pathOf(S, d.id)} — ${inside.length} file${inside.length === 1 ? '' : 's'}`);
+    }
+  }
+
+  if (files.length) {
+    parts.push('Files (name — folder — size):');
+    for (const f of files.slice(0, 400)) {
+      const where = pathOf(S, f.parent_id) || 'the top';
+      parts.push(`- ${f.title?.trim() || f.file_name || 'untitled'} — ${where} — ${fmtSize(f.file_size)}`);
+    }
+  } else {
+    parts.push('There are no files yet.');
+  }
+
+  if (S.current) {
+    const inside = files.filter((f) => (f.parent_id || null) === S.current.id);
+    parts.push(`The folder open on the right is "${pathOf(S, S.current.id)}", `
+      + `holding ${inside.length} file${inside.length === 1 ? '' : 's'}`
+      + (inside.length ? ': ' + inside.map((f) => f.title?.trim() || f.file_name).join(', ') : '') + '.');
+  }
+
+  if (S.filter) parts.push(`They are searching for "${S.filter}".`);
+
+  /* A file the dock is currently reading is what the questions are about, so
+   * it goes last and it goes whole: the instructions above are context, this
+   * is the subject. */
+  if (S.reading?.text) {
+    parts.push(`The file they asked about is "${S.reading.node.title || S.reading.node.file_name}" `
+      + `(${S.reading.note || 'text'}). Its text follows:\n\n${S.reading.text}`);
+  }
+
+  return { text: parts.join('\n'), selection: '' };
+}
 
 function mountChrome() {
   try {
     /* on a phone the notice goes to the top of the work column, so it has to be
      * told which column that is — the two states of the right-hand pane */
     mountNotice({ app: 'vf', column: ['#view-dir', '#view-none'] });
-    mountDock({ app: 'vf', current: 'vf' });
+    DOCK = mountDock({ app: 'vf', context: dockContext });
 
     SET = settings.mountSettings({
       dialog: el['ai-dialog'],
@@ -286,6 +345,8 @@ function paintList() {
     open: (id) => openNode(id),
     restore: (n) => restoreOne(n),
     purge: (n) => askPurge(n),
+    download: (n) => download(n),
+    read: (n) => readFile(n),
     repaint: () => paintList(),
   });
 }
@@ -294,8 +355,88 @@ function paintDirView() {
   paintDir(S, el, {
     open: (id) => openNode(id),
     download: (n) => download(n),
+    read: (n) => readFile(n),
     bin: (n) => binOne(n),
   });
+}
+
+/* ── asking what is inside a file ─────────────────────────────────── */
+/* The bytes are fetched here, signed, and turned into text in this tab. Only
+ * the text goes to the model; the file itself is never uploaded anywhere a
+ * second time. A PDF the browser can read is read page by page, and a file too
+ * large to send in one prompt is walked in chunks (lib/read.js).
+ *
+ * The result is kept in S.reading so the next question ("and the budget?")
+ * still knows what "it" is, and the dock's context carries it. */
+let READING = null;          // an AbortController while a read is in flight
+
+async function readFile(n) {
+  if (!n?.file_path) return;
+  if (!engine.hasKey()) {
+    el['dir-msg'].textContent = 'a model key is needed for this — open settings';
+    el['dir-msg'].dataset.state = 'bad';
+    SET?.open();
+    return;
+  }
+  if (READING) READING.abort();
+  const ctl = new AbortController();
+  READING = ctl;
+
+  const say = (t, state = 'busy') => {
+    el['dir-msg'].textContent = t;
+    el['dir-msg'].dataset.state = state;
+  };
+  say(`fetching ${n.title || n.file_name}…`);
+
+  try {
+    const url = await db.fileUrl(n.file_path, n.file_name || n.title);
+    const file = await read.fileFrom(url, n.file_name || n.title, n.file_mime);
+    const { text, kind, note } = await read.textOf(file, (t) => say(t));
+
+    if (kind === 'image') {
+      say('that is an image — this reads text, and a picture has to be looked at', 'bad');
+      return;
+    }
+    if (!text.trim()) {
+      say(note || 'no text in that one', 'bad');
+      return;
+    }
+
+    const { words } = read.shapeOf(text);
+    const question = `what is in this file? give me an executive summary`;
+    DOCK?.open();
+
+    /* A document that fits in a prompt is handed to the dock and answered in
+     * the ordinary way — the dock keeps it as context, so the next question
+     * still knows what "it" is.
+     *
+     * A document that does not fit is summarised here, in chunks, and the dock
+     * is given the finished answer plus a condensed body it can keep asking
+     * about. Sending 15 million characters to a 12000-character context would
+     * not be a summary; it would be the first three chapters. */
+    if (text.length <= 18000) {
+      S.reading = { node: n, text, note };
+      say(`${words.toLocaleString()} words read — asking…`);
+      await DOCK?.ask(question);
+      say('');
+      return;
+    }
+
+    say(`${words.toLocaleString()} words — too long for one read, so it goes in parts…`);
+    const { answer, digest } = await read.summariseLong(text, {
+      question,
+      signal: ctl.signal,
+      onStep: (t) => say(t),
+    });
+    S.reading = { node: n, text: digest, note: `${note} (${words.toLocaleString()} words, summarised in parts)` };
+    DOCK?.tell(question + ' — ' + (n.title || n.file_name), answer);
+    say('');
+  } catch (err) {
+    if (err?.name === 'AbortError') return say('');
+    say(plainAuthError(err), 'bad');
+  } finally {
+    if (READING === ctl) READING = null;
+  }
 }
 
 /* ── creating ─────────────────────────────────────────────────────── */

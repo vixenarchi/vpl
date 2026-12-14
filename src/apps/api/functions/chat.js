@@ -126,7 +126,12 @@ export async function onRequestPost({ request }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000),
+      /* A reasoning model can think for a while before it says anything, and
+       * a summary of one chunk of a long document is exactly the call that
+       * makes it think longest. Sixty seconds was enough to reach the provider
+       * but not to hear back, which looked like a dead network. Cloudflare's
+       * own ceiling for a Pages Function is well above this. */
+      signal: AbortSignal.timeout(120000),
     });
   } catch (err) {
     return json({ error: `could not reach ${host}: ${err.message}` }, 502, request);

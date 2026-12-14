@@ -17,9 +17,15 @@ export function paintTree(S, el, handlers) {
   const dirs = S.showingTrash ? S.trash : S.nodes;
   const folders = dirs.filter((n) => n.kind === 'dir');
 
+  /* A search has to answer about files too, or it answers "nothing matches"
+   * to the one question people ask it: "where is that file". A file is matched
+   * on the name it was saved under and on the name it was given, because those
+   * are the two names the person could be remembering. */
   const match = (n) => {
     if (!S.filter) return true;
-    return (n.title || '').toLowerCase().includes(S.filter);
+    const title = String(n.title || '').toLowerCase();
+    const saved = String(n.file_name || '').toLowerCase();
+    return title.includes(S.filter) || saved.includes(S.filter);
   };
 
   el['list-items'].innerHTML = '';
@@ -27,8 +33,11 @@ export function paintTree(S, el, handlers) {
   if (S.filter) {
     /* a flat result: nesting would hide the match under a folder that does not
      * match itself, which reads as "nothing found" */
-    for (const n of folders.filter(match)) {
-      el['list-items'].append(row(n, 0, false, false, S, handlers));
+    const hits = dirs.filter(match);
+    for (const n of hits) {
+      el['list-items'].append(n.kind === 'file'
+        ? hit(n, S, handlers)
+        : row(n, 0, false, false, S, handlers));
     }
   } else {
     const byParent = groupByParent(folders);
@@ -142,6 +151,67 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
     b.addEventListener('click', () => handlers.open(n.id));
   }
   wrap.append(b);
+  li.append(wrap);
+  return li;
+}
+
+/* A file found by search. It is not a tree row and it does not pretend to be:
+ * it says where it lives, because "found" is only useful if you can also see
+ * which folder to open. Clicking it opens that folder rather than downloading,
+ * since the next thing a person does after finding a name is look at it. */
+function hit(n, S, handlers) {
+  const li = document.createElement('li');
+  li.className = 'tree-hit';
+  li.dataset.id = n.id;
+  li.dataset.kind = 'file';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'tree-row hit-row';
+  wrap.style.paddingLeft = 'calc(0.35rem + 0.85rem)';
+
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.id = n.id;
+
+  const icon = document.createElement('span');
+  icon.className = 'twisty';
+  icon.textContent = iconFor(n);
+  icon.setAttribute('aria-hidden', 'true');
+  b.append(icon);
+
+  const text = document.createElement('span');
+  text.className = 'li-text';
+  const t = document.createElement('span');
+  t.className = 'li-title';
+  t.textContent = n.title?.trim() || n.file_name || 'untitled';
+  text.append(t);
+  const where = document.createElement('span');
+  where.className = 'li-where';
+  where.textContent = pathOf(S, n.parent_id) || 'in the top';
+  text.append(where);
+  b.append(text);
+
+  b.addEventListener('click', () => handlers.open(n.parent_id || null));
+  wrap.append(b);
+
+  const dl = document.createElement('button');
+  dl.className = 'row-dl';
+  dl.type = 'button';
+  dl.title = 'download';
+  dl.setAttribute('aria-label', `download ${n.file_name || n.title}`);
+  dl.textContent = '↓';
+  dl.addEventListener('click', (e) => { e.stopPropagation(); handlers.download(n); });
+  wrap.append(dl);
+
+  const read = document.createElement('button');
+  read.className = 'row-dl';
+  read.type = 'button';
+  read.title = 'ask what is in it';
+  read.setAttribute('aria-label', `ask about ${n.file_name || n.title}`);
+  read.textContent = '✎';
+  read.addEventListener('click', (e) => { e.stopPropagation(); handlers.read(n); });
+  wrap.append(read);
+
   li.append(wrap);
   return li;
 }
@@ -274,6 +344,17 @@ function dirRow(n, S, handlers) {
   tools.className = 'item-tools';
 
   if (n.kind === 'file') {
+    /* Asking about a file is a different verb from saving it, so it is a
+     * different button: ↓ takes the bytes, ✎ asks what is in them. */
+    const read = document.createElement('button');
+    read.className = 'dl read';
+    read.type = 'button';
+    read.title = 'ask what is in it';
+    read.setAttribute('aria-label', `ask about ${n.file_name || n.title}`);
+    read.textContent = '✎';
+    read.addEventListener('click', () => handlers.read(n));
+    tools.append(read);
+
     const dl = document.createElement('button');
     dl.className = 'dl';
     dl.type = 'button';

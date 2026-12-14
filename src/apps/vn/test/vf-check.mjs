@@ -261,6 +261,43 @@ ok(await until(async () => (await gp.textContent('#dir-path') || '').includes(DI
   'opening it shows the folder');
 ok(await gp.locator('#btn-upload').isVisible(), 'a colleague with edit rights may add files');
 
+/* ── 5b. the search, which has to answer about files ────────────────── */
+/* The rail shows folders only, so a search that looked at the rail would say
+ * "nothing matches" to the one question people ask it. It looks at files too,
+ * and a file it finds says which folder to open. */
+await pg.fill('#q', '' + STAMP);
+ok(await until(async () => (await pg.$$eval('#list-items .tree-hit', (n) => n.length)) > 0, 15000),
+  'searching finds a file, not only folders');
+const found = await pg.$$eval('#list-items .tree-hit .li-title', (ns) => ns.map((n) => n.textContent));
+ok(found.some((t) => /plain/.test(t)), 'the file found is this run\'s file', JSON.stringify(found));
+const places = await pg.$$eval('#list-items .li-where', (ns) => ns.map((n) => n.textContent).filter(Boolean));
+ok(places.length > 0 && places.some((p) => p.includes(DIR)),
+  'and it says which folder it lives in', JSON.stringify(places));
+
+/* A search for something nobody has says so, rather than showing everything. */
+await pg.fill('#q', 'nema-ovoga-' + STAMP);
+ok(await until(async () => (await pg.textContent('#list-empty') || '').includes('nothing'), 10000),
+  'a search with no hits says nothing matches');
+await pg.fill('#q', '');
+await pg.waitForTimeout(400);
+
+/* ── 5c. what the dock is told about the tree ──────────────── */
+/* The dock's inventory is the app's own count, not a scrape of the screen. When
+ * it scraped, "how many files do I have" was answered from whatever happened to
+ * be visible — two, then one, for the same question. */
+const told = await pg.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  const rows = (await db.listNodes()).filter((n) => !n.deleted_at);
+  return { files: rows.filter((n) => n.kind === 'file').length,
+    dirs: rows.filter((n) => n.kind === 'dir').length };
+});
+const scene = await pg.evaluate(() => {
+  const d = document.querySelector('#dock');
+  return d ? 'mounted' : 'missing';
+});
+ok(scene === 'mounted', 'the dock is mounted in vf');
+ok(told.files >= 2, 'the account really has the files this run made', JSON.stringify(told));
+
 /* ── 6. the phone ────────────────────────────────────────────────────── */
 await pg.setViewportSize({ width: 390, height: 844 });
 await pg.waitForTimeout(400);

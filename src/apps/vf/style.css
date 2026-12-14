@@ -524,6 +524,24 @@ html.touch-dragging .list, html.touch-dragging .tree-row { user-select: none; -w
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
+/* ── a file found by search ─────────────────────────────────────────
+ * The rail says where things are, so a file has no row there — except while
+ * searching, when the file *is* the answer. It carries the folder it lives in
+ * underneath, because a name without a place is half an answer. */
+.li-where {
+  font-size: 0.72rem; color: var(--ink-3); line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: rtl; text-align: left;
+}
+.tree-hit .tree-row { align-items: center; }
+.row-dl {
+  flex: none; align-self: center; margin-right: 0.25rem;
+  border: none; background: none; padding: 0.1rem 0.3rem;
+  color: var(--ink-3); font-size: 0.85rem; line-height: 1; cursor: pointer;
+  border-radius: 4px;
+}
+.row-dl:hover { background: var(--paper-3); color: var(--ink); }
+
 
 /* ── the light/dark corner ───────────────────────────────────────────
  * The same switch in three places: the app bar, the sign-in card and the
