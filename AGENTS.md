@@ -44,7 +44,10 @@ The gate needs two test accounts of your own project, in `~/.config/vpl/test.env
 ## After every change
 
 `./src/tools/test-all.sh`, and **read the summary line**: `N passed, M failed,
-K skipped`. A suite that was skipped proves nothing. If a group fails twice, it
+K skipped`. A suite that was skipped proves nothing. Nothing in the gate needs a
+secret: the suites answer their own model and search doors. A script with no
+assertions is an instrument, not a suite — `vi-real` and the two `va-*-handoff`
+walks print what a real model said for a person to read, and stay out on purpose. If a group fails twice, it
 is a break, not a slow neighbour — the runner retries once and prints both runs.
 
 ## What goes where

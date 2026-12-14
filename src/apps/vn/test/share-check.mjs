@@ -76,10 +76,17 @@ async function logIn(page, email) {
 async function makeAccount(email) {
   const p = await newPage();
   await signIn(p, email);
-  await p.click('#btn-out');
-  /* the gate is one card in every app now: wait for the form, not for a
-   * show-password eye that the shared gate does not carry */
-  await p.waitForSelector('#gate-form', { state: 'visible', timeout: 20000 });
+  /* Signing out is a round trip and the button is wired during boot, so a press
+   * that lands before the wiring is a press nobody heard: the page stayed signed
+   * in and the gate never came. Press, and press again if it did not take. */
+  const gateUp = () => p.waitForSelector('#gate-form', { state: 'visible', timeout: 8000 })
+    .then(() => true).catch(() => false);
+  let out = false;
+  for (let i = 0; i < 4 && !out; i++) {
+    await p.click('#btn-out', { timeout: 5000 }).catch(() => {});
+    out = await gateUp();
+  }
+  if (!out) throw new Error('could not sign out after four tries — the gate never came back');
   await p.close();
 }
 

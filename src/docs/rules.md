@@ -273,6 +273,27 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
 - **A bin is one column** (`deleted_at`), so an agent can undo its own mistake,
   and "for good" is the separate verb that names what it takes. → `api-check`
 
+## What the gate is, and what it is not
+
+- **A check that cannot run where the gate runs is not a check.** `vi-ai` demanded
+  a real search key and exited 78 without one, so it printed "not run" for as long
+  as the key was unset and the search path was unverified. Both doors are answered
+  by a route; a key makes a suite stricter, never possible. → `vi-ai`
+- **The gate is repeatable and free.** No secrets, no model calls, no spend. That
+  is the line between a suite and an instrument: `vi-real` and the two
+  `va-*-handoff` scripts have **no assertions at all** — they walk a real model at
+  a real price and print what came back for a person to read. They stay out, and
+  say so.
+- **A suite cited by a rule must be queued, or the rule cites nothing.**
+  `tree-check` and `share-check` were named as proof in this file while nothing
+  ran them, and `tree-check` was failing on a title read before its write.
+- **A suite brings its own state, not the shared account's.** `e2e` and `plain`
+  start their own server and make their own throwaway accounts; `e2e` refuses a
+  non-local address unless `VPL_ALLOW_REMOTE=1`. Two suites sharing a port is a
+  collision — `plain` and `e2e` both wanted 8099 and `plain` moved.
+- **A clear must name the row it clears.** `vpl_ai?user_id=not.is.null` on a table
+  one person can see the whole of is everybody's key. → `key-check`
+
 ## The suite is the argument
 
 - **A group that is not in the test list is green by absence.** Add the suite

@@ -88,12 +88,24 @@ await mockModel(pg);
 await login(pg, OWNER);
 ok(await pg.locator('#app').isVisible(), 'signed in, the desk is up');
 
-/* ── a job ───────────────────────────────────────────────────────── */
+/* ── a job ───────────────────────────────────────────────────────── *
+ * A job of this run's own, and named before anything is shared. "untitled job"
+ * is the name every freshly created job has, so waiting for it says nothing; and
+ * the name saves itself on a debounce, so a pause was not the write. When the
+ * share was made first, the document travelled nameless and the guest's copy
+ * arrived as "untitled job (copy)" — the test then looked for a row with a name
+ * that did not exist. */
+const railBefore = await pg.locator('#proj-list .proj-row').count();
 if (await pg.locator('#welcome').isVisible()) await pg.click('#btn-first');
 else await pg.click('#btn-new');
-await until(async () => (await pg.inputValue('#proj-title')) === 'untitled job');
-await pg.fill('#proj-title', 'vd-check ' + STAMP);
-await pg.waitForTimeout(1300);
+await until(async () => (await pg.locator('#proj-list .proj-row').count()) > railBefore, 20000);
+const JOB = 'vd-check ' + STAMP;
+await pg.fill('#proj-title', JOB);
+ok(await until(() => pg.evaluate(async (t) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listProjects();
+  return rows.some((r) => r.title === t);
+}, JOB).catch(() => false), 25000), 'the job has the name this run gave it');
 ok((await pg.textContent('#proj-meta')).includes('0 inputs'), 'a new job has no inputs');
 ok(await pg.locator('#out-none').isVisible(), 'the output pane says what will happen here');
 ok((await pg.inputValue('#proj-title')).includes('vd-check'), 'the job has a name');
@@ -193,7 +205,7 @@ await gp.waitForTimeout(1200);
 const gtitle = await gp.inputValue('#proj-title');
 const gbody = await gp.inputValue('#out-body');
 if (!gtitle.includes('vd-check') || !gbody.includes(STAMP)) console.log('  guest saw:', JSON.stringify(gtitle), JSON.stringify(gbody.slice(0, 60)));
-ok(gtitle.includes('vd-check ' + STAMP), 'a guest sees the job');
+ok(gtitle.includes(JOB), 'a guest sees the job');
 ok(await gp.locator('#guest-banner').isVisible(), 'and is told it is shared');
 ok((await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 'the guest reads the document');
 ok(!(await gp.locator('#btn-generate').isVisible()), 'a reader has no generate button');
@@ -210,10 +222,22 @@ ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)
 await gp.waitForTimeout(900);
 ok((await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 'the copy carries the document');
 
-await gp.click('#proj-list .proj-row.on .kill');
-await gp.waitForTimeout(1200);
-ok(await until(async () => !(await gp.textContent('#proj-list')).includes('(copy)')), 'the guest tidies up after themselves');
-ok((await gp.textContent('#proj-list')).includes('vd-check ' + STAMP), 'the shared job stays in the guest list, without a delete');
+/* The copy opens as soon as it exists, and the rail is repainted after that.
+ * Two things to get right: wait for the row we mean, and mean *this run's* row —
+ * the guest account keeps whatever copies earlier runs left behind, and "the
+ * first row that says (copy)" was then somebody else's, so the ✕ tidied up a
+ * stranger and this run's copy stayed. */
+const copyRow = gp.locator('#proj-list .proj-row', { hasText: JOB + ' (copy)' }).first();
+ok(await until(async () => (await copyRow.count()) === 1
+  && (await copyRow.getAttribute('class') || '').includes('on'), 15000),
+  'the copy is the open row in the guest rail');
+await copyRow.locator('.kill').click();
+/* This run's copy, by its name. The guest account keeps whatever earlier runs
+ * left, and "(copy)" anywhere in the rail was then a stranger's row: the ✕ had
+ * done its job and the check still said it had not. */
+ok(await until(async () => (await gp.textContent('#proj-list')).indexOf(JOB + ' (copy)') === -1, 20000),
+  'the guest tidies up after themselves');
+ok((await gp.textContent('#proj-list')).includes(JOB), 'the shared job stays in the guest list, without a delete');
 
 /* ── a phone: one column, nothing sideways ──────────────────────── */
 await pg.setViewportSize({ width: 390, height: 844 });
@@ -230,7 +254,7 @@ await pg.screenshot({ path: '/home/vergovic/vixen/src/.shots/vd-desktop.png', fu
 /* ── tidy: the owner's job goes, and so does the guest's ────────── */
 await pg.click('#proj-list .proj-row.on .kill');
 await pg.waitForTimeout(1200);
-ok(await until(async () => !(await pg.textContent('#proj-list')).includes('vd-check ' + STAMP)), 'the job is deleted');
+ok(await until(async () => !(await pg.textContent('#proj-list')).includes(JOB), 20000), 'the job is deleted');
 
 /* ✕ must not be final: the job goes to the bin in the rail, comes back, and
  * only a second, named question ends it. */

@@ -119,18 +119,35 @@ pg.on('dialog', (d) => d.accept());
 await login(pg);
 
 /* ── a check to put a standard into ───────────────────────────────
- * The welcome screen is not a fixture: an account that already has a check opens
- * straight onto one, and the welcome can also fade out on its own while the
- * click is in flight ("element is not stable" → "not visible"). Wait for either
- * outcome, and only press the button if the welcome is still the thing on screen. */
+ * Its own, always. The account already holds checks from every earlier run, and
+ * opening "one of them" means the rest of the suite works on a document whose
+ * name it did not choose: when boot or a repaint reopened another one mid-run,
+ * the rename landed on the *other* document, the checks still passed because
+ * they read whatever was on screen, and only the guest at the end noticed — the
+ * link opened a check called "untitled job". */
 await until(async () => (await pg.locator('#spec').isVisible())
-  || (await pg.locator('#btn-first').isVisible()), 20000);
-if (!(await pg.locator('#spec').isVisible())) {
-  await pg.locator('#btn-first').click({ timeout: 15000 }).catch(() => {});
-}
+  || (await pg.locator('#btn-first').isVisible()) || (await pg.locator('#btn-new').isVisible()), 20000);
+const railBefore = await pg.locator('#proj-list .proj-row').count();
+await pg.click('#btn-new');
+await until(async () => (await pg.locator('#proj-list .proj-row').count()) > railBefore, 20000);
 await pg.waitForSelector('#spec:not([hidden])', { timeout: 20000 });
-await pg.fill('#proj-title', 'lib-check ' + STAMP);
-await pg.waitForTimeout(900);              // the autosave is a network round trip
+/* The title saves itself on a debounce, and the field is painted from the saved
+ * row: a repaint that lands between the typing and the write puts "untitled job"
+ * back, the write then stores the old name, and the suite carries on working on
+ * a document it never named — only the guest at the end noticed. Type it, ask
+ * the database, and type it again if the row does not carry it. */
+const CHECK = 'lib-check ' + STAMP;
+/* Typed once. Filling again from inside the poll would restart the save's
+ * debounce on every pass and the write could never fire — the suite has to wait
+ * for the timer, not race it. */
+await pg.fill('#proj-title', CHECK);
+ok(await until(() => pg.evaluate(async (t) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listProjects();
+  return rows.some((r) => r.title === t);
+}, CHECK).catch(() => false), 25000), 'the check has the name this run gave it');
+ok(((await pg.inputValue('#proj-title').catch(() => '')) || '') === CHECK,
+  'and the field shows the same name');
 
 /* the sheet's standards arrive on their own round trip after the check opens;
  * counting before they land makes the arithmetic below compare against zero and
@@ -160,14 +177,42 @@ ok(await until(async () => !(await pg.locator('#lib-none').isHidden())
 /* ── a standard is kept ─────────────────────────────────────────── */
 await pg.click('#lib-new');
 ok(await pg.locator('#lib-edit').isVisible(), 'a new standard gets a form');
-await pg.fill('#lib-title', TITLE);
-await pg.selectOption('#lib-kind', 'law');
-await pg.fill('#lib-text', LAW);
-ok((await pg.textContent('#lib-chars')).includes(String(LAW.length.toLocaleString('en')),
-  ), 'the form shows how much text it is (' + await pg.textContent('#lib-chars') + ')');
+/* The form is painted by the drawer, and the drawer repaints on its own round
+ * trip (opening it loads the library). A repaint between two fills wipes the
+ * first one, which read as "the form shows no text yet" and then as a save that
+ * stored an empty standard. Write, confirm the form still holds what was
+ * written, and write again if it does not. */
+const fillForm = async () => {
+  await pg.fill('#lib-title', TITLE);
+  await pg.selectOption('#lib-kind', 'law');
+  await pg.fill('#lib-text', LAW);
+};
+await until(async () => {
+  await fillForm();
+  const chars = (await pg.textContent('#lib-chars').catch(() => '')) || '';
+  return chars.includes(String(LAW.length.toLocaleString('en')));
+}, 20000);
+await fillForm();
+ok(((await pg.textContent('#lib-chars')) || '').includes(String(LAW.length.toLocaleString('en'))),
+  'the form shows how much text it is (' + await pg.textContent('#lib-chars') + ')');
+/* The drawer's own save button; pressing save while the form is still being
+ * repainted saves what the repaint left there. The db module is the witness: the
+ * row exists when it exists. */
 await pg.click('#lib-save');
-/* one more than before, and the row is this run's own: a count of the whole
- * library is also a count of everything nine earlier runs left behind */
+const savedStandard = await until(() => pg.evaluate(async (t) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listStandards().catch(() => []);
+  return rows.some((r) => (r.title || '').includes(t));
+}, TITLE).catch(() => false), 25000);
+if (!savedStandard) {
+  /* one retry: the form may have been repainted between the fill and the press */
+  await pg.click('#lib-new').catch(() => {});
+  await until(async () => (await pg.locator('#lib-edit').isVisible()), 10000);
+  await fillForm();
+  await pg.click('#lib-save');
+}
+/* this run's own row, by its title: a count of the whole library is also a count
+ * of everything nine earlier runs left behind */
 ok(await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1, 20000),
   'keeping it puts it in the drawer');
 ok(await pg.locator('#lib-edit').isHidden(), 'the form steps aside for the list');
@@ -377,7 +422,7 @@ gp.on('pageerror', (e) => errors.push('guest pageerror: ' + e.message));
 await gp.goto(link, { waitUntil: 'networkidle' });
 /* the link is a read through the share function, which is its own round trip:
  * reading the title after a pause read an empty field on a loaded machine */
-ok(await until(async () => ((await gp.inputValue('#proj-title').catch(() => '')) || '').includes('lib-check ' + STAMP), 20000),
+ok(await until(async () => ((await gp.inputValue('#proj-title').catch(() => '')) || '').includes(CHECK), 25000),
   'a guest reads the check');
 ok(!(await gp.locator('#btn-from-lib').isVisible()), 'the library is the owner\'s drawer, and the guest has no door to it');
 await gctx.close();
