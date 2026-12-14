@@ -103,7 +103,7 @@ async function call(pathname, { method = 'GET', body, prefer } = {}) {
 }
 
 /* ── the tools ───────────────────────────────────────────────────────── */
-const APPS = 'vn notes · vi funnels · vr requirements · vz dictionary · vd documents · vc compliance · va jobs · vp keys';
+const APPS = 'vn notes · vi funnels · vr requirements · vz dictionary · vd documents · vc compliance · va jobs · vp keys · vf files';
 
 const TOOLS = [
   {
@@ -125,7 +125,7 @@ const TOOLS = [
     name: 'vpl_query',
     description: `Read rows as this person. PostgREST filters, e.g. table "vz_pairs", ` +
       `select "key,value", filter "project_id=eq.<uuid>", order "key.asc", limit 50. ` +
-      `Row-level security decides what is visible. Tables: vn_notes, vi_ideas, vr_items, vz_pairs, ${APPS}.`,
+      `Row-level security decides what is visible. Tables: vn_notes, vi_ideas, vr_items, vz_pairs, vf_nodes, vf_shares, ${APPS}.`,
     inputSchema: {
       type: 'object', required: ['table'],
       properties: {

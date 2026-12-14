@@ -119,7 +119,7 @@ why nothing in the zone's own settings mentioned it.
 **Closed on 27 Nov 2026.** The beacon is off at the account, not in the zone:
 *Analytics → Web Analytics → `terg.hr` → Manage site → Advanced options → JS
 snippet injection → Disable*, then *Caching → Purge Everything* for the pages
-already cached with the tag. Verified on all eight hostnames: no request to
+already cached with the tag. Verified on all nine hostnames: no request to
 `cloudflareinsights`, nothing in the served HTML.
 
 The policy stays as it was. A switch somebody can flip back is not a guarantee,
@@ -129,7 +129,7 @@ back unnoticed.
 
 `csp-check.mjs` proves the policy is *usable*, not merely present: it walks all
 eight — sign in, open, settings, theme, then imports pdf.js and starts its worker
-— and counts the browser's own "Refused to…" lines. **Zero**, in all eight, 128
+— and counts the browser's own "Refused to…" lines. **Zero**, in all nine, 128
 assertions. `door-check.mjs` proves the four refusals and the bound with 26, no
 network at all.
 
@@ -261,7 +261,7 @@ password = the name. Override with `AUTHZ_OWNER` / `AUTHZ_GUEST` / `AUTHZ_THIRD`
 - `door-check.mjs` — 26: the four refusals, the bound, the origin list. The
   count's arithmetic is proved here with a fake cache; the live behaviour is
   proved by the `X-Vpl-Limit` header.
-- `csp-check.mjs` — 128: the header in all eight, and a browser walk under it.
+- `csp-check.mjs` — 128: the header in all nine, and a browser walk under it.
 - `fetch-check.mjs` — 15: the redirect walk, with a recorded `fetch` and no network.
 
 **VC-3 · `/fetch` fetched the redirect target before checking it.** One allowed

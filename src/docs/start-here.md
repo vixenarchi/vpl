@@ -186,7 +186,7 @@ node auth-check.mjs                                 # two tabs, one storage, a r
 ./src/tools/test-settings.sh                            # both, in every app that has them
 ./src/tools/test-settings.sh VPL_PROD=1                 # the same against the deployments
 node chrome-check.mjs                               # bar, name, gear, dock, 49
-./src/tools/test-chrome.sh                              # all eight apps
+./src/tools/test-chrome.sh                              # all nine apps
 VPL_PROD=1 ./src/tools/test-chrome.sh                   # the same against the deployments
 node ux-sniff.mjs                                   # tap targets, tiny type, sideways scroll, 0
 

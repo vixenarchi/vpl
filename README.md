@@ -1,6 +1,6 @@
 # Terg · vpl — vixen productivity lite
 
-**Vixen: eight daily helpers that share one account, one look and one database.**
+**Vixen: nine daily helpers that share one account, one look and one database.**
 Notes, ideas, requirements, a dictionary, documents, compliance, keys, architecture. Nothing to install — Cloudflare serves the pages, Supabase holds the rows.
 
 No framework. No bundler. No build step. No server of ours to keep warm. **Zero euros to try it.**
@@ -26,6 +26,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 | ✅ | **vc** | compliance: rules and proofs in, one verdict per control out | **<https://vc.terg.hr>** |
 | 🔑 | **vp** | a key drawer and credit codes; one credit is one call | **<https://vp.terg.hr>** |
 | 📐 | **va** | architecture: the pile in, a box list out, as text or a drawing | **<https://va.terg.hr>** |
+| 🗂️ | **vf** | files: folders of documents, sketches and zips, shared by link | **<https://vf.terg.hr>** |
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
 
@@ -36,7 +37,7 @@ One account works in all of them. Sign in at any address, open another, and you 
 ## What this is, in one screen
 
 ```text
-src/apps/{vn,vi,vr,vz,vd,vc,vp,va}   one folder per app: html, css, app.js, lib/db.js
+src/apps/{vn,vi,vr,vz,vd,vc,vp,va,vf}   one folder per app: html, css, app.js, lib/db.js
 src/apps/api                          one CORS door to model providers + a search door
 src/packages/shell                    the shared look, settings, rail, dock — copied in by stage
 src/supabase/migrations               72 numbered migrations; the whole schema
@@ -66,7 +67,7 @@ Publish one app: `./src/deploy vn` (Cloudflare Pages, one project per app, one c
 ## Do not trust it — check it
 
 ```bash
-./src/tools/test-all.sh          # 77 groups, ~14 minutes, four lanes
+./src/tools/test-all.sh          # 81 groups, ~16 minutes, four lanes
 ./src/tools/stage.sh --check     # is every app carrying the current shell?
 ./src/tools/secrets-check.sh     # every commit, every file: no key in the history
 ```

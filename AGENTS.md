@@ -1,6 +1,6 @@
 # AGENTS.md — read this before you touch anything
 
-`vpl` is "vixen productivity lite": **eight small web apps** that share one look
+`vpl` is "vixen productivity lite": **nine small web apps** that share one look
 and one signed-in person. Notes, ideas, requirements, a dictionary, documents,
 compliance, keys and codes, architecture. One repository, one database, one
 static deploy per app, **no framework, no bundler, no build step, no server of
@@ -33,7 +33,7 @@ The gate needs two test accounts of your own project, in `~/.config/vpl/test.env
 
 ## Before you start
 
-1. `./src/tools/stage.sh --check` — eight apps hold a **copy** of `src/packages/shell`.
+1. `./src/tools/stage.sh --check` — nine apps hold a **copy** of `src/packages/shell`.
    If it prints stale, the app you are about to fix is not the app you are
    reading. The gate runs this first, for the same reason.
 2. `./src/tools/map.sh` — which tables, which port, which suite. Generated from the

@@ -122,7 +122,7 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
 ## People, and what they may see
 
 - **The person belongs to the suite, not to an app.** Name, password, delete:
-  the `you` tab is in all eight; only `vn` offers delete-account. → `settings-check`
+  the `you` tab is in all nine; only `vn` offers delete-account. → `settings-check`
 - **A tab that cannot do what it says is worse than a tab that is not there.**
   → `settings-check`
 - **A capability that can be listed is not a capability.** A share code is handed

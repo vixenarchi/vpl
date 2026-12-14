@@ -41,8 +41,8 @@ const check = (ok, label, extra = '') => {
 };
 const near = (a, b, tol = 3) => Math.abs(a - b) <= tol;
 
-/* vn calls its rail a list; every other app calls it projects */
-const RAIL = APP === 'vn' ? '#list' : '#projects';
+/* vn and vf call their rail a list; every other app calls it projects */
+const RAIL = (APP === 'vn' || APP === 'vf') ? '#list' : '#projects';
 
 const br = await chromium.launch();
 const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });

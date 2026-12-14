@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vf · files</title>
+<meta name="description" content="vixen productivity lite — light files.">
+<link rel="icon" href="icons/f.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1f1d1a">
+
+<!-- the shell: palette, type scale, page foundation. Copied into vendor/ by
+     ./stage, so this app ships with its own copy of the shared look. -->
+<link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="style.css">
+
+<!-- The saved theme is applied before first paint so nothing flashes. -->
+<script src="vendor/theme.js"></script>
+</head>
+<body>
+
+<!-- ── gate: sign in ─────────────────────────────────────────────── -->
+<section id="gate" class="gate" hidden>
+  <button id="gate-theme" class="corner-theme" type="button" aria-label="light or dark">◐</button>
+  <form id="gate-form" class="gate-form">
+    <div class="gate-brand">
+      <span class="gate-mark" aria-hidden="true">v</span>
+      <h1>vf</h1>
+      <span class="gate-sub">vixen files</span>
+    </div>
+    <label for="email">e-mail or username</label>
+    <input id="email" type="text" autocomplete="username" spellcheck="false"
+           autocapitalize="none" autocorrect="off"
+           placeholder="you@example.com or username">
+    <label for="pass">password</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <p id="gate-msg" class="gate-msg" aria-live="polite"></p>
+    <div class="confirm-row">
+      <button id="btn-register" class="ghost" type="button">create account</button>
+      <button id="btn-login" class="primary" type="submit">sign in</button>
+    </div>
+    <button id="btn-google" type="button" class="google">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path fill="#4285F4" d="M23 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h6.2c-.3 1.4-1.1 2.6-2.4 3.4v2.8h3.9c2.3-2.1 3.3-5.2 3.3-8.3z"/>
+        <path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-2.8c-1.1.7-2.5 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3C3.4 21.5 7.4 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.4 14.6c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2v-3H1.4C.5 8.9 0 10.4 0 12s.5 3.1 1.4 4.4l4-2.6z"/>
+        <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.4 0 3.4 2.5 1.4 6.2l4 3C6.3 6.4 8.9 4.8 12 4.8z"/>
+      </svg>
+      continue with Google
+    </button>
+    <p class="gate-fine">one account for the whole suite</p>
+  </form>
+</section>
+
+<!-- ── app ───────────────────────────────────────────────────────── -->
+<div id="app" class="app" hidden>
+
+  <header class="bar">
+    <button id="btn-projects" class="icon" type="button" title="the folders" aria-label="the folders">☰</button>
+    <a class="brand" href="#/" title="vf · files">
+      <span class="brand-mark" aria-hidden="true">vf</span>
+      <span class="brand-word">files</span>
+    </a>
+    <button id="btn-new" class="icon" type="button" title="new folder (Alt+N)" aria-label="new folder (Alt+N)">＋</button>
+    <span class="grow"></span>
+    <span id="who" class="who"></span>
+    <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
+    <button id="btn-out" class="ghost" type="button" title="sign out">out</button>
+  </header>
+
+  <div class="workspace">
+
+    <!-- folders only. A file belongs in the pane on the right, because that is
+         where its bytes are; putting it here too would make the rail a second
+         way to do the same thing. -->
+    <nav id="list" class="list" aria-label="folders">
+      <div class="list-head">
+        <input id="q" type="search" placeholder="filter… (Ctrl+K)" aria-label="filter folders">
+        <button id="btn-bin" class="job-bin" type="button" aria-pressed="false"
+                title="the recycle bin of files"><span class="bin-mark" aria-hidden="true">🗑️</span><span class="bin-word">files</span><span id="bin-count"></span></button>
+      </div>
+
+      <div id="trash-banner" class="trash-banner" hidden>
+        <span class="trash-banner-title">recycle bin</span>
+        <span id="trash-banner-note" class="trash-banner-note">nothing in it</span>
+        <button id="btn-bin-empty" class="bin-empty" type="button" hidden>empty all</button>
+      </div>
+
+      <ul id="list-items" class="list-items" role="tree"></ul>
+      <p id="list-empty" class="list-empty" hidden>no folders yet.</p>
+    </nav>
+
+    <!-- the folder that is open: what is in it, and the way bytes come in -->
+    <main id="main" class="main">
+
+      <section id="view-none" class="placeholder">
+        <p>no folder open.</p>
+        <p class="muted">press ＋ to make one, or pick one on the left</p>
+      </section>
+
+      <section id="view-dir" class="dir" hidden>
+        <div class="dir-bar">
+          <div class="dir-meta">
+            <span id="dir-path" class="dir-path"></span>
+            <span id="dir-count" class="dir-count"></span>
+          </div>
+          <div class="dir-actions">
+            <button id="btn-upload" class="primary" type="button"
+                    title="upload files here (or drop them anywhere on this pane)">⇧ upload</button>
+            <input id="file-input" type="file" multiple hidden>
+            <button id="btn-subdir" class="ghost" type="button"
+                    title="a folder inside this one (Ctrl+Enter)">↳ folder</button>
+            <button id="btn-share" class="ghost" type="button"
+                    title="share this folder and everything under it">⇗ share</button>
+            <button id="btn-del" class="ghost danger" type="button">delete</button>
+          </div>
+        </div>
+
+        <input id="dir-title" class="title" type="text" placeholder="untitled folder"
+               aria-label="folder name" autocomplete="off">
+        <p id="dir-msg" class="dir-msg" aria-live="polite"></p>
+
+        <!-- drop anywhere here: the whole pane is the target, not a band at the top -->
+        <ul id="dir-items" class="dir-items" aria-label="what is in this folder"></ul>
+        <p id="dir-empty" class="dir-empty" hidden>this folder is empty — upload something, or make a folder.</p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<dialog id="share" class="dialog share-dialog">
+  <button id="share-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2>share <span id="share-for" class="share-for"></span></h2>
+  <p class="muted share-scope">one link covers this folder and every folder and file under it.</p>
+
+  <section class="share-section">
+    <label class="share-toggle">
+      <input id="share-public" type="checkbox">
+      <span>share a <strong>link</strong> — anyone who has it can download</span>
+    </label>
+    <p class="muted share-hint">no account, no address. a link is the flexible way;
+      a person is the one you can take back.</p>
+    <div id="share-link-row" class="share-link-row" hidden>
+      <input id="share-link" class="share-link" readonly dir="ltr" aria-label="public link">
+      <button id="share-copy" class="ghost">copy the link</button>
+      <button id="share-renew" class="ghost" title="replace the link; the old one stops working">new link</button>
+      <p class="muted share-hint">download only · no sign-in needed · switch it off and the link dies</p>
+    </div>
+  </section>
+
+  <section class="share-section">
+    <h3>people</h3>
+    <form id="share-add" class="share-add">
+      <input id="share-email" type="text" inputmode="email" spellcheck="false"
+             autocapitalize="off" autocomplete="off" list="share-people"
+             aria-label="a person's email"
+             placeholder="their email">
+      <datalist id="share-people"></datalist>
+      <select id="share-role" aria-label="permission">
+        <option value="view">can download</option>
+        <option value="edit">can add and change</option>
+      </select>
+      <button class="primary" type="submit">add</button>
+    </form>
+    <p id="share-who-hint" class="share-who-hint" aria-live="polite" hidden></p>
+    <ul id="share-list" class="share-list"></ul>
+    <p id="share-msg" class="share-msg" aria-live="polite"></p>
+  </section>
+
+  <div class="confirm-row">
+    <button id="share-copy-msg" class="ghost" type="button"
+            title="a short message to paste into a chat">copy a message</button>
+    <span class="foot-gap"></span>
+    <button id="share-cancel" class="ghost" type="button">cancel</button>
+    <button id="share-close" class="primary" type="button">done</button>
+  </div>
+</dialog>
+
+<!-- out of the bin for good -->
+<dialog id="purge" class="dialog purge-dialog">
+  <button id="purge-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2 id="purge-title">delete for good?</h2>
+  <p id="purge-text" class="muted"></p>
+  <div class="confirm-row">
+    <button id="purge-cancel" class="ghost" type="button">keep it</button>
+    <button id="purge-go" class="danger" type="button">delete for good</button>
+  </div>
+</dialog>
+
+<!-- keyboard shortcuts -->
+<dialog id="help" class="dialog help-dialog">
+  <h2>keyboard</h2>
+  <dl class="keys">
+    <dt><kbd>Alt</kbd>+<kbd>N</kbd></dt><dd>new folder</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>Enter</kbd></dt><dd>a folder inside this one</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>\</kbd></dt><dd>show or hide the folders</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>K</kbd></dt><dd>filter folders</dd>
+    <dt><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></dt><dd>previous / next folder</dd>
+    <dt>drop files</dt><dd>anywhere on the pane — they land in the open folder</dd>
+    <dt>drag a folder</dt><dd>drop on another to nest it · on the bin to delete, or on the bin while in it to restore</dd>
+    <dt><kbd>Esc</kbd></dt><dd>close this</dd>
+    <dt><kbd>Ctrl</kbd>+<kbd>/</kbd></dt><dd>this list</dd>
+  </dl>
+  <div class="confirm-row">
+    <button id="help-close" class="primary">close</button>
+  </div>
+</dialog>
+
+<!-- the public reader: no sign-in, no tree, no upload -->
+<div id="reader" class="reader" hidden>
+  <header class="reader-head">
+    <span class="reader-brand">vpl · shared</span>
+    <span id="reader-role" class="reader-badge">download only</span>
+    <button id="reader-theme" class="icon reader-theme" type="button"
+            title="light or dark" aria-label="light or dark">◐</button>
+    <a id="reader-home" class="reader-home" href="#/" hidden>my files</a>
+  </header>
+  <div class="reader-body">
+    <nav id="reader-nav" class="reader-nav" aria-label="folders"></nav>
+    <article class="reader-page">
+      <h1 id="reader-title" class="reader-title"></h1>
+      <p id="reader-note" class="muted"></p>
+      <ul id="reader-items" class="dir-items"></ul>
+      <p id="reader-empty" class="dir-empty" hidden>nothing in this folder.</p>
+    </article>
+  </div>
+</div>
+
+<script src="config.local.js"></script>
+<script type="module" src="app.js"></script>
+  <!-- settings: one component, the same in every app (vendor/settings.js) -->
+  <dialog id="ai-dialog" class="dialog"></dialog>
+</body>
+</html>

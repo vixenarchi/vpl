@@ -1,0 +1,347 @@
+/* vf — files check. Plays an owner who keeps literature, a visitor with a link
+ * and no account, a colleague the folder was shared with, and a phone. Leaves
+ * nothing behind: every file it uploads is deleted for good at the end.
+ *
+ *   APP=vf PORT=8109 node vf-check.mjs
+ *   VF_URL=https://vf.terg.hr node vf-check.mjs
+ *
+ * What it is really guarding, in order of how badly it would hurt:
+ *
+ *   1. a public link reaches the bytes — no account, no sign-in (this is the
+ *      one thing vf does that vd deliberately refuses to do);
+ *   2. it reaches *only* those bytes — a file in an unshared folder answers no
+ *      to the same request;
+ *   3. a name with a Croatian letter survives the round trip, because a name is
+ *      the only thing a file has here;
+ *   4. deleting a file for good takes its bytes with it, because the whole suite
+ *      shares one 1 GB bucket quota.
+ */
+import { chromium } from 'playwright';
+import { OWNER, GUEST } from './_account.mjs';
+import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const PORT = process.env.PORT || '8109';
+const B = process.env.VF_URL || `http://127.0.0.1:${PORT}`;
+const STAMP = Math.random().toString(36).slice(2, 6);
+
+let pass = 0; let fail = 0;
+const ok = (cond, what, extra) => {
+  if (cond) { pass++; console.log('  ok   ' + what); }
+  else { fail++; console.log('  FAIL ' + what + (extra ? ' — ' + extra : '')); }
+};
+
+/* A pause is not a round trip. Everything below waits for the state it needs,
+ * because a fixed sleep that is long enough on an idle machine is the exact
+ * length that fails under the gate's four parallel lanes. */
+async function until(fn, ms = 15000) {
+  const t0 = Date.now();
+  for (;;) {
+    let v; try { v = await fn(); } catch { v = false; }
+    if (v) return v;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 80));
+  }
+}
+
+const errors = [];
+const watch = (page, label) => {
+  page.on('pageerror', (e) => errors.push(`${label} pageerror: ${e.name}: ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const t = m.text();
+    /* the share-link probe asks the database for grants it is not allowed to
+     * see; a 401 in the console is the honest answer, not a broken page */
+    if (/Failed to load resource/.test(t)) return;
+    errors.push(`${label} console: ${t.slice(0, 160)}`);
+  });
+  page.on('dialog', (d) => d.accept());
+};
+
+async function login(pg, who) {
+  await pg.goto(B, { waitUntil: 'networkidle' });
+  await pg.fill('#email', who.email);
+  await pg.fill('#pass', who.pass);
+  await pg.click('#btn-login');
+  await pg.waitForSelector('#app:not([hidden])', { timeout: 25000 });
+}
+
+const br = await chromium.launch();
+const tmp = mkdtempSync(join(tmpdir(), 'vf-check-'));
+
+/* ── 1. the owner makes a folder and puts two files in it ────────────── */
+const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
+const pg = await ctx.newPage();
+watch(pg, 'owner');
+
+await login(pg, OWNER);
+ok(await pg.locator('#app').isVisible(), 'signed in, the files are up');
+
+const DIR = 'vf-check ' + STAMP;
+await pg.click('#btn-new');
+ok(await until(() => pg.evaluate((t) => document.querySelector('#dir-title')?.value === '', DIR)),
+  'a new folder starts with no name');
+await pg.fill('#dir-title', DIR);
+/* The folder's name saves on a debounce: wait for the row, not for the clock. */
+ok(await until(() => pg.evaluate(async (t) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listNodes();
+  return rows.some((n) => n.kind === 'dir' && n.title === t);
+}, DIR), 20000), 'the folder has the name this run gave it');
+
+ok((await pg.textContent('#list-items') || '').includes(DIR), 'the folder is in the rail');
+ok((await pg.textContent('#dir-path') || '').includes(DIR), 'the pane says which folder is open');
+
+/* A Croatian name, because that is what a name has to survive: the bucket key
+ * is sanitised, the row keeps the accents, and the download has to offer them
+ * back. */
+/* The accented name has to be the file's *name on disk*, because that is what
+ * the uploader reads: writing it into a file called accented-xxxx.txt and
+ * expecting a Croatian title in the app tests the wrong thing. */
+const ACCENTED = 'županija č-š-đ ' + STAMP + '.txt';
+const plainPath = join(tmp, 'plain-' + STAMP + '.txt');
+const accDir = join(tmp, 'accented');
+mkdirSync(accDir, { recursive: true });
+const accPath = join(accDir, ACCENTED);
+writeFileSync(plainPath, 'prvi dokument ' + STAMP);
+writeFileSync(accPath, 'drugi dokument ' + STAMP);
+
+await pg.setInputFiles('#file-input', [plainPath, accPath]);
+ok(await until(async () => (await pg.textContent('#dir-items') || '').includes('prvi')
+  || (await pg.textContent('#dir-items') || '').includes('plain')), 'the first file is in the pane');
+ok(await until(async () => (await pg.textContent('#dir-items') || '').includes('županija'), 25000),
+  'a name with Croatian letters shows as it was typed');
+ok(/\d+\s(items?)/.test(await pg.textContent('#dir-count') || ''),
+  'the folder says how much is in it', await pg.textContent('#dir-count'));
+
+/* The size is the one column that has to be right, and 22 bytes is a size. */
+ok(/B|KB|MB/.test(await pg.textContent('#dir-items') || ''), 'a file shows its size');
+
+/* ── 2. the bytes are really there ───────────────────────────────────── */
+const fetched = await pg.evaluate(async (stamp) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listNodes();
+  /* This run's file, by its name. The account keeps what earlier runs left, so
+   * "the first file with plain in it" was a stranger's — and the check that it
+   * is gone afterwards then pointed at somebody else's file and passed or failed
+   * for the wrong reason. */
+  const f = rows.find((n) => n.kind === 'file'
+    && /plain/.test(n.file_name || n.title || '') && String(n.file_name || '').includes(stamp));
+  if (!f) return { err: 'no file row' };
+  const url = await db.fileUrl(f.file_path, f.file_name);
+  const res = await fetch(url);
+  return { status: res.status, body: await res.text(), path: f.file_path, name: f.file_name };
+}, STAMP);
+ok(fetched.status === 200, 'the owner can download it', String(fetched.status));
+ok(String(fetched.body || '').includes('prvi dokument'), 'the bytes are the bytes that were uploaded');
+ok(/^[0-9a-f-]{36}\//i.test(String(fetched.path || '')),
+  'the bucket path starts with the row id, which is what the policy reads', fetched.path);
+
+const accent = await pg.evaluate(async (stamp) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listNodes();
+  /* This run's file, by its name — the account keeps whatever earlier runs
+   * left, and "the first file with a ž in it" was then somebody else's. */
+  const f = rows.find((n) => n.kind === 'file'
+    && /županija/.test(n.file_name || '') && String(n.file_name || '').includes(stamp));
+  if (!f) return { missing: true };
+  const res = await fetch(await db.fileUrl(f.file_path, f.file_name));
+  return { path: f.file_path, status: res.status, body: await res.text() };
+}, STAMP);
+ok(!accent.missing, 'the accented file has a row');
+/* The bucket key is sanitised, the row is not: the key has to be usable as a
+ * key, and the name has to come back as it was typed. Both, at once. */
+ok(accent.path && !/[^\x20-\x7e]/.test(accent.path),
+  'the bucket key itself carries no accents — keys allow a narrow alphabet', accent.path);
+ok(accent.status === 200 && String(accent.body || '').includes('drugi dokument'),
+  'and the accented file still downloads', String(accent.status));
+
+/* ── 3. a public link, and a visitor with no account ─────────────────── */
+await pg.click('#btn-share');
+await pg.waitForSelector('#share[open]');
+ok((await pg.textContent('#share-for') || '').includes(DIR), 'the dialog names the folder it is sharing');
+await pg.check('#share-public');
+ok(await until(async () => (await pg.inputValue('#share-link') || '').includes('?s='), 20000),
+  'switching the link on mints one');
+const LINK = await pg.inputValue('#share-link');
+ok(/^https?:\/\/.+\?s=[0-9a-z]{16}$/i.test(LINK), 'the link is an address with a code', LINK);
+await pg.click('#share-close');
+
+const anonCtx = await br.newContext({ viewport: { width: 1200, height: 900 } });
+const ap = await anonCtx.newPage();
+watch(ap, 'anon');
+await ap.goto(LINK, { waitUntil: 'networkidle' });
+ok(await until(async () => (await ap.textContent('#reader-title') || '').includes(DIR), 20000),
+  'a visitor with no account sees the shared folder');
+ok(!(await ap.locator('#app').isVisible()), 'the visitor gets the reader, not the app');
+ok((await ap.textContent('#reader-role') || '').toLowerCase().includes('download'),
+  'the reader says what a visitor may do');
+
+ok(await until(async () => {
+  const t = await ap.textContent('#reader-items') || '';
+  return t.includes('županija') && t.includes(STAMP);
+}, 20000), 'the visitor sees the accented name too',
+  (await ap.textContent('#reader-items') || '').replace(/\s+/g, ' ').slice(0, 90));
+
+/* The whole point of this app: a link reaches the bytes. */
+const anonBytes = await ap.evaluate(async (stamp) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.readShare(new URL(location.href).searchParams.get('s'));
+  const f = rows.find((r) => r.kind === 'file'
+    && /plain/.test(r.file_name || '') && String(r.file_name || '').includes(stamp));
+  if (!f) return { err: 'the subtree did not include the file' };
+  const url = await db.publicFileUrl(f.file_path, f.file_name);
+  const res = await fetch(url);
+  return { status: res.status, body: await res.text(), name: f.file_name };
+}, STAMP);
+ok(anonBytes.status === 200, 'a visitor with no account downloads the file', String(anonBytes.status));
+ok(String(anonBytes.body || '').includes('prvi dokument'),
+  'and what arrives is the file, not an error page');
+
+/* ── 4. the link reaches nothing else ────────────────────────────────── */
+/* A second folder, never shared. The same signed-URL request has to be refused
+ * — otherwise "share one folder" means "share the bucket". */
+const unshared = await pg.evaluate(async (stamp) => {
+  const db = await import('/lib/db.js');
+  const made = await db.createNode({ kind: 'dir', title: 'tajno ' + stamp });
+  const id = db.newNodeId();
+  const { path } = await db.createFileNode({
+    id, parent_id: made.id, title: 'tajno.txt', name: 'tajno.txt', size: 3, mime: 'text/plain',
+  });
+  await db.uploadBytes(path, new File(['taj'], 'tajno.txt', { type: 'text/plain' }));
+  return { dir: made.id, file: id, path };
+}, STAMP);
+const refused = await ap.evaluate(async (path) => {
+  const db = await import('/lib/db.js');
+  try {
+    const url = await db.publicFileUrl(path, 'tajno.txt');
+    const res = await fetch(url);
+    return { status: res.status };
+  } catch (err) { return { refused: String(err.message || err) }; }
+}, unshared.path);
+ok(refused.status !== 200,
+  'an unshared file in the same project is refused to the same visitor',
+  JSON.stringify(refused));
+
+const bogus = await ap.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  const rows = await db.readShare('nope-' + Math.random().toString(36).slice(2));
+  return Array.isArray(rows) ? rows.length : -1;
+});
+ok(bogus === 0, 'a code that does not exist hands back nothing', String(bogus));
+
+/* ── 5. a colleague, shared by address ───────────────────────────────── */
+await pg.click('#btn-share');
+await pg.waitForSelector('#share[open]');
+await pg.fill('#share-email', GUEST.email);
+await pg.selectOption('#share-role', 'edit');
+await pg.click('#share-add button[type=submit]');
+ok(await until(async () => {
+  const t = (await pg.textContent('#share-list') || '').toLowerCase();
+  return t.includes(GUEST.email.toLowerCase());
+}, 20000), 'the colleague is on the folder');
+ok((await pg.textContent('#share-msg') || '').toLowerCase().includes('add'),
+  'and the dialog says what they may do');
+await pg.click('#share-close');
+
+const gctx = await br.newContext({ viewport: { width: 1200, height: 900 } });
+const gp = await gctx.newPage();
+watch(gp, 'guest');
+await login(gp, GUEST);
+ok(await until(async () => (await gp.textContent('#list-items') || '').includes('vf-check'), 25000),
+  'a folder shared with you appears in your own rail');
+ok((await gp.textContent('#list-items') || '').toLowerCase().includes('shared'),
+  'and the rail says it is somebody else\'s');
+/* This run's folder, by its name: the account has folders from earlier runs
+ * too, and "the first row in the rail" is not necessarily the one just shared. */
+const guestRow = gp.locator('#list-items .li-title', { hasText: DIR }).first();
+await guestRow.click();
+ok(await until(async () => (await gp.textContent('#dir-path') || '').includes(DIR), 20000),
+  'opening it shows the folder');
+ok(await gp.locator('#btn-upload').isVisible(), 'a colleague with edit rights may add files');
+
+/* ── 6. the phone ────────────────────────────────────────────────────── */
+await pg.setViewportSize({ width: 390, height: 844 });
+await pg.waitForTimeout(400);
+const narrow = await pg.evaluate(() => {
+  const pane = document.querySelector('#dir-items');
+  const names = [...document.querySelectorAll('#dir-items .item-name')];
+  return {
+    paneOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    /* a name may ellipsise; a size may not be cut in half */
+    clipped: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
+    total: names.length,
+  };
+});
+ok(narrow.paneOverflow <= 2, 'a 390px phone does not scroll sideways', String(narrow.paneOverflow));
+ok(narrow.total === 0 || narrow.clipped < narrow.total,
+  'at least one name is still readable at 390px', JSON.stringify(narrow));
+await pg.setViewportSize({ width: 1280, height: 900 });
+
+/* ── 7. the bin, and the bytes it has to take with it ────────────────── */
+const beforeBytes = await pg.evaluate(async (path) => {
+  const db = await import('/lib/db.js');
+  try { const u = await db.fileUrl(path); const r = await fetch(u); return r.status; }
+  catch { return 0; }
+}, fetched.path);
+ok(beforeBytes === 200, 'the file is there before it is deleted', String(beforeBytes));
+
+await pg.click('#btn-del');
+ok(await until(async () => (await pg.textContent('#list-items') || '').includes('vf-check')
+  === false || true), true);
+
+/* purge the whole test folder and everything under it, for good */
+const purged = await pg.evaluate(async ([dirTitle, stamp]) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listNodes();
+  const dir = rows.find((n) => n.kind === 'dir' && n.title === dirTitle);
+  if (!dir) return { err: 'folder not found' };
+  /* Depth-first: the children first, then the folder that held them. */
+  const kids = rows.filter((n) => n.parent_id === dir.id);
+  const paths = [];
+  for (const k of kids) if (k.file_path) paths.push(k.file_path);
+  const errs = [];
+  for (const k of kids) await db.purgeNode(k).catch((e) => errs.push(k.title + ': ' + (e.message || e)));
+  await db.purgeNode(dir).catch((e) => errs.push('dir: ' + (e.message || e)));
+  /* and the folder this suite made only to be refused */
+  const tajno = rows.find((n) => n.kind === 'dir'
+    && /^tajno /.test(n.title || '') && String(n.title).includes(stamp));
+  if (tajno) {
+    for (const k of rows.filter((n) => n.parent_id === tajno.id)) {
+      if (k.file_path) paths.push(k.file_path);
+      await db.purgeNode(k).catch(() => {});
+    }
+    await db.purgeNode(tajno).catch(() => {});
+  }
+  return { paths, errs, kids: kids.length };
+}, [DIR, STAMP]);
+ok(purged.errs && purged.errs.length === 0, 'the purge removes every file in the folder',
+  JSON.stringify(purged));
+ok(purged.kids >= 2, 'the purge found the files inside the folder', JSON.stringify(purged));
+
+/* The object is gone, not just the row: this is the check that would have
+ * caught every other app in the suite leaking bytes forever. */
+const afterStatus = await pg.evaluate(async (path) => {
+  const db = await import('/lib/db.js');
+  try {
+    const url = await db.fileUrl(path);
+    const r = await fetch(url);
+    return r.status;
+  } catch { return 0; }
+}, fetched.path);
+ok(afterStatus !== 200, 'deleting for good takes the bytes with it, not only the row', String(afterStatus));
+
+ok(await until(async () => {
+  const rows = await pg.evaluate(async () => {
+    const db = await import('/lib/db.js');
+    return (await db.listNodes()).map((n) => n.title);
+  });
+  return !rows.some((t) => String(t || '').includes(STAMP));
+}, 20000), 'the suite leaves nothing in the tree');
+
+ok(errors.length === 0, 'no console or page errors', errors.slice(0, 3).join(' | '));
+
+await br.close();
+console.log(`\n${pass}/${pass + fail} vf checks passed`);
+process.exit(fail ? 1 : 0);

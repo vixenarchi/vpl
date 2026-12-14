@@ -15,7 +15,7 @@ Everything here was checked by a command on the date above.
   addresses. Free plan.
 - **Supabase** — project **vixen**, `ebhrjstllsazywbxnbqt`, West Europe (London).
   Postgres, row level security, auth and storage. Free plan.
-- **GitHub** — `vixenarchi/vpl` (public, the eight apps and the migrations),
+- **GitHub** — `vixenarchi/vpl` (public, the nine apps and the migrations),
   `vixenarchi/w3` (private, the front door's source), `vixenarchi/terg` (private,
   the editor's copy — see §6).
 

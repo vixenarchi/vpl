@@ -18,11 +18,11 @@ PORT=8104 ./src/serve vd              # no-store headers; stage.sh runs for you
 ```
 
 Ports are `vn 8102`, `vi 8100`, `vr 8101`, `vz 8103`, `vd 8104`, `vc 8105`,
-`vp 8106`, `va 8107`. The app needs `src/apps/vd/config.local.js` (copy
+`vp 8106`, `va 8107`, `vf 8109`. The app needs `src/apps/vd/config.local.js` (copy
 `config.example.js`) with the Supabase URL and anon key. Without it the page
 loads and the gate says so.
 
-## Change the shared look and get it into all eight apps
+## Change the shared look and get it into all nine apps
 
 ```bash
 $EDITOR src/packages/shell/tokens.css
@@ -30,7 +30,7 @@ for a in vn vi vr vz vd vc vp va; do ./src/tools/stage.sh "$a"; done
 ./src/tools/stage.sh --check                       # must print "carries the current shell"
 ```
 
-`stage.sh --check` is the whole point: without it, eight apps keep a copy of the
+`stage.sh --check` is the whole point: without it, nine apps keep a copy of the
 old look and every suite judges the old look and passes.
 
 ## Add a table to an app

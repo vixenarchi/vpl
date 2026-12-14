@@ -154,6 +154,19 @@ const MAP = {
     },
     mode: 'engine',
   },
+  vf: {
+    row: '#list-items li', live: '#list-items li', binRow: '.trash-mode li',
+    btn: '#btn-bin', banner: '#trash-banner-note', count: '#bin-count',
+    del: '#btn-del', restore: '.row-restore', purge: '.row-purge',
+    hash: '#/d/',
+    make: async (pg, text) => {
+      await pg.click('#btn-new');
+      await pg.waitForTimeout(1200);
+      await pg.fill('#dir-title', text);
+      await pg.waitForTimeout(1400);
+    },
+    mode: 'files',
+  },
   vn: {
     row: '#list-items li', live: '#list-items li', binRow: '.trash-mode li',
     btn: '#btn-bin', banner: '#trash-banner-note', count: '#bin-count',
@@ -254,7 +267,9 @@ async function openRow(rowSel) {
   const mine = pg.locator(rowSel).filter({ hasText: TEXT }).first();
   const id = await mine.locator('button[data-id]').first()
     .getAttribute('data-id').catch(() => null);
-  if (id) await pg.evaluate((i) => { location.hash = '#/n/' + i; }, id);
+  /* every app has its own address for "the open thing" — vn's is #/n/<id>,
+   * vf's is #/d/<id> — and a row can be a folder, a filter or a repaint away */
+  if (id) await pg.evaluate(([prefix, i]) => { location.hash = prefix + i; }, [spec.hash || '#/n/', id]);
   else await mine.click();
   await pg.waitForTimeout(1000);
 }

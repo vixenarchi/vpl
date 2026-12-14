@@ -13,7 +13,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 PROD=${VPL_PROD:-0}
-PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 www=8108)
+PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 www=8108 vf=8109)
 declare -A PORT
 for p in "${PORTS[@]}"; do PORT[${p%%=*}]=${p#*=}; done
 
@@ -26,7 +26,7 @@ trap cleanup EXIT
 [ -f "$HOME/.config/vpl/test.env" ] && set -a && . "$HOME/.config/vpl/test.env" && set +a
 
 if [ "$PROD" != "1" ]; then
-  for app in vn vi vr vz vd vc vp va www; do
+  for app in vn vi vr vz vd vc vp va vf www; do
     if ! curl -sf -o /dev/null "http://127.0.0.1:${PORT[$app]}/"; then
       PORT="${PORT[$app]}" OAUTH_PORT=0 ./src/serve "$app" >"/tmp/test-all-$app.log" 2>&1 &
       started+=($!)
@@ -206,7 +206,7 @@ lane shell
 if [ "$PROD" = "1" ]; then
   run "chrome (deployments)" env VPL_PROD=1 ./src/tools/test-chrome.sh
 else
-  run "chrome (all eight)" ./src/tools/test-chrome.sh
+  run "chrome (all nine)" ./src/tools/test-chrome.sh
 fi
 run "settings" ./src/tools/test-settings.sh
 # the one thing in that dialog nobody had tried: a password change that has to
@@ -287,13 +287,17 @@ lane vp
 run "vp · keys & codes" env VP_URL="${VP_URL:-http://127.0.0.1:${PORT[vp]}}" node vp-check.mjs
 lane va
 run "va · desk + drawing + hand-off" node va-check.mjs
-for a in vn vi vr vz vd vc va; do
+# files. The one thing it does that vd deliberately refuses: a public link
+# reaches the bytes, without an account — and reaches nothing else.
+lane vf
+run "vf · files" env VF_URL="${VF_URL:-http://127.0.0.1:${PORT[vf]}}" node vf-check.mjs
+for a in vn vi vr vz vd vc va vf; do
   lane "$a-bin"
   run "${a} · bin" env APP="${a}" PORT="${PORT[$a]}" node bin-check.mjs
 done
 # the rail is where the work is chosen, and its width is the person's: one grip,
 # a remembered width, the arrow keys, and no grip at all on a phone
-for a in vn vi vr vz vd vc va; do
+for a in vn vi vr vz vd vc va vf; do
   lane "$a-rail"
   run "${a} · the rail's edge" env APP="${a}" PORT="${PORT[$a]}" node rail-check.mjs
 done
@@ -349,8 +353,8 @@ run "va · who may queue" env VA_URL="${VA_URL:-http://127.0.0.1:${PORT[va]}}" n
 lane vd
 run "vd · a row is not a field" env VD_URL="${VD_URL:-http://127.0.0.1:${PORT[vd]}}" node owner-guard.mjs
 
-# ── 4. the floor under every control, in all eight ───────────────────
-for app in vn vi vr vz vd vc vp va; do
+# ── 4. the floor under every control, in all nine ────────────────────
+for app in vn vi vr vz vd vc vp va vf; do
   if [ "$PROD" = "1" ]; then
     case "$app" in
       vn) url="${VN_PROD_URL:-https://vpl.pages.dev}" ;;

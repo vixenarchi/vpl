@@ -123,7 +123,7 @@ apps, so the shape became one shape everywhere:
 - **Two bins do not share a glyph.** `vd`, `va`, `vc` keep the rows bin and the
   job bin side by side in the rail's head; without a word two bins are a puzzle.
 - **The chip is the shell's**, in `src/packages/shell/tokens.css` (`.job-bin`,
-  `.bin-word`), so the seven apps agree on its height (`1.9rem`, above the 30 px
+  `.bin-word`), so the apps agree on its height (`1.9rem`, above the 30 px
   tap floor), its fill when open, and its quietness when empty.
 - **A drawer must stop above the dock.** On a phone the left column slides over
   the work, and in `vn` it ran to the bottom of the screen — the bin pinned to

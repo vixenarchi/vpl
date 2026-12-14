@@ -43,7 +43,7 @@ one button that cannot be undone.
 
 The person belongs to the suite, not to an app: a name and a password are auth
 calls against the same user, so they work from whichever app is signed in. That
-is why the tab is in all eight. Deleting the account is different: only vn
+is why the tab is in all nine. Deleting the account is different: only vn
 holds the notes, so only vn can say what would be lost ("this deletes 12 notes
 and 5 shared links, and the account itself") and only vn offers the button.
 
@@ -143,7 +143,7 @@ APP_URL=http://127.0.0.1:8107 APP_NAME=va node auth-check.mjs
 ```
 
 `src/tools/test-settings.sh` runs both against every app that has the dialog, and
-`src/tools/test-chrome.sh` walks the bar, the gear and the dock in all eight
+`src/tools/test-chrome.sh` walks the bar, the gear and the dock in all nine
 (`VPL_PROD=1` for the deployments).
 
 ## The bug the tests found late: a theme that locked the dialog
@@ -178,7 +178,7 @@ There are now three shared pieces of every app, all copies from
   changed, and there is no *use it* button unless an app passes one.
 
 The sign-in is one card in every app too, from one block of CSS, and one
-sentence on all eight gates: **one account for the whole suite**.
+sentence on all nine gates: **one account for the whole suite**.
 
 ## The ◐ in the bar is a shortcut, not a second opinion
 

@@ -1,4 +1,4 @@
-# Current deployment — the eight applications
+# Current deployment — the nine applications
 
 What exists, where it runs, and who provides each piece. Written 30 November 2026
 and checked against the live system that day: the Cloudflare API for every address,
@@ -23,7 +23,7 @@ Nothing is installed for a user, and nothing is installed for a developer beyond
 ## The accounts
 
 - **Cloudflare** (free) — the zone `terg.hr`: DNS, certificates, one Pages
-  project per app (eight) and one more for the relay. The addresses are the one
+  project per app (nine) and one more for the relay. The addresses are the one
   thing the project owns outright.
 - **Supabase** (free) — project **vixen**, `ebhrjstllsazywbxnbqt`, West Europe
   (London). Postgres, row level security, auth, storage.
@@ -116,7 +116,7 @@ the front door's article figures — `article-figures`.
 
 ## The account
 
-One person, one account, eight apps. Email and password, plus Google, which the
+One person, one account, nine apps. Email and password, plus Google, which the
 project has configured; confirmation mail is off. Roles are a row in `user_roles`
 read through `has_role()`: a verified `@terg.hr` address is granted admin by a
 trigger on `auth.users`, and every other editor is written down by name in a
@@ -141,8 +141,8 @@ the order is the history.
 
 ## What is checked
 
-`./src/tools/test-all.sh` — **77 groups** across the eight apps, four lanes,
-about twelve minutes: every app walked like a person, the shared shell in all eight, sharing and
+`./src/tools/test-all.sh` — **81 groups** across the nine apps, four lanes,
+about twelve minutes: every app walked like a person, the shared shell in all nine, sharing and
 authorisation with two roles and a stranger, the relay's door and limits, the
 password change, secrets over every commit, and the public addresses. A group that
 exits `78` counts as skipped, and a skip is not a pass.
@@ -154,7 +154,7 @@ Also `./src/tools/stage.sh --check` (is every app carrying the current shell?) a
 
 No analytics, no beacon, no cookie banner, no third-party script, no font CDN.
 No realtime subscriptions. No server of ours to patch, no queue to drain, no
-cache to warm. Nothing in the eight applications talks to a host other than its
+cache to warm. Nothing in the nine applications talks to a host other than its
 own and the database, and the gate fails if one starts to.
 
 Read next: [`rules.md`](rules.md) for why the code is shaped this way,

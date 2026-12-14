@@ -18,7 +18,7 @@
  * guest gets a fake key, which is enough to prove that the row travels; no model
  * is called.
  *
- *   node account-key-check.mjs                 # all eight
+ *   node account-key-check.mjs                 # all nine
  *   APP=vn PORT=8102 node account-key-check.mjs
  *   VPL_PROD=1 node account-key-check.mjs      # the deployments
  */

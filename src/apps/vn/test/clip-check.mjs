@@ -26,6 +26,7 @@ const APPS = [
   { id: 'vc', port: 8105, list: '.proj-list', row: 'li' },
   { id: 'vp', port: 8106 },
   { id: 'va', port: 8107, list: '.proj-list', row: 'li' },
+  { id: 'vf', port: 8109, list: '#list-items', row: 'li' },
 ];
 
 /* A page with three rows in the list has room, and a squeezed row is invisible.

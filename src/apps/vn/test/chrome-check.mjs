@@ -238,9 +238,11 @@ if (NAME === 'vn' || NAME === 'vi') {
       ok(grown && grown === cards + 1, 'pressing it pins one more idea (' + cards + ' → ' + (grown || cards) + ')');
     }
   }
-} else if (NAME === 'vp') {
-  /* vp has no document: a code, a key and a ledger */
-  ok(useIt === 0, 'vp has nowhere to put words, so it offers no *use it*');
+} else if (NAME === 'vp' || NAME === 'vf') {
+  /* vp has a code, a key and a ledger; vf has a tree of files. Neither has a
+   * document, so the dock may answer but there is nowhere to put the answer —
+   * and a *use it* button that writes nothing is worse than no button. */
+  ok(useIt === 0, NAME + ' has nowhere to put words, so it offers no *use it*');
 } else {
   /* every app with a document offers the same button, and only a press acts */
   ok(useIt === 1, 'the app offers *use it* as a button, not as a habit');

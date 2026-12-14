@@ -199,7 +199,7 @@ next section.
 ## 7. Losing something — the bin
 
 **Every app bins before it destroys**, and the bin is one nullable column:
-`deleted_at`. So "deleted" has exactly one meaning across eight apps, and an
+`deleted_at`. So "deleted" has exactly one meaning across nine apps, and an
 agent can undo its own mistake.
 
 ```bash
@@ -237,7 +237,9 @@ curl -s -X POST "https://<ref>.supabase.co/storage/v1/object/vc-files/<project_i
   -H "content-type: application/pdf" --data-binary @paper.pdf
 ```
 
-- **Buckets** — `vr-files` (2 MB), `vd-files`, `vc-files`, `va-files` (10 MB each).
+- **Buckets** — `vr-files` (2 MB), `vd-files`, `vc-files`, `va-files`, `vf-files`
+  (10 MB each). `vf-files` is the one whose read policy also answers `anon`, so a
+  public link can reach the bytes; every other bucket is signed-in only.
 - **The path is `<project_id>/<file>`.** A path that starts with your user id is refused; that was measured, not assumed.
 - **The row keeps** `file_path`, `file_name`, `file_size`, `file_mime`. A path without a row is an orphan file; a row without a path is an empty slot.
 - **Reads go through the row**, not the bucket: the storage policies ask whether the person can read the artifact or output the file belongs to.
