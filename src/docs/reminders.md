@@ -9,7 +9,7 @@ bites on this machine, and what to run when there are only ten minutes.
 | what | where |
 | --- | --- |
 | test accounts | `~/.config/vpl/test.env` — `VPL_EMAIL`, `VPL_PASS`, `VPL_GUEST_EMAIL`, `VPL_GUEST_PASS` |
-| agent's own account, model key, mail | `~/.config/vpl/agent.env` |
+| agent's own account, model key, mail | `~/.config/vpl/agent.env` (the `vp_` slip in it **runs out** — see `src/docs/vp.md`) |
 | tokens and model keys collected over time | `~/.config/vpl/accounts.md` |
 | API token cache (0600) | `~/.config/vpl/api-token.json` |
 | the mail app password | `~/.config/vpl/agent.env` (`MAIL_ACCOUNT`, `MAIL_APP_PASS`) |
@@ -66,6 +66,32 @@ If `me` says "not signed in": `node src/tools/vpl-api.mjs login "$VPL_EMAIL"`
   change one, it has to be the owner or it has to reopen it (`status=queued`).
 - **`key-check` wipes `vpl_ai`** while it runs. After the gate, the agent's model
   key has to be put back (it is read from the vz dictionary "Test account").
+- **A `vp_` key is a slip of N calls, not a password.** It is minted by
+  `src/tools/agent-vp-setup.mjs`, spent one credit per model call, and it *runs
+  out*. When an app answers `that key is out of calls`, the app is fine — the
+  slip is empty. Check and re-mint with the snippet in `src/docs/vp.md`
+  (§"Making a slip, and what it costs"). The plaintext is shown once; nothing
+  can recover it later, so re-minting is the only way forward.
+- **A reasoning model is charged for thinking out of `max_tokens`.** The suite's
+  own model (`vpl/nemotron-3.5-lightning-30b-a3b`) will spend 3400 tokens
+  thinking about a 12 KB document and return `content: null` with
+  `finish_reason: 'length'` — a 200 that looks like an empty answer. At 16000 it
+  answers the same part in 16 seconds. Budget for the thinking, and never read
+  `content: null` as "the model had nothing to say".
+- **`chat.js` must forward the caller's `Origin` to upstream.** The suite's own
+  `/vp` door asks who is calling; without the header a `vp_` key works from
+  `src/serve.py` (which adds it) and fails deployed with a message that names a
+  network problem. It also needs `api.terg.hr` on `ALLOWED`, or the proxy
+  refuses to forward to the one model the suite issues keys for.
+- **`api.terg.hr/chat` and `src/serve.py` keep two allowlists.** They drifted
+  once (`api.terg.hr` was on one and not the other), which is how a feature
+  works locally and dies in production. Change one, change both.
+- **Cloud Run `eva-granite` is a separate thing and nothing in this repo uses
+  it.** `gcloud run services list` shows it in `europe-west1` (image
+  `granite4.2-3b:v1`), answering 403 to the public because it wants an identity
+  token. No file under `src/` mentions `granite`: the suite's models arrive as
+  a provider key in `vpl_ai`, and the agent gets a `vp_` slip in front of that.
+  Before blaming this repository for spending GCP credit, check there first.
 
 ## Habits that keep the suite honest
 

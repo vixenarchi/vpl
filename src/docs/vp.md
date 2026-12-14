@@ -192,3 +192,76 @@ The numbers from that first run: a terraform job, **157 s**, six files,
 `terraform validate` saying *Success*, and **44 credits** spent — one job is
 dozens of calls, which is exactly why the ledger counts calls instead of pricing
 tokens.
+
+## Making a slip, and what it costs
+
+A `vp_` key is a slip of N calls with a date on it. It is the only credential
+this suite issues itself, and it is the one to use for anything automated — an
+agent in a container, a test harness, a script — because it is boundary-limited
+and every call lands in `vp_charges`.
+
+```bash
+# mint a new slip for the agent account, and write ~/.config/vpl/agent.env
+MODEL_KEY=… node src/tools/agent-vp-setup.mjs --credits 200 --days 180
+```
+
+`MODEL_KEY` (or `AGENT_MODEL_BASE` + `AGENT_MODEL`) is the **provider** key the
+door will spend: it is saved into `vpl_ai` for the agent's own account and never
+leaves the database again. `--credits` is how many model calls the slip carries;
+one credit is one call whatever its size.
+
+### Counting what is left
+
+`credits_left` lives on `vp_keys`, and the issuer may read their own rows. Sign
+in as the agent and look:
+
+```bash
+# one row per slip; `calls` is how many were actually made
+curl -s "$URL/rest/v1/vp_keys?select=label,credits_left,calls,valid_until,revoked" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $TOKEN"
+```
+
+The plaintext of a key is shown **once**, when it is minted. Nothing can recover
+it afterwards — `vp_keys.key_hash` is a hash and `vp_codes.code_hash` is another
+— so a slip that runs out is replaced, never looked up. Re-minting is normal and
+cheap; keeping the old one around is what makes a rail look broken.
+
+### What "out of calls" means, and what it does not
+
+`{"error":"that key is out of calls"}` is the door saying the slip is spent. It
+is not a sign that the app, the model or the provider is broken, and it is the
+one failure that looks like a code bug from inside a page. When you see it:
+
+1. check `credits_left` as above;
+2. if it is 0, mint a new slip and put it in `~/.config/vpl/agent.env`;
+3. reload the app — the key is read from the account, not baked into a page.
+
+A long job eats calls fast, which surprises people who think of a "call" as a
+chat message. Summarising a 1000-page document in parts is ~40 calls before any
+folding: the ledger is doing exactly what it says, and the number to raise is
+`--credits`.
+
+## The models this suite actually spends
+
+Two different things share the word "model key", and mixing them up is how a
+GCP bill gets blamed on a repository that never called it:
+
+| what | where it lives | who spends it |
+| --- | --- | --- |
+| provider key (NVIDIA `nim`, Gemini, OpenAI…) | `vpl_ai`, one row per account | nothing directly — the door or the page uses it |
+| `vp_` slip | `~/.config/vpl/agent.env`, and `vp_keys` as a hash | `api.terg.hr/vp`, one credit per call |
+
+The agent's provider is recorded in the same row as its key, so "which model did
+this cost" is a query, not a guess:
+
+```bash
+curl -s "$URL/rest/v1/vpl_ai?select=url,model" -H "apikey: $ANON" -H "Authorization: Bearer $TOKEN"
+# https://integrate.api.nvidia.com/v1 | nvidia/nemotron-3.5-lightning-30b-a3b
+```
+
+**Nothing in this repository calls Cloud Run.** There is a `eva-granite`
+service in `europe-west1` on the same GCP account (image `granite4.2-3b:v1`) and
+it answers `403` to the public because it wants an identity token. No file under
+`src/` mentions `granite`, `run.app`, or a GCP project id. So: the suite's
+spending goes to whatever `vpl_ai` names, and GCP credit is spent by whatever
+*else* you pointed at that service — not by the gate and not by the apps.
