@@ -191,7 +191,8 @@ const anonBytes = await ap.evaluate(async (stamp) => {
   const f = rows.find((r) => r.kind === 'file'
     && /plain/.test(r.file_name || '') && String(r.file_name || '').includes(stamp));
   if (!f) return { err: 'the subtree did not include the file' };
-  const url = await db.publicFileUrl(f.file_path, f.file_name);
+  const code = new URL(location.href).searchParams.get('s');
+  const url = await db.publicFileUrl(f.file_path, f.file_name, code);
   const res = await fetch(url);
   return { status: res.status, body: await res.text(), name: f.file_name };
 }, STAMP);
@@ -214,8 +215,10 @@ const unshared = await pg.evaluate(async (stamp) => {
 }, STAMP);
 const refused = await ap.evaluate(async (path) => {
   const db = await import('/lib/db.js');
+  const code = new URL(location.href).searchParams.get('s');
   try {
-    const url = await db.publicFileUrl(path, 'tajno.txt');
+    /* even holding a real code for a different folder, this file is not his */
+    const url = await db.publicFileUrl(path, 'tajno.txt', code);
     const res = await fetch(url);
     return { status: res.status };
   } catch (err) { return { refused: String(err.message || err) }; }
@@ -251,6 +254,34 @@ const visible = await stranger.evaluate(async () => {
 ok(!visible.some((t) => String(t || '').includes(DIR)),
   'a folder with a public link is not in a stranger\'s own list',
   JSON.stringify(visible.slice(0, 6)));
+
+/* A link is a code you were given, not a code that exists somewhere. With only
+ * the public anon key — which is in the source of every page — a visitor used to
+ * be able to list the bucket, see which folders had been linked, and mint a
+ * signed url for them without ever being handed a code. This is the check that
+ * says you cannot: no code, no bytes. */
+const sneak = await ap.evaluate(async (dirTitle) => {
+  const c = window.__VPL_CONFIG__;
+  const H = { apikey: c.anon, Authorization: 'Bearer ' + c.anon, 'content-type': 'application/json' };
+  const list = await fetch(`${c.url}/storage/v1/object/list/vf-files`, {
+    method: 'POST', headers: H, body: JSON.stringify({ prefix: '', limit: 100 }),
+  }).then((r) => r.json()).catch(() => []);
+  const db = await import('/lib/db.js');
+  const rows = await db.readShare(new URL(location.href).searchParams.get('s'));
+  const f = rows.find((r) => r.kind === 'file');
+  let signed = 0;
+  if (f) {
+    const r = await fetch(`${c.url}/storage/v1/object/sign/vf-files/${f.file_path}?expiresIn=60`, {
+      method: 'POST', headers: H, body: JSON.stringify({ expiresIn: 60 }),
+    });
+    signed = r.status;
+  }
+  return { listed: Array.isArray(list) ? list.length : -1, signed };
+}, DIR);
+ok(sneak.listed === 0,
+  'the bucket cannot be listed by somebody who was given no code', JSON.stringify(sneak));
+ok(sneak.signed !== 200,
+  'and a generous guess at a signed url is refused without the code', JSON.stringify(sneak));
 
 /* ── 5. a colleague, shared by address ───────────────────────────────── */
 await pg.click('#btn-share');

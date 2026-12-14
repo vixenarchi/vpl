@@ -73,6 +73,7 @@ const S = {
   purging: null,          // the node the purge dialog is talking about
   uploads: 0,
   reading: null,          // { node, text, note } — a file the dock has opened
+  shareCode: null,        // the code this visitor arrived with, sent on every download
 };
 
 const myId = () => S.me?.id || null;
@@ -688,6 +689,7 @@ el['btn-bin-empty'].addEventListener('click', () => {
 
 /* ── the public reader ────────────────────────────────────────────── */
 async function openReader(code) {
+  S.shareCode = code;
   el.gate.hidden = true;
   el.app.hidden = true;
   el.reader.hidden = false;
@@ -795,10 +797,11 @@ function paintReader(code, rows, atId) {
 async function readerDownload(n) {
   if (!n.file_path) return;
   try {
-    /* Signed with whatever token this visitor has — the anon key when they have
-     * no account. That works because the storage policy asks the node, and a
-     * node covered by this code answers yes. */
-    const url = await db.publicFileUrl(n.file_path, n.file_name || n.title);
+    /* The code is this visitor's credential and it goes on the request: the
+     * bucket policy compares it with the share row on the folder. Having a
+     * public link somewhere is not enough, which it used to be — that made
+     * every linked folder listable with the anon key alone. */
+    const url = await db.publicFileUrl(n.file_path, n.file_name || n.title, S.shareCode);
     window.open(url, '_blank', 'noopener');
   } catch (err) {
     el['reader-note'].textContent = plainAuthError(err);

@@ -323,12 +323,38 @@ export async function codeRole(code) {
 /* A visitor with a link signs the URL with their own (anonymous) token. That
  * works only because the storage policy asks the node, and a node covered by a
  * code grant answers yes — which is the one place vf departs from vd. */
-export async function publicFileUrl(path, downloadName) {
-  const db = await client();
-  const opts = downloadName ? { download: downloadName } : undefined;
-  const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 3600, opts);
-  if (error) throw error;
-  return data.signedUrl;
+/* A signed url for somebody who has no account and no session: the code is
+ * their credential, and it has to travel on the request itself. The storage
+ * client has no way to add a header to this call, so it is made directly.
+ *
+ * The bucket policy reads `x-vf-code` and compares it with the share row on
+ * the node (or a folder above it). Existing the code somewhere is not enough —
+ * that is what made every public link enumerable with the anon key alone. */
+export async function publicFileUrl(path, downloadName, code) {
+  const c = cfg();
+  const q = new URLSearchParams({ expiresIn: '3600' });
+  if (downloadName) q.set('download', downloadName);
+  const res = await fetch(`${c.url}/storage/v1/object/sign/${BUCKET}/${path}?${q}`, {
+    method: 'POST',
+    headers: {
+      apikey: c.anon,
+      Authorization: 'Bearer ' + c.anon,
+      'content-type': 'application/json',
+      ...(code ? { 'x-vf-code': code } : {}),
+    },
+    body: JSON.stringify({ expiresIn: 3600 }),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    let why = text;
+    try { why = JSON.parse(text)?.message || text; } catch { /* plain text */ }
+    throw new Error(String(why).slice(0, 140));
+  }
+  const data = JSON.parse(text);
+  /* the endpoint answers with a path, not a whole address */
+  const signed = data.signedURL || data.signedUrl || '';
+  if (!signed) throw new Error('the storage endpoint signed nothing');
+  return signed.startsWith('http') ? signed : `${c.url}/storage/v1${signed}`;
 }
 
 /* Somebody with no account yet: the grant waits, and the dialog says so. This
