@@ -185,7 +185,23 @@ no address on any grant:
 | function | question |
 |---|---|
 | `vf_can_read(node)` | may **this person** read it? (an address) |
-| `vf_object_is_public(name)` | was a code made anywhere on this path? (a code) |
+| `vf_object_code_ok(name, presented)` | is the code **on this request** the one minted here or above? |
+
+The second one must take the code as an argument and compare it. An earlier
+version asked only "was a code made anywhere on this path", which is a question
+about the folder rather than about the caller — and with nothing but the public
+anon key, which is in the source of every page, anyone could list the bucket,
+see which folders had been linked, and mint signed urls for them without ever
+being handed a code:
+
+```
+POST /storage/v1/object/list/vf-files   → the linked folders   (must return [])
+POST /storage/v1/object/sign/…          → 200                  (must be 400)
+```
+
+The code travels as the `x-vf-code` header on the sign request. `publicFileUrl`
+in `lib/db.js` makes that call itself, with `fetch`, because Supabase's storage
+client has no way to add a header to it.
 
 The second must be `security definer`: asked as the caller it would run a
 subquery over `vf_nodes`, which an anonymous visitor may not select from, and
