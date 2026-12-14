@@ -103,9 +103,18 @@ export async function onRequestPost({ request }) {
   try {
     upstream = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+        /* The caller's Origin travels on. The suite's own `/vp` door asks who
+         * is calling, so a request that arrives here with an Origin and leaves
+         * without one is refused with "this door is for pages" — which is a
+         * page being told it is not a page. Learned from the settings test
+         * button: it works with a provider key and fails with a vp_ key. */
+        ...(request.headers.get('Origin') ? { Origin: request.headers.get('Origin') } : {}),
+      },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(120000),
     });
   } catch (err) {
     return json({ error: `could not reach ${host}: ${err.message}` }, 502);

@@ -422,36 +422,63 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
 
   /* Test is a real call, one short one, through this app's own door: it proves
    * the key, the address, the model and the proxy in one go. Anything less is a
-   * form that says "looks fine". */
+   * form that says "looks fine".
+   *
+   * Two attempts, cheapest first. A plain model answers "ok" in a handful of
+   * tokens; a reasoning model is charged for thinking out of the same budget
+   * and comes back with `content: null` and finish_reason 'length' — a perfect
+   * 200 that says nothing. So the first try is small and the second is only
+   * made when the first came back cut off, which keeps the common case cheap
+   * and still proves a reasoning model works. */
+  async function testOnce(v, budget) {
+    const body = JSON.stringify({
+      url: aiEndpoint(v.url), key: v.key, model: v.model || 'gpt-4o-mini',
+      messages: [{ role: 'user', content: 'reply with the single word: ok' }],
+      max_tokens: budget, temperature: 0,
+    });
+    let res = await fetch('/api/chat', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body,
+    });
+    if ((res.status === 404 || res.status === 405) && proxy) {
+      res = await fetch(proxy, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body,
+      });
+    }
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* not json */ }
+    if (!res.ok) {
+      const why = data?.error?.message || data?.error || data?.raw || text || ('http ' + res.status);
+      return { refused: String(why).slice(0, 160) };
+    }
+    const choice = data?.choices?.[0];
+    const answer = String(choice?.message?.content ?? data?.content ?? '').trim();
+    return { answer, cut: choice?.finish_reason === 'length' };
+  }
+
   async function test() {
     const v = formValues();
     if (!v.url || !v.key) return say('nothing to test yet', 'bad');
     if (busy) return;
     busy = true;
     say('asking the model…', 'busy');
-    const body = JSON.stringify({
-      url: aiEndpoint(v.url), key: v.key, model: v.model || 'gpt-4o-mini',
-      messages: [{ role: 'user', content: 'reply with the single word: ok' }],
-      max_tokens: 16, temperature: 0,
-    });
     try {
-      let res = await fetch('/api/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body,
-      });
-      if ((res.status === 404 || res.status === 405) && proxy) {
-        res = await fetch(proxy, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body,
-        });
+      let got = await testOnce(v, 16);
+      if (got.refused) return say('the model said no: ' + got.refused, 'bad');
+
+      /* it thought instead of answering: give it the room a reasoning model
+       * actually needs, once, and say so if that still is not enough */
+      if (!got.answer && got.cut) {
+        say('a reasoning model, so this needs a longer budget — asking again…', 'busy');
+        got = await testOnce(v, 3000);
+        if (got.refused) return say('the model said no: ' + got.refused, 'bad');
       }
-      const text = await res.text();
-      let data = null;
-      try { data = JSON.parse(text); } catch { /* not json */ }
-      if (!res.ok) {
-        const why = data?.error?.message || data?.error || data?.raw || text || ('http ' + res.status);
-        return say('the model said no: ' + String(why).slice(0, 160), 'bad');
-      }
-      const answer = String(data?.choices?.[0]?.message?.content ?? data?.content ?? '').trim();
-      say(answer ? 'it answered: “' + answer.slice(0, 40) + '”' : 'it answered, with nothing to say', 'ok');
+
+      if (got.answer) say('it answered: “' + got.answer.slice(0, 40) + '”', 'ok');
+      else if (got.cut) {
+        say('the model spent the whole budget thinking and never answered — it works, '
+          + 'but this one needs a bigger max_tokens than the suite sends', 'bad');
+      } else say('it answered, with nothing to say', 'ok');
     } catch (e) {
       say('could not reach the door: ' + (e.message || e), 'bad');
     } finally {

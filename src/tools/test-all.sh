@@ -329,6 +329,8 @@ lane security
 run "doors · four refusals + the bound" node door-check.mjs
 # the door's own logic with both sides faked: no network, no spend
 run "doors · the proxy, without spending" node vp-proxy.mjs
+# a vp_ key needs its caller's Origin to survive the relay; one app lost it
+run "doors · the relay carries the Origin" node relay-check.mjs
 run "csp · the policy, in all eight" node csp-check.mjs
 # VC-3: /fetch follows a redirect only after checking where it goes
 run "fetch · the redirect walk" node fetch-check.mjs
