@@ -11,6 +11,11 @@
  * on the list, the key travels in the body, is used once, and is never logged
  * or stored. An app calls it from the page; nothing here needs a cookie, so
  * the CORS answer names the caller's origin and no credentials.
+ *
+ * The list holds `api.terg.hr` on purpose: that is the suite's own `vp` door,
+ * so a `vp_` key — the one credential this suite issues itself — can be spent
+ * through here. Without it the apps worked locally (where src/serve.py allows
+ * it) and failed deployed, and the error named a network problem.
  */
 
 import { corsFor } from './_origins.js';
@@ -35,6 +40,12 @@ const ALLOWED = [
   'models.inference.ai.azure.com',
   'openai.azure.com',
   '.openai.azure.com',
+  /* The suite's own vp door. A `vp_` key is issued by us and spent at
+   * /vp/v1/chat/completions, so an app holding one must be able to reach it
+   * through here — otherwise the one key the suite hands out itself is the one
+   * key its own proxy refuses, and every app works locally and fails
+   * deployed. That was a real difference between src/serve.py and this file. */
+  'api.terg.hr',
 ];
 
 /* Who may call this door. The key is the caller's own, so a wrong origin can
@@ -124,7 +135,15 @@ export async function onRequestPost({ request }) {
   try {
     upstream = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+        /* The caller's Origin travels on, because the suite's own `/vp`
+         * door is one of the addresses a page reaches through here, and
+         * that door asks who is calling. Dropping it made a `vp_` key
+         * work from a local server and fail from the deployed one. */
+        ...(request.headers.get('Origin') ? { Origin: request.headers.get('Origin') } : {}),
+      },
       body: JSON.stringify(payload),
       /* A reasoning model can think for a while before it says anything, and
        * a summary of one chunk of a long document is exactly the call that

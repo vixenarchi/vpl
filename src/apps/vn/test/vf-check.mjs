@@ -231,6 +231,27 @@ const bogus = await ap.evaluate(async () => {
 });
 ok(bogus === 0, 'a code that does not exist hands back nothing', String(bogus));
 
+/* A link is a key you hand to somebody, never a badge on the folder. This is
+ * the check that was missing: a signed-in stranger listed a folder because
+ * somebody else had made a public link to it, and the app showed them the
+ * files as a row in their own tree. */
+const stranger = await (await br.newContext()).newPage();
+await login(stranger, GUEST);
+const seen = await until(async () => {
+  const rows = await stranger.evaluate(async () => {
+    const db = await import('/lib/db.js');
+    return (await db.listNodes()).map((n) => n.title || n.file_name);
+  });
+  return rows;
+}, 20000);
+const visible = await stranger.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  return (await db.listNodes()).map((n) => n.title || n.file_name);
+});
+ok(!visible.some((t) => String(t || '').includes(DIR)),
+  'a folder with a public link is not in a stranger\'s own list',
+  JSON.stringify(visible.slice(0, 6)));
+
 /* ── 5. a colleague, shared by address ───────────────────────────────── */
 await pg.click('#btn-share');
 await pg.waitForSelector('#share[open]');
