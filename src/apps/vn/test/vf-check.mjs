@@ -319,6 +319,27 @@ const scene = await pg.evaluate(() => {
 ok(scene === 'mounted', 'the dock is mounted in vf');
 ok(told.files >= 2, 'the account really has the files this run made', JSON.stringify(told));
 
+/* ── 5d. how a long document is cut into parts ──────────────────────── */
+/* Not the model and not the summary — just the arithmetic that decides how
+ * much text one call is asked about. It is checked here because it is the part
+ * that runs out of room in practice: a 1000-page PDF failed three times on
+ * chunk size before it finished. */
+const chunks = await pg.evaluate(async () => {
+  const read = await import('/lib/read.js');
+  const para = 'Recenica koja se ponavlja i nosi svoj broj. '.repeat(40); // ~1720
+  const doc = Array.from({ length: 40 }, (_, i) => `#${i} ` + para).join('\n\n');
+  const parts = read.chunkText(doc, 14000);
+  return {
+    total: doc.length,
+    count: parts.length,
+    longest: Math.max(...parts.map((p) => p.length)),
+    rejoined: parts.join('') === doc,
+  };
+});
+ok(chunks.count > 1, 'a document longer than one part is cut into several', JSON.stringify(chunks));
+ok(chunks.longest <= 14000, 'and no part is over the size one call may carry', String(chunks.longest));
+ok(chunks.rejoined, 'and nothing is dropped between the parts', JSON.stringify(chunks));
+
 /* ── 6. the phone ────────────────────────────────────────────────────── */
 await pg.setViewportSize({ width: 390, height: 844 });
 await pg.waitForTimeout(400);

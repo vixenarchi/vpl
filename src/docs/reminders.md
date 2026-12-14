@@ -87,6 +87,14 @@ If `me` says "not signed in": `node src/tools/vpl-api.mjs login "$VPL_EMAIL"`
 - **`api.terg.hr/chat` and `src/serve.py` keep two allowlists.** They drifted
   once (`api.terg.hr` was on one and not the other), which is how a feature
   works locally and dies in production. Change one, change both.
+- **`eva-granite` is ours, is warm-able, and has a 8192 context, not 1 M.**
+  Details in `where-things-run.md` §3b. In short: `gcloud auth print-identity-token`,
+  then `POST .../v1/chat/completions`; cold start 32 s + ~106 s for the first
+  completion, then 0.6 s; `message.reasoning` not `reasoning_content`; no vision
+  (`image input is not supported`); no PDF. The 1 M figure is the model's
+  `granite.context_length`, but the container sets `OLLAMA_CONTEXT_LENGTH=8192`,
+  which is what a request is measured against. Wake it with a cheap call before
+  real work rather than wondering why the first answer took two minutes.
 - **Cloud Run `eva-granite` is a separate thing and nothing in this repo uses
   it.** `gcloud run services list` shows it in `europe-west1` (image
   `granite4.2-3b:v1`), answering 403 to the public because it wants an identity

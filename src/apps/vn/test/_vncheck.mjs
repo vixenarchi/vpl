@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import { OWNER } from './_account.mjs';
+const br = await chromium.launch();
+const pg = await (await br.newContext()).newPage();
+await pg.goto('http://127.0.0.1:8102', { waitUntil: 'networkidle' });
+await pg.fill('#email', OWNER.email); await pg.fill('#pass', OWNER.pass);
+await pg.click('#btn-login');
+await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+await pg.waitForTimeout(2500);
+const found = await pg.$$eval('#list-items .li-title, #list-items li', ns => ns.map(n=>n.textContent.trim()).filter(t=>t.includes('Granite')));
+console.log('nota u popisu:', JSON.stringify(found));
+await br.close();

@@ -221,8 +221,14 @@ curl -s "$URL/rest/v1/vp_keys?select=label,credits_left,calls,valid_until,revoke
   -H "apikey: $ANON" -H "Authorization: Bearer $TOKEN"
 ```
 
+**Reading `agent-slips.env` while writing it truncates it first.** A one-liner
+like `open(spare,'w').writelines(l for l in open(spare) …)` empties the file
+before it reads it, and since a slip's plaintext is shown once, those calls are
+gone for good. Read the lines into a variable, then write. It cost three slips
+the first time it happened.
+
 Spare slips are kept in `~/.config/vpl/agent-slips.env` (mode 600), one
-`VPL_MODEL_KEY=` line each, 200 calls apiece. When a slip empties, move a line
+`VPL_MODEL_KEY=` line each, 300 calls apiece. When a slip empties, move a line
 into `agent.env` — that is the whole recovery procedure, and it takes a second
 rather than a re-mint.
 

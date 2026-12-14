@@ -37,7 +37,7 @@ const WHOLE = 12000;
 /* Map-reduce has a fan-in problem: 1000 pages is ~50 chunks, and 50 summaries
  * do not fit in one prompt either. So summaries are folded in quiet rounds of
  * at most this many at a time, until one remains. */
-const FAN_IN = 4;
+const FAN_IN = 6;
 
 /* A 1000-page PDF is roughly 600000 words, which is about 25 parts at the size
  * above — fine. A scanned monster that unpacks to fifteen million characters is
@@ -158,7 +158,11 @@ export async function ask(messages, { signal, max = 900 } = {}) {
        * reach host: timed out`, and a fetch can say `http 504`. They are one
        * event: the model was still thinking when somebody stopped waiting.
        * Matching the number anywhere is what makes those three the same bug. */
-      if (/\b(502|503|504)\b/.test(msg) || /could not reach|timed?\s*out|timeout/i.test(msg)) {
+      if (/\b(502|503|504)\b/.test(msg) || /could not reach|timed?\s*out|timeout/i.test(msg)
+        /* The browser's own words when a gateway drops the connection:
+         * `TypeError: Failed to fetch`. It says nothing about why, so it
+         * has to be treated as the same 'somebody stopped waiting'. */
+        || /failed to fetch|network ?error|load failed|fetch failed/i.test(msg)) {
         return { answer: '', cut: true, timeout: true };
       }
       throw err;
@@ -332,23 +336,35 @@ export async function summariseLong(text, { question = '', signal, onStep } = {}
    * will not summarise the summaries, the reader gets the summaries — labelled
    * as what they are, in the document's own order, which is still a usable
    * table of what is inside a thousand pages. */
-  let answer;
-  try {
-    answer = await ask([
-      { role: 'system', content: SYSTEM },
-      {
-        role: 'user',
-        content: `These are summaries of a ${parts.length}-part document, in order.\n\n`
-          + digest
-          + `\n\nFrom them, answer this:\n${wanted}`,
-      },
-    ], { signal, max: 1400 });
-  } catch (err) {
+  /* The last call is the one that has to work, and it is also the one with the
+   * most text in front of it, so it gets three attempts of decreasing size
+   * before the reader is handed the pile. Measured on a 1000-page PDF: the full
+   * digest failed, and a compact one (each folded piece cut to its first few
+   * hundred characters) answered immediately. Losing thirty minutes of reading
+   * to a formatting problem at the end is the one failure worth engineering
+   * against. */
+  const compact = layer.map((n, i) => `### ${i + 1}\n${String(n).slice(0, 700)}`).join('\n\n');
+  const attempts = [
+    `These are summaries of a ${parts.length}-part document, in order.\n\n${digest}\n\nFrom them, answer this:\n${wanted}`,
+    `These are condensed summaries of a ${parts.length}-part document, in order.\n\n${compact}\n\nFrom them, answer this:\n${wanted}`,
+    `Condensed notes on a ${parts.length}-part document:\n\n${compact.slice(0, 9000)}\n\nAnswer this from them:\n${wanted}`,
+  ];
+
+  let answer = '';
+  for (const content of attempts) {
     if (signal?.aborted) throw new DOMException('stopped', 'AbortError');
+    try {
+      answer = await ask([{ role: 'system', content: SYSTEM }, { role: 'user', content }],
+        { signal, max: 1400 });
+      if (answer) break;
+    } catch { /* next, smaller */ }
+  }
+
+  if (!answer) {
     if (onStep) onStep('could not write the summary — handing over what was read');
-    answer = 'The document was read in ' + parts.length + ' parts, but the model could not '
-      + 'be persuaded to write a single summary of them. What each part covers, in order:\n\n'
-      + layer.map((n, i) => `## ${i + 1}\n${n}`).join('\n\n');
+    answer = 'The document was read in ' + parts.length + ' parts, but the model would not '
+      + 'write one summary of them. What each part covers, in order:\n\n'
+      + layer.map((n, i) => `## ${i + 1}\n${String(n).slice(0, 900)}`).join('\n\n');
   }
 
   return { answer: answer + caveat, digest };
