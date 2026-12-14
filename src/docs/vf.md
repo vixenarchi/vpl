@@ -146,4 +146,17 @@ APP=vf PORT=8109 node src/apps/vn/test/vf-check.mjs
 ```
 
 `vf` is on port **8109** in the gate, and `./src/deploy vf` publishes it.
-Per-app sign-in addresses go in Supabase → Authentication → Redirect URLs.
+
+**A new app needs three addresses, not one**, and forgetting the third looks
+like a different bug entirely:
+
+1. the CNAME (`vf.terg.hr` → `vpl-vf.pages.dev`, proxied);
+2. the domain **attached to the Pages project** — a CNAME alone gives `522`;
+3. the address in `additional_redirect_urls` in `src/supabase/config.toml`,
+   pushed with `npx supabase config push`. Without it Google sign-in returns to
+   the Site URL (`https://vn.terg.hr`) and the person lands on the wrong app —
+   which is exactly what happened here, and it was reported as "logging in on
+   vf throws me to vn".
+
+The API worker also needs the origin in `_origins.js`, or the page loads and the
+model calls are refused.

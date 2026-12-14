@@ -42,7 +42,14 @@ Dashboard → *Authentication*:
 - **Site URL** — exactly one address: the `vn` host. Supabase holds one, and
   Google returns there.
 - **Redirect URLs** — one line per app: `https://<app-host>/**`, plus
-  `http://127.0.0.1:<port>/**` for the ports you use locally.
+  `http://127.0.0.1:<port>/**` for the ports you use locally. The list lives in
+  `src/supabase/config.toml` (`additional_redirect_urls`) and goes to the project
+  with `npx supabase config push`; pull it first (`config pull`) or the file
+  holds stale local defaults and a push would delete the app addresses.
+
+A new app that is missing from that list does not fail loudly: Google sign-in
+sends the person to the Site URL instead, so they land on `vn. `vf` was added on
+2026-12-14 for exactly this reason.
 
 Names and addresses ignore case; passwords never do. That is enforced in the
 database, not in the form.
