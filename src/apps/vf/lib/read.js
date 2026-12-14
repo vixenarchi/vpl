@@ -23,18 +23,21 @@ import { readAi, aiEndpoint } from '../vendor/ai.js';
 
 /* How much text one call may carry. A model's context is larger than this on
  * paper, but the proxy refuses a body over 512 KB and every provider counts a
- * different way — 24000 characters is roughly 6000 tokens, which is the size
- * every model on the list handles without being asked twice. */
-const PER_CALL = 24000;
+ * different way. Measured against the suite's own model, which thinks before it
+ * answers: 24 KB of Croatian is ~6000 tokens and it will sometimes think until
+ * the budget is gone, while 14 KB goes through reliably and splits the
+ * difference in wall time. Smaller parts are not a compromise here — a summary
+ * of 14 KB is more accurate than one made by a model that ran out of room. */
+const PER_CALL = 14000;
 
 /* Below this, one call does the whole document. Above it, chunking starts.
  * A little under PER_CALL so the question and the instructions also fit. */
-const WHOLE = 18000;
+const WHOLE = 12000;
 
 /* Map-reduce has a fan-in problem: 1000 pages is ~50 chunks, and 50 summaries
  * do not fit in one prompt either. So summaries are folded in quiet rounds of
  * at most this many at a time, until one remains. */
-const FAN_IN = 8;
+const FAN_IN = 4;
 
 /* A 1000-page PDF is roughly 600000 words, which is about 25 parts at the size
  * above — fine. A scanned monster that unpacks to fifteen million characters is
@@ -140,14 +143,38 @@ export async function ask(messages, { signal, max = 900 } = {}) {
     return { answer: engine.stripFence(String(answer || '')).trim(), cut: choice?.finish_reason === 'length' };
   };
 
-  let got = await send(max + THINKING);
+  /* A gateway timeout is the same event as an empty answer, seen from further
+   * away: the model is still thinking when the proxy gives up. It arrives as a
+   * 502 with a sentence about reaching the host, so it is caught here and
+   * re-thrown as the thing it actually means — otherwise a caller cannot tell
+   * "the network is down" from "this part was too much", and only one of those
+   * has a fix. */
+  const room = async (budget) => {
+    try {
+      return await send(budget);
+    } catch (err) {
+      const msg = String(err?.message || '');
+      /* Cloudflare says `error code: 502`, the local proxy says `could not
+       * reach host: timed out`, and a fetch can say `http 504`. They are one
+       * event: the model was still thinking when somebody stopped waiting.
+       * Matching the number anywhere is what makes those three the same bug. */
+      if (/\b(502|503|504)\b/.test(msg) || /could not reach|timed?\s*out|timeout/i.test(msg)) {
+        return { answer: '', cut: true, timeout: true };
+      }
+      throw err;
+    }
+  };
+
+  let got = await room(max + THINKING);
   /* The retry adds room for thinking, not room for a longer answer: a budget
    * big enough to make the model think for two minutes is a budget that trips
    * the proxy's own timeout and reports a network error for what was really a
    * very thorough silence. */
-  if (!got.answer && got.cut) got = await send(max + THINKING * 3);
+  if (!got.answer && got.cut && !got.timeout) got = await room(max + THINKING * 3);
   if (!got.answer && got.cut) {
-    throw new Error('the model spent its whole budget thinking about this part — try a shorter document, or a model that does not reason first');
+    throw new Error(got.timeout
+      ? 'this part took longer than the proxy will wait — it is being split'
+      : 'the model spent its whole budget thinking about this part — it is being split');
   }
   return got.answer;
 }
@@ -168,19 +195,66 @@ async function digestPart(part, index, total, { signal, onStep }) {
   ], { signal, max: 400 });
 }
 
+/* A reasoning model's appetite is not fixed: the same 24000 characters that it
+ * summarises in 16 seconds on one run can send it thinking until the budget is
+ * gone on the next. Failing the whole document because one part was unlucky is
+ * the wrong response — the fix is to ask about less text. So a part that runs
+ * out of room is halved and tried again, down to a floor below which a
+ * "summary" would be a guess. This is why a 1000-page document does not die on
+ * part 1: it quietly becomes more parts. */
+async function digestAny(part, label, { signal, onStep, floor = 2000 }) {
+  try {
+    return await digestPart(part, 0, 1, { signal, onStep: () => onStep?.(label) });
+  } catch (err) {
+    const outOfRoom = /ran out of room|spent its whole budget|being split/.test(String(err?.message || ''));
+    if (!outOfRoom || part.length <= floor) throw err;
+    if (onStep) onStep(`${label} was too much for one read — splitting it`);
+    const half = Math.ceil(part.length / 2);
+    const edge = part.lastIndexOf('\n\n', half);
+    const cut = edge > part.length * 0.25 ? edge : half;
+    const a = await digestAny(part.slice(0, cut), label + 'a', { signal, onStep, floor });
+    const b = await digestAny(part.slice(cut), label + 'b', { signal, onStep, floor });
+    return a + '\n' + b;
+  }
+}
+
 /** Fold several summaries into fewer, until one remains. */
 async function foldOnce(notes, round, { signal, onStep }) {
   if (onStep) onStep(`folding summaries, round ${round}…`);
-  return ask([
-    { role: 'system', content: SYSTEM },
-    {
-      role: 'user',
-      content: 'These are summaries of consecutive parts of one document, in order. '
-        + 'Merge each group of them into one summary of the same kind, keeping every name, '
-        + 'number, decision and claim. Do not add anything they do not say.\n\n'
-        + notes.map((n, i) => `### part ${i + 1}\n${n}`).join('\n\n'),
-    },
-  ], { signal, max: 700 });
+  const prompt = 'These are summaries of consecutive parts of one document, in order. '
+    + 'Merge each group of them into one summary of the same kind, keeping every name, '
+    + 'number, decision and claim. Do not add anything they do not say.\n\n'
+    + notes.map((n, i) => `### part ${i + 1}\n${n}`).join('\n\n');
+
+  try {
+    return await ask([
+      { role: 'system', content: SYSTEM },
+      { role: 'user', content: prompt },
+    ], { signal, max: 700 });
+  } catch (err) {
+    /* Folding is the same kind of request as digesting and fails the same
+     * way, so it gets the same answer: ask about less. A group of eight
+     * summaries that will not go through becomes two groups of four. Without
+     * this the reading finished and the last step still failed, which is the
+     * worst place to fail — all the work, none of the answer. */
+    const slow = /being split|ran out of room|spent its whole budget/.test(String(err?.message || ''));
+    if (!slow || notes.length < 2) throw err;
+    if (onStep) onStep(`folding ${notes.length} was too much — splitting it`);
+    const half = Math.ceil(notes.length / 2);
+    try {
+      const a = await foldOnce(notes.slice(0, half), round, { signal, onStep });
+      const b = await foldOnce(notes.slice(half), round, { signal, onStep });
+      return a + '\n' + b;
+    } catch (again) {
+      /* Last resort, and deliberately not a model call: hand the summaries
+       * through as they are. A summary of summaries that nobody could make is
+       * still 200 words per part of the document, and that is worth more to a
+       * reader than an error after thirty-five minutes of reading. It is
+       * marked so the final answer knows it is a pile and not a summary. */
+      if (onStep) onStep('could not fold these — keeping them as they are');
+      return notes.map((n) => '• ' + n.replace(/\s+/g, ' ').trim()).join('\n');
+    }
+  }
 }
 
 /**
@@ -226,7 +300,7 @@ export async function summariseLong(text, { question = '', signal, onStep } = {}
   const notes = [];
   for (let i = 0; i < parts.length; i++) {
     if (signal?.aborted) throw new DOMException('stopped', 'AbortError');
-    notes.push(await digestPart(parts[i], i, parts.length, { signal, onStep }));
+    notes.push(await digestAny(parts[i], `part ${i + 1} of ${parts.length}`, { signal, onStep }));
   }
   if (capped && onStep) {
     onStep(`this one is ${all.length} parts long — reading the first ${MAX_PARTS}`);
@@ -253,8 +327,14 @@ export async function summariseLong(text, { question = '', signal, onStep } = {}
       + `This summary covers the first ${MAX_PARTS} of them and says nothing about the rest — `
       + 'treat it as a summary of the beginning, not of the whole.'
     : '';
-  return {
-    answer: await ask([
+  /* The last call can fail the same way the others did, and this is the worst
+   * possible place to lose the work: everything has been read. If the model
+   * will not summarise the summaries, the reader gets the summaries — labelled
+   * as what they are, in the document's own order, which is still a usable
+   * table of what is inside a thousand pages. */
+  let answer;
+  try {
+    answer = await ask([
       { role: 'system', content: SYSTEM },
       {
         role: 'user',
@@ -262,9 +342,16 @@ export async function summariseLong(text, { question = '', signal, onStep } = {}
           + digest
           + `\n\nFrom them, answer this:\n${wanted}`,
       },
-    ], { signal, max: 1400 }) + caveat,
-    digest,
-  };
+    ], { signal, max: 1400 });
+  } catch (err) {
+    if (signal?.aborted) throw new DOMException('stopped', 'AbortError');
+    if (onStep) onStep('could not write the summary — handing over what was read');
+    answer = 'The document was read in ' + parts.length + ' parts, but the model could not '
+      + 'be persuaded to write a single summary of them. What each part covers, in order:\n\n'
+      + layer.map((n, i) => `## ${i + 1}\n${n}`).join('\n\n');
+  }
+
+  return { answer: answer + caveat, digest };
 }
 
 /** The one-line shape of a document, for an answer that has to be short. */

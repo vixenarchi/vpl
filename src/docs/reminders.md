@@ -10,6 +10,7 @@ bites on this machine, and what to run when there are only ten minutes.
 | --- | --- |
 | test accounts | `~/.config/vpl/test.env` — `VPL_EMAIL`, `VPL_PASS`, `VPL_GUEST_EMAIL`, `VPL_GUEST_PASS` |
 | agent's own account, model key, mail | `~/.config/vpl/agent.env` (the `vp_` slip in it **runs out** — see `src/docs/vp.md`) |
+| spare `vp_` slips, 200 calls each | `~/.config/vpl/agent-slips.env` (0600; move one line into `agent.env` when a slip empties) |
 | tokens and model keys collected over time | `~/.config/vpl/accounts.md` |
 | API token cache (0600) | `~/.config/vpl/api-token.json` |
 | the mail app password | `~/.config/vpl/agent.env` (`MAIL_ACCOUNT`, `MAIL_APP_PASS`) |

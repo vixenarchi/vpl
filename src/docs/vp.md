@@ -221,6 +221,11 @@ curl -s "$URL/rest/v1/vp_keys?select=label,credits_left,calls,valid_until,revoke
   -H "apikey: $ANON" -H "Authorization: Bearer $TOKEN"
 ```
 
+Spare slips are kept in `~/.config/vpl/agent-slips.env` (mode 600), one
+`VPL_MODEL_KEY=` line each, 200 calls apiece. When a slip empties, move a line
+into `agent.env` — that is the whole recovery procedure, and it takes a second
+rather than a re-mint.
+
 The plaintext of a key is shown **once**, when it is minted. Nothing can recover
 it afterwards — `vp_keys.key_hash` is a hash and `vp_codes.code_hash` is another
 — so a slip that runs out is replaced, never looked up. Re-minting is normal and

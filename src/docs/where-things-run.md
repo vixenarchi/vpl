@@ -67,6 +67,51 @@ empty) — so this list is the whole of it:
 
 Everything else is static: plain files, uploaded, served from Cache.
 
+## 3b. A model of our own, on GCP Cloud Run
+
+Not part of the suite's page path, and nothing under `src/` calls it — but it is
+ours and it is running, so it belongs in the inventory.
+
+| | |
+| --- | --- |
+| service | **`eva-granite`**, region `europe-west1` |
+| image | `europe-west1-docker.pkg.dev/project-fb679d0c-…/eva-models/granite4.2-3b:v1` |
+| model | `granite4.2:3b` (3.7 B parameters) served by **Ollama** |
+| address | `https://eva-granite-rntubs3xva-ew.a.run.app` |
+| auth | requires a **Google identity token** — an anonymous call answers `403` |
+| capability | `tools`, `thinking`, `completion` — **not** vision |
+
+```bash
+TOKEN=$(gcloud auth print-identity-token)
+curl -s https://eva-granite-rntubs3xva-ew.a.run.app/v1/chat/completions \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"model":"granite4.2:3b","messages":[{"role":"user","content":"Reci jednom riječju: radi"}],"max_tokens":2000}'
+```
+
+Measured on 14 December 2026, from this machine:
+
+- **cold start 32 s** to the first `/api/tags` answer, then **~106 s** for the
+  first completion while the weights load into memory. After that **0.6 s** for a
+  short question and **1.8 s** for a 2000-token budget. It is one instance with no
+  minimum, so it goes cold whenever it is idle (`OLLAMA_KEEP_ALIVE=10m`).
+- **the context window is 8192, not 1 M.** The model file itself declares
+  `granite.context_length = 131072`, and the container sets
+  `OLLAMA_CONTEXT_LENGTH=8192`, so a request over that is refused outright:
+  `request (8445 tokens) exceeds the available context size (8192 tokens), try
+  increasing it`. Raise that env var and redeploy if the longer window is wanted;
+  it is a one-line change on the service, not a different model.
+- **it is a reasoning model.** It puts its work in `message.reasoning` (not
+  `reasoning_content`, which is what the suite's NVIDIA model uses) and returns
+  `content: ""` with `finish_reason: "length"` when the budget runs out. 50 tokens
+  is not enough to say "radi"; 2000 is.
+- **it does not take images.** An `image_url` part is refused with
+  `image input is not supported - hint: … you may need to provide the mmproj` —
+  the vision projection was not built into this model. Text attachments work:
+  a document pasted into the prompt was read and answered correctly.
+- **PDF is not read by the service.** It accepts text and images only; there is no
+  document parser behind it. A PDF has to be turned into text before it arrives,
+  which is exactly what `src/apps/vf/lib/read.js` already does in the browser.
+
 ## 4. What we use of Supabase
 
 - **Postgres** — 38 tables, one set per app (`notes`, `vi_ideas`, `vr_projects`,
