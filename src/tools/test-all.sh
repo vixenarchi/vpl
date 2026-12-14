@@ -238,6 +238,10 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # the gate existed and have been cited by src/docs/rules.md ever since while
   # nothing ran them: tree-check was failing on a title read before its write.
   run "vn · tree" env PORT="${PORT[vn]}" node tree-check.mjs
+  # A click is a read and must wait for nothing: a save held open must not stop
+  # the next note from opening, and a click must not cost a request when the
+  # list already carries every body.
+  run "vn · a click waits for no save" env PORT="${PORT[vn]}" node click-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   # end to end as a stranger: two throwaway accounts of its own, its own server on

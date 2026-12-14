@@ -1410,26 +1410,40 @@ async function newChildNote() {
 /* ── open one note ────────────────────────────────────────────────── */
 
 async function openNote(id) {
-  if (S.dirty) await flush();
+  /* A click is a read, and a read waits for nothing. Saving the note you are
+   * leaving used to be awaited here, so one slow — or stuck — write made every
+   * click in the tree do nothing until it finished. The text is taken off the
+   * surface first, so nothing is lost, and the write goes on behind you. */
+  if (S.dirty) saveBehind();
 
   const fresh = S.freshId === id;
   S.freshId = null;
 
   if (S.current?.id !== id) {
-    /* Record the fetch so a keystroke that arrives mid-load cannot act on the
-     * previously open note. Without this, Alt+Left right after clicking a
-     * note in the list outdented whichever note was open before. */
-    S.opening = id;
-    let loaded;
-    try {
-      loaded = await db.getNote(id);
-    } catch (err) {
+    /* The list already carries every note's body (listNotes selects it), so a
+     * click is answered from memory. Asking again cost a request per click,
+     * and the browser holds only about six connections to one host: forty
+     * clicks queued behind each other with a median wait of 1.7 s. The fetch
+     * stays for what is genuinely not in hand — a deep link, a note someone
+     * shared by code. */
+    const cached = S.byId?.get(id);
+    let loaded = cached && typeof cached.body === 'string' ? cached : null;
+
+    if (!loaded) {
+      /* Record the fetch so a keystroke that arrives mid-load cannot act on the
+       * previously open note. Without this, Alt+Left right after clicking a
+       * note in the list outdented whichever note was open before. */
+      S.opening = id;
+      try {
+        loaded = await db.getNote(id);
+      } catch (err) {
+        S.opening = null;
+        toast(friendly(err));
+        location.hash = '#/';
+        return;
+      }
       S.opening = null;
-      toast(friendly(err));
-      location.hash = '#/';
-      return;
     }
-    S.opening = null;
     S.current = loaded;
     /* S.mode is left alone on purpose: if you are reading, clicking the next
      * note in the tree keeps you reading. Only the tabs (or Ctrl+1) leave
@@ -1684,6 +1698,52 @@ function scheduleSave() {
   S.saveTimer = setTimeout(flush, 800);       // R6: 800 ms, no button
 }
 
+/* One writer, one queue: two writes to the same note must land in the order
+ * they were made, not in the order the network happened to answer. */
+let writeQueue = Promise.resolve();
+
+function writeNote(id, title, body) {
+  const run = writeQueue.catch(() => {}).then(async () => {
+    const saved = await db.updateNote(id, { title, body });
+    const row = S.notes.find((n) => n.id === id);
+    if (row) {
+      row.title = title;
+      row.body = body;
+      row.updated_at = saved.updated_at;
+    }
+    if (S.current?.id === id) S.lastSaved = new Date(saved.updated_at);
+    return saved;
+  });
+  writeQueue = run;
+  return run;
+}
+
+/* Leaving a note must not wait for its own save. The body is already in
+ * S.current (onEdit keeps it current on every keystroke), so the write can be
+ * handed to the database and forgotten, and the next note opened at once.
+ * Errors are still spoken, on the note that is now open, because a save that
+ * failed silently is worse than one that blocked a click. */
+function saveBehind() {
+  clearTimeout(S.saveTimer);
+  const note = S.current;
+  if (!note || !S.dirty) return;
+
+  const id = note.id;
+  const title = note.title;
+  const body = note.body;
+  S.dirty = false;
+
+  writeNote(id, title, body).catch((err) => {
+    /* The words are not lost because the write failed: they are put back where
+     * the next save will find them. Telling somebody the save failed without
+     * keeping the text would be the worse half of the same mistake. */
+    const row = S.notes.find((n) => n.id === id);
+    if (row) { row.title = title; row.body = body; }
+    if (S.current?.id === id) { S.current.title = title; S.current.body = body; S.dirty = true; }
+    updateStatus(friendly(err));
+  });
+}
+
 async function flush() {
   clearTimeout(S.saveTimer);
   if (!S.current) return;
@@ -1709,18 +1769,13 @@ async function flush() {
 
   S.inFlight = (async () => {
     try {
-      const saved = await db.updateNote(id, { title, body });
+      await writeNote(id, title, body);
 
-      if (S.current?.id === id) {
-        S.lastSaved = new Date(saved.updated_at);
-        if (S.current.title === title && S.current.body === body) S.dirty = false;
-      }
+      if (S.current?.id === id
+          && S.current.title === title && S.current.body === body) S.dirty = false;
 
       const row = S.notes.find((n) => n.id === id);
       if (row) {
-        row.title = title;
-        row.body = body;
-        row.updated_at = saved.updated_at;
         paintList();
         markListCurrent(id);
       }

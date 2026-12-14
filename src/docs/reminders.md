@@ -79,6 +79,18 @@ If `me` says "not signed in": `node src/tools/vpl-api.mjs login "$VPL_EMAIL"`
   `finish_reason: 'length'` — a 200 that looks like an empty answer. At 16000 it
   answers the same part in 16 seconds. Budget for the thinking, and never read
   `content: null` as "the model had nothing to say".
+- **A click is a read: never make it wait for a write.** `vn` opened a note
+  with `if (S.dirty) await flush()` and then fetched the note again. One save
+  that stalled for minutes froze the entire tree — the address changed, nothing
+  was painted, and the browser offered to kill the tab. The rule: take the text
+  off the surface, hand the write to a queue, and open what was clicked now.
+  `src/apps/vn/test/click-check.mjs` holds a save open and asserts a click still
+  works (old code: never opened; new: 26 ms).
+- **The list already carries every body, so a click needs no request.**
+  `listNotes()` selects `body`; `getNote()` per click added nothing but a round
+  trip. The browser holds about six connections per host, so forty clicks queued
+  behind each other with a median wait of 1.7 s — measured, not guessed. Fetch
+  only what is genuinely not in hand (a deep link, a note shared by code).
 - **`chat.js` must forward the caller's `Origin` to upstream.** The suite's own
   `/vp` door asks who is calling; without the header a `vp_` key works from
   `src/serve.py` (which adds it) and fails deployed with a message that names a
