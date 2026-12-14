@@ -160,3 +160,34 @@ like a different bug entirely:
 
 The API worker also needs the origin in `_origins.js`, or the page loads and the
 model calls are refused.
+
+## A link is a key, not a badge
+
+`vf_share_role` is what the table policy asks, and it must only ever answer
+about an **address**:
+
+```
+where s.email is not null
+  and lower(s.email) = lower(viewer_email)
+```
+
+A `code` is deliberately not in that clause. It is a secret handed to whoever
+the link was sent to, and the way in for that holder is `vf_read_share(code)` —
+a function given the code, returning that subtree and nothing else. Putting
+`code is not null` into the role function makes every public link a grant held
+by *every signed-in person*, and the folder appears in their rail as if they
+owned it. That was live for a day and was reported as a suite failing to create
+a folder inside a read-only one.
+
+The bucket needs a second, different question, because a visitor with a link has
+no address on any grant:
+
+| function | question |
+|---|---|
+| `vf_can_read(node)` | may **this person** read it? (an address) |
+| `vf_object_is_public(name)` | was a code made anywhere on this path? (a code) |
+
+The second must be `security definer`: asked as the caller it would run a
+subquery over `vf_nodes`, which an anonymous visitor may not select from, and
+it would answer "no" — a download failing with `Object not found`, which looks
+like a missing file rather than a missing permission.
