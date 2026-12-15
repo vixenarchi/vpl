@@ -241,6 +241,27 @@ function sharedWithMe(p) {
   return !!p.user_id && !!me && p.user_id !== me;
 }
 
+/* Giving a shared document back. The document stays with whoever shared it;
+ * only the grant addressed to me goes. */
+async function leaveProject(id) {
+  const p = S.projects.find((x) => x.id === id);
+  if (!p) return;
+  if (!confirm(`Remove “${p.title || 'this document'}” from your list? It stays theirs.`)) return;
+  try {
+    await db.leaveShare(id);
+    if (S.project && S.project.id === id) {
+      S.project = null;
+      showWelcome();
+      location.hash = '';
+    }
+    S.projects = S.projects.filter((x) => x.id !== id);
+    paintProjects();
+    flash('removed from your list — it is still theirs.', 'ok');
+  } catch (err) {
+    flash(err.message || 'could not leave', 'bad');
+  }
+}
+
 function paintProjects() {
   const ul = $('#proj-list');
   ul.classList.toggle('bin-mode', S.jobBin);
@@ -254,8 +275,10 @@ function paintProjects() {
     : S.projects.map((p) => `
       <li class="proj-row ${S.project && p.id === S.project.id ? 'on' : ''}" data-id="${p.id}">
         <button class="pick" type="button" title="${esc(p.title)}">${esc(p.title)}</button>
-        ${sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename or remove">shared</span>' : ''}
-        ${sharedWithMe(p) ? '' : `<button class="kill o-only" type="button" title="move this document to the recycle bin" data-del-project="${p.id}">✕</button>`}
+        ${sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : ''}
+        ${sharedWithMe(p)
+          ? `<button class="leave" type="button" title="remove this document from your list — it stays theirs" data-leave-project="${p.id}">leave</button>`
+          : `<button class="kill o-only" type="button" title="move this document to the recycle bin" data-del-project="${p.id}">✕</button>`}
       </li>`).join('');
   $('#proj-none').hidden = S.projects.length > 0;
   $('#proj-none').textContent = S.jobBin
@@ -1611,6 +1634,8 @@ function wireChrome() {
   $('#btn-new').onclick = newProject;
   $('#btn-first').onclick = newProject;
   $('#proj-list').addEventListener('click', (e) => {
+    const leave = e.target.closest('button[data-leave-project]');
+    if (leave) return leaveProject(leave.dataset.leaveProject);
     const del = e.target.closest('button[data-del-project]');
     if (del) return removeProject(del.dataset.delProject);
     const back = e.target.closest('button[data-back-project]');

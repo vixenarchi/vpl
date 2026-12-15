@@ -227,6 +227,27 @@ function sharedWithMe(p) {
   return !!p.user_id && !!me && p.user_id !== me;
 }
 
+/* Giving a shared funnel back. The note stays with whoever shared it; only the
+ * grant addressed to me goes. `confirm` because it disappears from your rail and
+ * coming back needs them to share it again — a thing a person should not do by
+ * accident while reaching for the row above. */
+async function leaveProject(p) {
+  if (!confirm(`Remove “${p.title}” from your list? It stays theirs.`)) return;
+  try {
+    await db.leaveShare(p.id);
+    if (S.project && S.project.id === p.id) {
+      S.project = null;
+      $('#funnel').hidden = true;
+      location.hash = '';
+    }
+    S.projects = S.projects.filter((x) => x.id !== p.id);
+    paintProjects();
+    say($('#proj-meta'), 'removed from your list — it is still theirs.', 'ok');
+  } catch (e) {
+    say($('#proj-meta'), e.message, 'bad');
+  }
+}
+
 function paintProjects() {
   const ul = $('#proj-list');
   ul.innerHTML = '';
@@ -246,14 +267,20 @@ function paintProjects() {
       return;
     }
     const shared = sharedWithMe(p);
+    /* A shared row's ✕ does not bin somebody else's funnel. It gives back the
+     * grant that put it here — which is the only thing about this row that is
+     * yours. Two different verbs, so two different words. */
     li.innerHTML = `<button class="pick" type="button">${esc(p.title)}</button>
-      ${shared ? '<span class="shared-mark" title="shared with you — not yours to rename or remove">shared</span>' : ''}
+      ${shared ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : ''}
       <span class="n" title="ideas">·</span>
-      ${shared ? '' : '<button class="kill" type="button" title="move this funnel to the recycle bin">✕</button>'}`;
+      <button class="${shared ? 'leave' : 'kill'}" type="button" title="${
+        shared ? 'remove this funnel from your list — it stays theirs' : 'move this funnel to the recycle bin'
+      }">${shared ? 'leave' : '✕'}</button>`;
     li.querySelector('.pick').onclick = () => openProject(p.id);
-    /* a shared row has no ✕ — asking for one must not take the rail down with it */
     const kill = li.querySelector('.kill');
     if (kill) kill.onclick = () => removeProject(p);
+    const leave = li.querySelector('.leave');
+    if (leave) leave.onclick = () => leaveProject(p);
     ul.append(li);
   });
   $('#proj-none').hidden = S.projects.length > 0;

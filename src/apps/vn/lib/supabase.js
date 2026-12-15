@@ -342,10 +342,15 @@ export async function setShareRole(id, role) {
   return data;
 }
 
+/* A delete that RLS refuses returns no error and no rows: PostgREST matches
+ * nothing and calls that success. Left alone, the app would say "removed" while
+ * the row was still there — the same silent shape as a truncated list. So the
+ * deleted row is asked for, and its absence is the only proof it went. */
 export async function removeShare(id) {
   const db = await client();
-  const { error } = await db.from('vn_shares').delete().eq('id', id);
+  const { data, error } = await db.from('vn_shares').delete().eq('id', id).select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new Error('that share is not yours to remove');
 }
 
 /* Is this address registered? Sharing is only allowed with an existing account,

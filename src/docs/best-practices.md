@@ -128,6 +128,37 @@ browser profiles. The suite has no account switcher and will not grow one.
 - **Before publishing, ask who the address is for.** A page for yourself belongs
   in your notes, not on the internet.
 
+## When somebody shares something with you
+
+Every app shows what was shared with you beside what you own, marked `shared`.
+The jobs those two kinds of row support are not the same, and the difference
+matters the first time you reach for one:
+
+- **A note somebody shared with you is theirs.** You cannot rename it, you
+  cannot bin it, and you cannot pass it on — sharing is one step, never a chain.
+- **But the grant is addressed to you, so you can give it back.** In `vn` the
+  share dialog offers *remove from my list*; in the other apps the row carries a
+  `leave` button where your own rows carry a `✕`. Binned is a cross; given back
+  is a leaving.
+- **Leaving deletes the grant, it does not hide it.** The row is the truth both
+  people read: your tree and their "shared with" list are looking at one record.
+  Hiding it would let the two disagree, which is the shape of bug this project
+  keeps finding. The consequence to know is that **the owner's list loses you
+  too** — they will see that you are no longer there, rather than a share that
+  looks alive and isn't. If they still want you to have it, they share again, and
+  that is a fresh decision on their part, which is what it is.
+- **Leaving is not deleting.** The note, the funnel, the file stays exactly
+  where it was, with the person who made it. Nothing you could read is lost.
+- **A grant you received cannot be granted onward.** If somebody has to reach a
+  colleague, ask the owner; a chain of shares would make "who can see this" a
+  question with no answer.
+
+Since `vn` shows it, one design note that is easy to get wrong if you build
+something similar: the delete is verified by asking for the deleted row back.
+PostgREST answers a delete that RLS refuses with no error and no rows — so a
+screen that trusts the absence of an error will tell a person "removed" while the
+row sits there. The check is one `.select('id')` and a length.
+
 ## Keeping it fast
 
 The suite was built with one rule that is worth knowing as a user, because it

@@ -251,8 +251,23 @@ await gp.waitForSelector('#app:not([hidden])');
 ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)')), 'signing in makes the copy on the way');
 /* the copy opens as soon as it exists; its document is fetched after that, so
  * reading the body at the moment the title changes reads an empty field */
-ok(await until(async () => (await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 15000),
-  'the copy carries the document');
+const carried = await until(async () => (await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 15000);
+ok(carried, 'the copy carries the document');
+
+/* The copy writes every version in one statement. If it does not carry each
+ * version's own timestamp they all land on the same instant, and "the newest
+ * document" stops being a fact — the desk opens whichever row the database
+ * hands back first. That is what `va_read_share` dropping `created_at` did, and
+ * it stayed invisible while a tie was broken by storage order. Two versions with
+ * one timestamp is the whole bug, so it is asserted directly. */
+const copyTimes = await gp.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  const ps = await db.listProjects();
+  const outs = await db.listOutputs(ps[0].id);
+  return { n: outs.length, times: [...new Set(outs.map((o) => o.created_at))].length };
+});
+ok(copyTimes.n >= 2 ? copyTimes.times === copyTimes.n : true,
+  'and each version of it keeps its own time', JSON.stringify(copyTimes));
 
 await gp.click('#proj-list .proj-row.on .kill');
 await gp.waitForTimeout(1200);

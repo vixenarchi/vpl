@@ -12,6 +12,32 @@ function cfg() {
   return c;
 }
 
+/* ── pages ──────────────────────────────────────────────────────────
+ * PostgREST answers at most `api.max_rows` rows and says nothing when it stops.
+ * An account that outgrows that ceiling loses the tail of every list in
+ * silence — rows are in the database, the app simply never asks. vn found this
+ * by importing a folder of documents: 1194 notes, a tree of a thousand, and no
+ * error anywhere.
+ *
+ * `build()` must return a fresh query for one page (a Supabase builder is
+ * consumed by the first await). `order` is applied inside, because a page of a
+ * sort with ties repeats or skips rows — an import creates exactly that, and
+ * `id` as the last tie-break makes the order total.
+ */
+const PAGE = 1000;
+
+async function pages(build, order = []) {
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = build().range(from, from + PAGE - 1);
+    for (const [col, opts] of order) q = q.order(col, opts);
+    const { data, error } = await q;
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < PAGE) return all;
+  }
+}
+
 async function client() {
   if (_client) return _client;
   const c = cfg();
@@ -109,12 +135,13 @@ export async function watchAuth(cb) {
 /* ── documents ────────────────────────────────────────────────────── */
 export async function listProjects({ bin = false } = {}) {
   const db = await client();
-  let q = db.from('vr_projects').select(P);
-  q = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-  const { data, error } = await q.order('deleted_at', { ascending: false })
-    .order('updated_at', { ascending: false });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => {
+      const q = db.from('vr_projects').select(P);
+      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    },
+    [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
+  );
 }
 
 /* a document is the container: the rows inside it are only readable through it,
@@ -273,10 +300,10 @@ const TH = 'id,project_id,parent_id,name,pos,created_at';
 
 export async function listThemes(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vr_themes').select(TH)
-    .eq('project_id', projectId).order('pos', { ascending: true }).order('name', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vr_themes').select(TH).eq('project_id', projectId),
+    [['pos', { ascending: true }], ['name', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function addTheme(projectId, name, parentId = null) {
@@ -307,10 +334,10 @@ const V = 'id,project_id,axis,value,color,pos';
 
 export async function listVocab(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vr_vocab').select(V)
-    .eq('project_id', projectId).order('axis', { ascending: true }).order('pos', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vr_vocab').select(V).eq('project_id', projectId),
+    [['axis', { ascending: true }], ['pos', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function addVocab(projectId, axis, value, color = 'grey') {
@@ -331,12 +358,13 @@ export async function addVocab(projectId, axis, value, color = 'grey') {
  * reused, so a row that comes back is still R12, not a new R12. */
 export async function listReqs(projectId, { bin = false } = {}) {
   const db = await client();
-  let q = db.from('vr_reqs').select(R).eq('project_id', projectId);
-  q = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-  const { data, error } = await q.order('pos', { ascending: true })
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => {
+      const q = db.from('vr_reqs').select(R).eq('project_id', projectId);
+      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    },
+    [['pos', { ascending: true }], ['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function binReq(id) {
@@ -402,10 +430,10 @@ export async function deleteReq(id) {
 /* ── the words a document assumes ─────────────────────────────────── */
 export async function listTerms(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vr_terms').select(T)
-    .eq('project_id', projectId).order('term', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vr_terms').select(T).eq('project_id', projectId),
+    [['term', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function addTerm(projectId, term, meaning = '') {
@@ -436,10 +464,10 @@ const SH = 'id,project_id,owner_id,code,email,role,pending,created_at';
 
 export async function listShares(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vr_shares').select(SH)
-    .eq('project_id', projectId).order('created_at', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vr_shares').select(SH).eq('project_id', projectId),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 function newCode() {
@@ -513,4 +541,25 @@ export async function setAccount(patch) {
   const { data, error } = await db.auth.updateUser(body);
   if (error) throw error;
   return data.user;
+}
+
+/* ── leaving ────────────────────────────────────────────────────────
+ * A project somebody shared with you cannot be renamed or binned by you — it is
+ * theirs. But the grant addressed to your own address is yours to give back, or
+ * it would sit in your rail for ever with no way out but deleting the account.
+ * Owner deletes their grants; an addressee deletes the one addressed to them.
+ * See the `*_shares_leave` policies.
+ *
+ * `select('id')` is not decoration: PostgREST answers a delete RLS refuses with
+ * no error and no rows, so without asking for the deleted row back the app would
+ * report a removal that did not happen. */
+export async function leaveShare(projectId) {
+  const db = await client();
+  const s = await session();
+  const mine = (s?.user?.email || '').toLowerCase();
+  if (!mine) throw new Error('not signed in');
+  const { data, error } = await db.from('vr_shares')
+    .delete().eq('project_id', projectId).eq('email', mine).select('id');
+  if (error) throw error;
+  if (!data || !data.length) throw new Error('that is not yours to remove');
 }

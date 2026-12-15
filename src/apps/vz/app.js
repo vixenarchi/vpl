@@ -219,10 +219,13 @@ function renderRail() {
         + '<button class="row-restore" type="button" title="put it back" data-back-project>restore</button>'
         + '<button class="kill" type="button" title="delete it for good" data-purge-project>✕</button>'
       : `<button class="pick" type="button">${esc(p.title || 'untitled')}</button>`
-        + (sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename or remove">shared</span>' : '')
+        + (sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : '')
         + (p.published ? '<span class="n" title="published">pub</span>' : '')
-        /* the bin is the owner's decision, so a shared row gets no ✕ at all */
-        + (sharedWithMe(p) ? '' : '<button class="kill" type="button" title="move the dictionary to the recycle bin">✕</button>');
+        /* the bin is the owner's decision, so a shared row gets no ✕ — but the
+         * grant addressed to you is yours to give back, or it sits here for ever */
+        + (sharedWithMe(p)
+          ? '<button class="leave" type="button" title="remove this dictionary from your list — it stays theirs">leave</button>'
+          : '<button class="kill" type="button" title="move the dictionary to the recycle bin">✕</button>');
     list.append(li);
   }
   $('#proj-none').hidden = S.projects.length > 0;
@@ -292,6 +295,22 @@ $('#proj-list').addEventListener('click', async (e) => {
     if (!confirm(`delete "${p?.title || 'this dictionary'}" and every key in it, for good?`)) return;
     await db.deleteProject(li.dataset.id);
     await loadProjects();
+    return;
+  }
+  if (e.target.classList.contains('leave')) {
+    const p = S.projects.find((x) => x.id === li.dataset.id);
+    if (!p) return;
+    if (!confirm(`Remove “${p.title || 'this dictionary'}” from your list? It stays theirs.`)) return;
+    try {
+      await db.leaveShare(p.id);
+      if (S.project && S.project.id === p.id) {
+        S.project = null;
+        $('#proj-title').value = '';
+      }
+      await loadProjects();
+    } catch (err) {
+      alert(err.message || 'could not leave');
+    }
     return;
   }
   if (e.target.classList.contains('kill')) {

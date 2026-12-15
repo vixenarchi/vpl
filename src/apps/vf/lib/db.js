@@ -14,6 +14,32 @@
 const cfg = () => window.__VPL_CONFIG__ || {};
 let _client = null;
 
+/* ── pages ──────────────────────────────────────────────────────────
+ * PostgREST answers at most `api.max_rows` rows and says nothing when it stops.
+ * An account that outgrows that ceiling loses the tail of every list in
+ * silence — rows are in the database, the app simply never asks. vn found this
+ * by importing a folder of documents: 1194 notes, a tree of a thousand, and no
+ * error anywhere.
+ *
+ * `build()` must return a fresh query for one page (a Supabase builder is
+ * consumed by the first await). `order` is applied inside, because a page of a
+ * sort with ties repeats or skips rows — an import creates exactly that, and
+ * `id` as the last tie-break makes the order total.
+ */
+const PAGE = 1000;
+
+async function pages(build, order = []) {
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = build().range(from, from + PAGE - 1);
+    for (const [col, opts] of order) q = q.order(col, opts);
+    const { data, error } = await q;
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < PAGE) return all;
+  }
+}
+
 async function client() {
   if (_client) return _client;
   const c = cfg();
@@ -95,12 +121,10 @@ const FIELDS = 'id,user_id,parent_id,position,kind,title,file_path,file_name,fil
  * somebody who may not even have an account. */
 export async function listNodes() {
   const db = await client();
-  const { data, error } = await db.from('vf_nodes')
-    .select(FIELDS)
-    .order('position', { ascending: true })
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data || [];
+  return pages(
+    () => db.from('vf_nodes').select(FIELDS),
+    [['position', { ascending: true }], ['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function getNode(id) {
@@ -234,10 +258,10 @@ export async function purgeNode(node) {
  */
 export async function listShares() {
   const db = await client();
-  const { data, error } = await db.from('vf_shares')
-    .select('id,node_id,owner_id,code,email,role,created_at');
-  if (error) throw error;
-  return data || [];
+  return pages(
+    () => db.from('vf_shares').select('id,node_id,owner_id,code,email,role,created_at'),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function sharesFor(nodeId) {
@@ -383,4 +407,32 @@ export async function setAccount(patch) {
 export async function onAuthChange(fn) {
   const db = await client();
   db.auth.onAuthStateChange((event, session) => fn(event, session));
+}
+
+/* ── leaving ────────────────────────────────────────────────────────
+ * A file or folder somebody shared with you cannot be renamed or binned by you —
+ * it is theirs. But the grant addressed to your own address is yours to give
+ * back, or it would sit in your tree for ever with no way out but deleting the
+ * account.
+ *
+ * A grant covers the node it names and everything under it, so the node you are
+ * looking at may be covered by a grant on an ancestor. `ids` is that chain, from
+ * the node up to the root; the nearest grant found there is the one that goes.
+ *
+ * `select('id')` is not decoration: PostgREST answers a delete RLS refuses with
+ * no error and no rows, so without asking for the deleted row back the app would
+ * report a removal that did not happen.
+ */
+export async function leaveShare(ids) {
+  const db = await client();
+  const s = await session();
+  const mine = (s?.user?.email || '').toLowerCase();
+  if (!mine) throw new Error('not signed in');
+  for (const id of ids) {
+    const { data, error } = await db.from('vf_shares')
+      .delete().eq('node_id', id).eq('email', mine).select('id');
+    if (error) throw error;
+    if (data && data.length) return data[0].id;
+  }
+  throw new Error('that is not yours to remove');
 }

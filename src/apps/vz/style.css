@@ -345,3 +345,10 @@ body[data-role='view'] #proj-title { pointer-events: none; }
 .app > .body { min-height: 0; }
 .body > * { min-height: 0; }
 .spec { overflow-y: auto; overscroll-behavior: contain; }
+
+/* A word, not a cross: binned is a cross, given back is a leaving. */
+.proj-row button.leave {
+  font-size: 0.68rem; padding: 0 0.3rem; background: none; border: 1px solid var(--line);
+  border-radius: var(--radius); color: var(--ink-3); cursor: pointer; white-space: nowrap;
+}
+.proj-row button.leave:hover { color: var(--ink); border-color: var(--ink-3); }

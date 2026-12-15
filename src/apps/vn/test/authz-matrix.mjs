@@ -134,10 +134,35 @@ for (const [app, cfg] of Object.entries(APPS)) {
     const own = await req(`/rest/v1/${app}_shares?select=id&project_id=eq.${pid}&email=eq.${encodeURIComponent(B.email)}`, { tok: B.tok });
     if (own.j?.length) {
       res.push(await T('raise one\'s own grant', 'blocked', `/rest/v1/${app}_shares?id=eq.${own.j[0].id}`, { method: 'PATCH', body: { role: 'edit', pending: false } }));
-      res.push(await T('delete one\'s own grant', 'blocked', `/rest/v1/${app}_shares?id=eq.${own.j[0].id}`, { method: 'DELETE' }));
-    }
     res.push(await T('delete the row', 'blocked', `/rest/v1/${cfg.row}?id=eq.${rid}`, { method: 'DELETE' }));
     res.push(await T('delete the project', 'blocked', `/rest/v1/${app}_projects?id=eq.${pid}`, { method: 'DELETE' }));
+    /* Leaving is allowed and must be: a grant addressed to your own address is
+       * the one thing here that is yours. It was `blocked` until it became a
+       * feature — a share you did not want used to be permanent.
+       *
+       * Allowed to remove it does not mean allowed to edit it: `raise one's own
+       * grant` above is still refused, so the only thing a recipient can do to a
+       * grant is give it up. The two negatives that still matter are the ones to
+       * the right of it: somebody else's grant, and the owner's public code. */
+      /* A second guest, so "somebody else's grant" is a row that exists rather
+       * than a row this run happened not to have. Created by the owner, which is
+       * the only way a grant can come into being. */
+      const thirdEmail = `third-grant-${Math.random().toString(36).slice(2, 8)}@example.com`;
+      const made = await req(`/rest/v1/${app}_shares`, {
+        tok: A.tok, method: 'POST',
+        body: { project_id: pid, owner_id: A.id, email: thirdEmail, role: 'view', pending: false },
+      });
+      const foreign = (made.j || [])[0] || null;
+      const codeRow = (await req(`/rest/v1/${app}_shares?select=id&project_id=eq.${pid}&owner_id=eq.${A.id}`, { tok: A.tok })).j || [];
+      res.push(await T('delete the grant addressed to me', 'allowed', `/rest/v1/${app}_shares?id=eq.${own.j[0].id}`, { method: 'DELETE' }));
+      if (foreign) {
+        res.push(await T('delete a grant addressed to somebody else', 'blocked', `/rest/v1/${app}_shares?id=eq.${foreign.id}`, { method: 'DELETE' }));
+      }
+      const link = (codeRow || []).find((g) => g.id !== own.j[0].id && g.code) || codeRow[0];
+      if (link && link.id) {
+        res.push(await T('delete the owner\'s grant', 'blocked', `/rest/v1/${app}_shares?id=eq.${link.id}`, { method: 'DELETE' }));
+      }
+    }
     return res;
   };
 

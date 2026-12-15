@@ -355,7 +355,42 @@ function paintList() {
     download: (n) => download(n),
     read: (n) => readFile(n),
     repaint: () => paintList(),
+    leave: (n) => leaveNode(n),
   });
+}
+
+/* Giving a shared folder or file back. A grant covers the node it names and
+ * everything under it, so the thing to remove may be an ancestor's — the chain
+ * from this node up to the root is what db.leaveShare walks.
+ *
+ * Leaving is not deleting: the file stays where it is, with whoever shared it.
+ * Only the row addressed to me goes, which is the only row here that is mine. */
+async function leaveNode(n) {
+  const label = n.title?.trim() || n.file_name || 'it';
+  if (!confirm(`Remove “${label}” from your list? It stays theirs.`)) return;
+
+  const chain = [];
+  let cur = n, guard = 0;
+  while (cur && guard++ < 64) {
+    chain.push(cur.id);
+    cur = cur.parent_id ? S.nodes.find((x) => x.id === cur.parent_id) : null;
+  }
+
+  try {
+    await db.leaveShare(chain);
+    await loadNodes();
+    await loadShares();
+    paintList();
+    if (S.current && !S.nodes.some((x) => x.id === S.current.id)) {
+      el.view.hidden = true;
+      location.hash = '';
+    }
+    el['dir-msg'].textContent = 'removed from your list — it is still theirs';
+    el['dir-msg'].dataset.state = 'ok';
+  } catch (err) {
+    el['dir-msg'].textContent = err.message || 'could not leave';
+    el['dir-msg'].dataset.state = 'bad';
+  }
 }
 
 function paintDirView() {

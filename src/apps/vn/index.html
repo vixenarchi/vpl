@@ -181,7 +181,21 @@
   <h2>share <span id="share-for" class="share-for"></span></h2>
   <p class="muted share-scope">one link covers this note and every note under it.</p>
 
-  <section class="share-section">
+  <!-- Somebody else's note that was shared with you. You cannot re-share it and
+       you cannot change who else sees it — but you can stop being one of them. -->
+  <section id="share-leave" class="share-section share-leave" hidden>
+    <h3>shared with you</h3>
+    <p class="muted">this note is not yours. you were given <strong id="share-leave-role">access</strong>
+      to it and everything under it.</p>
+    <p class="muted share-hint">taking it away hides it from your tree. it is still
+      theirs — nothing you cannot see is deleted.</p>
+    <div class="share-leave-row">
+      <button id="share-leave-go" class="danger" type="button">remove from my list</button>
+    </div>
+    <p id="share-leave-msg" class="share-msg" aria-live="polite"></p>
+  </section>
+
+  <section id="share-owner-link" class="share-section">
     <label class="share-toggle">
       <input id="share-public" type="checkbox">
       <span>share a <strong>link</strong> — anyone who has it can read</span>
@@ -196,7 +210,7 @@
     </div>
   </section>
 
-  <section class="share-section">
+  <section id="share-owner-people" class="share-section">
     <h3>people</h3>
     <form id="share-add" class="share-add">
       <input id="share-email" type="text" inputmode="email" spellcheck="false"

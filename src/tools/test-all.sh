@@ -250,6 +250,12 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # same shapes were measured across seven apps, not guessed from one.
   run "rail · a slow answer does not take the screen back" node race-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
+  # A grant addressed to you was a one-way door: the owner could take it back,
+  # the recipient could not, so somebody else's note sat in your tree for ever.
+  # Now the addressee may delete the grant addressed to their own address — and
+  # only that one. The row goes for both sides, because the row is the truth
+  # both of them read.
+  run "vn · a share addressed to you is yours to decline" node leave-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   # end to end as a stranger: two throwaway accounts of its own, its own server on
   # 8099, RLS exercised for real, and it refuses to run against a non-local

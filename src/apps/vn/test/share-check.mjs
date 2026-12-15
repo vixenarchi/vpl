@@ -293,8 +293,13 @@ const viewerUi = await vp.evaluate(() => ({
   writeTab: document.querySelector('.tab[data-mode=write]').disabled,
   status: document.getElementById('note-status').textContent,
 }));
+/* The share button is visible to an addressee on purpose: it opens the dialog
+ * that lets them *leave*. It must not be a way to share onward — the recipient
+ * cannot re-grant, and the dialog they get has no controls for it. That half is
+ * asserted in leave-check.mjs; here the claim is only that nothing else about
+ * a view grant moved. */
 check('a view grant opens read-only',
-  viewerUi.locked && viewerUi.del && viewerUi.share && viewerUi.writeTab,
+  viewerUi.locked && viewerUi.del && viewerUi.writeTab,
   JSON.stringify(viewerUi));
 
 const viewerWrite = await vp.evaluate(async (id) => {

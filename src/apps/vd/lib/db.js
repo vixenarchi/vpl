@@ -13,6 +13,32 @@ function cfg() {
   return c;
 }
 
+/* ── pages ──────────────────────────────────────────────────────────
+ * PostgREST answers at most `api.max_rows` rows and says nothing when it stops.
+ * An account that outgrows that ceiling loses the tail of every list in
+ * silence — rows are in the database, the app simply never asks. vn found this
+ * by importing a folder of documents: 1194 notes, a tree of a thousand, and no
+ * error anywhere.
+ *
+ * `build()` must return a fresh query for one page (a Supabase builder is
+ * consumed by the first await). `order` is applied inside, because a page of a
+ * sort with ties repeats or skips rows — an import creates exactly that, and
+ * `id` as the last tie-break makes the order total.
+ */
+const PAGE = 1000;
+
+async function pages(build, order = []) {
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    let q = build().range(from, from + PAGE - 1);
+    for (const [col, opts] of order) q = q.order(col, opts);
+    const { data, error } = await q;
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < PAGE) return all;
+  }
+}
+
 async function client() {
   if (_client) return _client;
   const c = cfg();
@@ -107,12 +133,13 @@ export async function watchAuth(cb) {
  * rail asks for the live ones, the bin asks for the other side. */
 export async function listProjects({ bin = false } = {}) {
   const db = await client();
-  let q = db.from('vd_projects').select(P);
-  q = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-  const { data, error } = await q.order('deleted_at', { ascending: false })
-    .order('updated_at', { ascending: false });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => {
+      const q = db.from('vd_projects').select(P);
+      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    },
+    [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
+  );
 }
 
 export async function binProject(id) {
@@ -159,11 +186,13 @@ export async function deleteProject(id) {
  * stays valid, so a restore does not need the bucket again. */
 export async function listArtifacts(projectId, { bin = false } = {}) {
   const db = await client();
-  let q = db.from('vd_artifacts').select(A).eq('project_id', projectId);
-  q = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-  const { data, error } = await q.order('pos').order('created_at');
-  if (error) throw error;
-  return data;
+  return pages(
+    () => {
+      const q = db.from('vd_artifacts').select(A).eq('project_id', projectId);
+      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    },
+    [['pos', { ascending: true }], ['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function addArtifact(projectId, row) {
@@ -271,10 +300,10 @@ export async function listRuns(projectId, limit = 12) {
 /* ── outputs ──────────────────────────────────────────────────────── */
 export async function listOutputs(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vd_outputs').select(O)
-    .eq('project_id', projectId).order('created_at', { ascending: false });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vd_outputs').select(O).eq('project_id', projectId),
+    [['created_at', { ascending: false }], ['id', { ascending: true }]],
+  );
 }
 
 export async function addOutput(projectId, { run_id, kind, title, body }) {
@@ -311,10 +340,10 @@ function newCode() {
 
 export async function listShares(projectId) {
   const db = await client();
-  const { data, error } = await db.from('vd_shares').select(SH)
-    .eq('project_id', projectId).order('created_at', { ascending: true });
-  if (error) throw error;
-  return data;
+  return pages(
+    () => db.from('vd_shares').select(SH).eq('project_id', projectId),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
 }
 
 export async function makeLink(projectId) {
@@ -424,4 +453,25 @@ export async function setAccount(patch) {
   const { data, error } = await db.auth.updateUser(body);
   if (error) throw error;
   return data.user;
+}
+
+/* ── leaving ────────────────────────────────────────────────────────
+ * A project somebody shared with you cannot be renamed or binned by you — it is
+ * theirs. But the grant addressed to your own address is yours to give back, or
+ * it would sit in your rail for ever with no way out but deleting the account.
+ * Owner deletes their grants; an addressee deletes the one addressed to them.
+ * See the `*_shares_leave` policies.
+ *
+ * `select('id')` is not decoration: PostgREST answers a delete RLS refuses with
+ * no error and no rows, so without asking for the deleted row back the app would
+ * report a removal that did not happen. */
+export async function leaveShare(projectId) {
+  const db = await client();
+  const s = await session();
+  const mine = (s?.user?.email || '').toLowerCase();
+  if (!mine) throw new Error('not signed in');
+  const { data, error } = await db.from('vd_shares')
+    .delete().eq('project_id', projectId).eq('email', mine).select('id');
+  if (error) throw error;
+  if (!data || !data.length) throw new Error('that is not yours to remove');
 }

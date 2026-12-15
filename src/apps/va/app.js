@@ -257,8 +257,12 @@ function renderRail() {
         + '</span>'
       : `<button class="pick" type="button">${esc(p.title || 'untitled job')}</button>`
         + `<span class="tpl" title="${esc(tpl.label)}">${esc(tpl.id)}</span>`
-        + (mine ? '' : '<span class="shared-mark" title="shared with you — not yours to rename or remove">shared</span>')
-        + (mine ? '<button class="kill" type="button" title="move the job to the recycle bin">✕</button>' : '');
+        + (mine ? '' : '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>')
+        /* the bin is the owner's decision, so a shared row gets no ✕ — but the
+         * grant addressed to you is yours to give back, or it sits here for ever */
+        + (mine
+          ? '<button class="kill" type="button" title="move it to the recycle bin">✕</button>'
+          : '<button class="leave" type="button" title="remove it from your list — it stays theirs">leave</button>');
     list.append(li);
   }
   $('#proj-none').hidden = S.projects.length > 0;
@@ -267,6 +271,7 @@ function renderRail() {
 
 $('#proj-list').addEventListener('click', async (e) => {
   const kill = e.target.closest('.kill');
+  const leave = e.target.closest('.leave');
   const back = e.target.closest('[data-back]');
   const purge = e.target.closest('[data-purge]');
   const row = e.target.closest('.proj-row');
@@ -290,6 +295,20 @@ $('#proj-list').addEventListener('click', async (e) => {
     await loadProjects();
     return;
   }
+  if (leave) {
+    const p = S.projects.find((x) => x.id === id);
+    if (!confirm(`Remove “${p?.title || 'this'}” from your list? It stays theirs.`)) return;
+    try {
+      await db.leaveShare(id);
+      if (S.project?.id === id) { S.project = null; }
+      await loadProjects();
+      toast('removed from your list — it is still theirs');
+    } catch (err) {
+      toast(err.message || 'could not leave');
+    }
+    return;
+  }
+
   if (kill) {
     const p = S.projects.find((x) => x.id === id);
     /* ✕ bins. A job holds a whole document, so it keeps its words and the

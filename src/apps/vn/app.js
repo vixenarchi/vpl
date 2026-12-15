@@ -59,6 +59,9 @@ const el = {
   shareAdd: $('share-add'), shareEmail: $('share-email'), shareRole: $('share-role'),
   shareList: $('share-list'), shareMsg: $('share-msg'), shareCopyMsg: $('share-copy-msg'),
   shareWhoHint: $('share-who-hint'), shareX: $('share-x'), shareCancel: $('share-cancel'),
+  shareOwnerLink: $('share-owner-link'), shareOwnerPeople: $('share-owner-people'),
+  shareLeave: $('share-leave'), shareLeaveRole: $('share-leave-role'),
+  shareLeaveGo: $('share-leave-go'), shareLeaveMsg: $('share-leave-msg'),
 
   reader: $('reader'), readerNav: $('reader-nav'), readerTitle: $('reader-title'),
   readerMd: $('reader-md'), readerRole: $('reader-role'), readerHome: $('reader-home'),
@@ -537,6 +540,7 @@ function wire() {
   el.shareCopy.addEventListener('click', copyPublicLink);
   el.shareRenew.addEventListener('click', renewPublicLink);
   el.shareAdd.addEventListener('submit', (e) => { e.preventDefault(); addPerson(); });
+  el.shareLeaveGo.addEventListener('click', leaveShare);
   el.shareCopyMsg.addEventListener('click', copyShareMessage);
 
   document.addEventListener('keydown', onKey);
@@ -1500,7 +1504,9 @@ async function openNote(id) {
   el.btnDel.textContent = inBin ? 'restore' : 'delete';
   el.btnDel.classList.toggle('restore', inBin);
   el.btnDel.hidden = !owned;         // not yours to bin
-  el.btnShare.hidden = !owned || inBin;
+  /* An addressee cannot share this onward, but they can stop being an addressee:
+   * a door that only opens one way is not a door. */
+  el.btnShare.hidden = inBin || (!owned && !myGrant(S.current));
   el.btnChild.disabled = !editable;
   for (const tab of el.tabs) tab.disabled = !editable;
 
@@ -2017,15 +2023,54 @@ function noteShares(noteId) {
 
 function shareMsg(msg) { el.shareMsg.textContent = msg || ''; }
 
+/* The grant that gives me this note, if it is somebody else's. A note is
+ * reached through the nearest grant on it or on an ancestor, which is exactly
+ * what roleOf walks — so the same walk finds the row I am allowed to give back. */
+function myGrant(note) {
+  if (!note) return null;
+  const mine = myEmail();
+  if (!mine) return null;
+  let cur = note, guard = 0;
+  while (cur && guard++ < 64) {
+    const g = S.shares.find((x) => x.note_id === cur.id && x.email
+      && !x.pending && x.email.toLowerCase() === mine);
+    if (g) return g;
+    cur = cur.parent_id ? S.byId?.get(cur.parent_id) : null;
+  }
+  return null;
+}
+
 function openShare() {
   const note = S.current;
-  if (!note || note.user_id !== myId()) return;
+  if (!note) return;
+  const owned = note.user_id === myId();
+  const grant = owned ? null : myGrant(note);
+  /* Nobody who cannot act should be shown a dialog of switches that do nothing:
+   * the owner gets the sharing controls, an addressee gets the one control that
+   * is theirs, and a stranger gets no dialog at all. */
+  if (!owned && !grant) return;
 
   el.shareFor.textContent = note.title?.trim() || 'untitled';
+  el.shareOwnerLink.hidden = !owned;
+  el.shareOwnerPeople.hidden = !owned;
+  el.shareLeave.hidden = owned;
+  el.shareCancel.hidden = false;
   shareMsg('');
   whoHint('');
-  paintShare();
+  leaveMsg('');
+  if (owned) paintShare();
+  else paintLeave(grant);
   el.share.showModal();
+}
+
+function leaveMsg(msg) { el.shareLeaveMsg.textContent = msg || ''; }
+
+/* The recipient's half of the dialog: what was given, and the one thing that is
+ * theirs to do with it. */
+function paintLeave(grant) {
+  el.shareLeaveRole.textContent = grant.role === 'edit' ? 'can edit access' : 'read-only access';
+  el.shareLeaveGo.disabled = false;
+  el.shareLeaveGo.hidden = false;
 }
 
 function replaceShare(row) {
@@ -2188,6 +2233,34 @@ async function togglePublicLink() {
   } catch (err) {
     el.sharePublic.checked = !!pub;      // put the switch back where it was
     shareMsg(friendly(err));
+  }
+}
+
+/* Removing yourself is a delete of the grant addressed to you, which the policy
+ * now permits. The row is the truth both sides read, so it goes rather than
+ * being hidden: the owner's list and your tree must not disagree. */
+async function leaveShare() {
+  const note = S.current;
+  if (!note) return;
+  const grant = myGrant(note);
+  if (!grant) return;
+
+  el.shareLeaveGo.disabled = true;
+  try {
+    await db.removeShare(grant.id);
+    S.shares = S.shares.filter((x) => x.id !== grant.id);
+    indexShares();
+    el.share.close();
+    /* The note is no longer yours to see, so the screen cannot keep showing it:
+     * fall back to the parent if that is still readable, else to no note. */
+    const parent = note.parent_id ? S.byId.get(note.parent_id) : null;
+    if (parent && roleOf(parent)) location.hash = '#/n/' + parent.id;
+    else location.hash = '';
+    paintList();
+    toast('removed from your list — it is still theirs.');
+  } catch (err) {
+    el.shareLeaveGo.disabled = false;
+    leaveMsg(friendly(err));
   }
 }
 

@@ -1079,3 +1079,9 @@ kbd {
   .doc a { color: #000; text-decoration: underline; }
   .doc pre, .doc .box { break-inside: avoid; }
 }
+
+/* The recipient's half of the share dialog: one fact and one button. No
+ * switches, because there is nothing here for them to switch. */
+.share-leave p { margin: 0 0 0.5rem; }
+.share-leave .share-hint { margin-bottom: 0.75rem; }
+.share-leave-row { display: flex; gap: 0.5rem; }

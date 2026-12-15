@@ -142,12 +142,15 @@ and the price is worth it. Where a limit has a workaround, it says so.
   not removed: past ten thousand notes the same silent truncation returns. The
   loop in `listNotes()` does not care (it asks for 1000 at a time), so `vn` is safe
   either way.
-- **The other seven apps have no paging and no range.** `vi`, `vr`, `vz`, `vd`,
-  `vc`, `va`, `vf` list every project or node in one request, so they inherit
-  whatever ceiling the API is set to. At 10000 that is far beyond what anyone has
-  built; written down because it is the same silent shape that cost `vn` an
-  afternoon, and because `config.toml` has been pushed from stale defaults once
-  already (see `configure.md`).
+- **Every app now reads its lists page by page.** `vi`, `vr`, `vz`, `vd`, `vc`,
+  `va` and `vf` each carry the same `pages()` helper in their `lib/db.js`: one
+  fresh query per thousand rows, with `id` as the last tie-break so a sort with
+  ties cannot repeat or skip a row. `vf` pages its tree too, which is the one
+  that matters most — a flat tree of files is the list most likely to grow.
+- **Two kinds of list are deliberately not paged**: the `listRuns` / `listJobs`
+  outputs that carry an explicit `.limit(12)` or `.limit(6)`. Those are a window
+  onto the newest runs, not an inventory of everything, and turning them into a
+  full walk would undo the reason they have a limit.
 - **One screen still holds the whole tree in memory.** Paging fixes how the rows
   arrive, not how many a browser is happy to draw. Somewhere in the tens of
   thousands the paint, not the request, becomes the problem, and nothing warns you

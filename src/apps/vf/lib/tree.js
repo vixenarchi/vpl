@@ -123,6 +123,20 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
     s.textContent = badge;
     text.append(s);
   }
+  /* A node somebody shared with you cannot be binned — it is theirs. But the
+   * grant addressed to you is yours to give back, or it sits in this tree for
+   * ever with no way out but deleting the account. The word says which of the
+   * two things happened: binned is ✕, given back is `leave`. */
+  if (!S.showingTrash && n.user_id !== (S.me?.id || null)) {
+    const leave = document.createElement('button');
+    leave.className = 'row-leave';
+    leave.type = 'button';
+    leave.title = 'remove it from your list — it stays theirs';
+    leave.setAttribute('aria-label', `leave ${n.title || n.file_name || 'it'}`);
+    leave.textContent = 'leave';
+    leave.addEventListener('click', (e) => { e.stopPropagation(); handlers.leave(n); });
+    wrap.append(leave);
+  }
 
   b.append(text);
   /* In the bin, a row is not opened — it is either put back or thrown away.
