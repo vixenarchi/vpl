@@ -160,10 +160,19 @@ try {
   ok(blocked.created === 0 && blocked.binned >= 2,
     `a binned container blocks its branch (${blocked.created} created, ${blocked.binned} skipped)`);
 
-  /* ── clean up: bin the whole test tree, parents after children ────── */
-  const rows = await (await fetch(`${url}/rest/v1/vn_notes?select=id,title,parent_id&order=title.desc`, {
-    headers: { apikey: anon, authorization: `Bearer ${t}` },
-  })).json();
+  /* ── clean up: bin the whole test tree, parents after children ──────
+   * Page by page: PostgREST stops at 1000 rows without saying so, and this
+   * account is past that now. A cleanup that silently misses half the tree is
+   * how a test account grows a permanent pile of its own leftovers. */
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await (await fetch(
+      `${url}/rest/v1/vn_notes?select=id,title,parent_id&order=title.desc&order=id.asc&offset=${from}&limit=1000`, {
+        headers: { apikey: anon, authorization: `Bearer ${t}` },
+      })).json();
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
   const byParent = new Map();
   for (const r of rows) {
     const k = r.parent_id || 'root';

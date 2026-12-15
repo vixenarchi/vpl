@@ -131,3 +131,24 @@ and the price is worth it. Where a limit has a workaround, it says so.
 - No audit log of who changed what.
 - No undo beyond the recycle bin and the browser's own text undo.
 - No themes beyond the three the shell ships.
+
+## Pagination
+
+- **`vn` reads its tree page by page.** PostgREST answers at most `api.max_rows`
+  rows and does not announce the cut, so `listNotes()` loops until a short page.
+  That is the honest fix; the number itself is a setting.
+- **That setting is now 10000**, raised from the default 1000 in
+  `src/supabase/config.toml` and pushed with `config push`. It is a ceiling moved,
+  not removed: past ten thousand notes the same silent truncation returns. The
+  loop in `listNotes()` does not care (it asks for 1000 at a time), so `vn` is safe
+  either way.
+- **The other seven apps have no paging and no range.** `vi`, `vr`, `vz`, `vd`,
+  `vc`, `va`, `vf` list every project or node in one request, so they inherit
+  whatever ceiling the API is set to. At 10000 that is far beyond what anyone has
+  built; written down because it is the same silent shape that cost `vn` an
+  afternoon, and because `config.toml` has been pushed from stale defaults once
+  already (see `configure.md`).
+- **One screen still holds the whole tree in memory.** Paging fixes how the rows
+  arrive, not how many a browser is happy to draw. Somewhere in the tens of
+  thousands the paint, not the request, becomes the problem, and nothing warns you
+  first.

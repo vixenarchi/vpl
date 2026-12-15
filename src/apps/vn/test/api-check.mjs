@@ -112,14 +112,25 @@ if (project.ok && project.json?.length) {
 const gen = api('post', 'vc_standards', '{"title":"api-check","kind":"policy","text":"x","chars":999}');
 ok(!gen.ok && /428C9|generated|non-DEFAULT/i.test(gen.text), 'a generated column refuses a value', gen.text.slice(0, 90));
 
-/* ── destroying for good takes only the row that was binned ──────────── */
-const before = api('get', 'vn_notes', 'select=id&limit=1000');
+/* ── destroying for good takes only the row that was binned ────────────
+ * Asserted by asking after that one row and one witness row written beside it,
+ * not by comparing table counts. Counting was the earlier version and it broke
+ * the moment the account passed PostgREST's silent 1000-row ceiling: both counts
+ * came back 1000, so the check could no longer tell one row from a thousand. */
+const witness = api('post', 'vn_notes', JSON.stringify({ title: `api-check witness ${Date.now()}`, body: 'w' }));
+const witnessId = witness.json?.[0]?.id;   // a POST answers with an array of rows
 const del = api('delete', 'vn_notes', `id=eq.${made.id}`);
 ok(del.ok, 'deleting for good works on a binned row');
-const after = api('get', 'vn_notes', 'select=id&limit=1000');
-ok(before.ok && after.ok && after.json.length === before.json.length - 1,
-  'and takes exactly one row with it', `${before.json?.length} → ${after.json?.length}`);
-ok(after.ok && !after.json.some((r) => r.id === made.id), 'the row is gone, not merely hidden');
+
+const goneRow = api('get', 'vn_notes', `select=id&id=eq.${made.id}`);
+const keptRow = api('get', 'vn_notes', `select=id&id=eq.${witnessId}`);
+ok(goneRow.ok && goneRow.json.length === 0,
+  'and takes exactly the row it was given',
+  `${goneRow.json?.length} rows still carry that id`);
+ok(keptRow.ok && keptRow.json.length === 1,
+  'and leaves its neighbours alone',
+  `${keptRow.json?.length ?? '(no witness)'} of the witness row remains`);
+if (witnessId) api('delete', 'vn_notes', `id=eq.${witnessId}`);
 
 const unfiltered = api('delete', 'vn_notes');
 ok(!unfiltered.ok && /filter is required/.test(unfiltered.text), 'a delete with no filter is refused by the tool');

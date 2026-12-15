@@ -238,3 +238,38 @@ is to let the tree carry titles and structure only, and let the pane ask for the
 one body it is about to show — 114 KB at boot instead of 1363 KB, and 0.3 KB per
 click instead of 0. It is a design change, not a fix, and it should be made
 looking at these four numbers rather than at an opinion.
+
+## 13. PostgREST stops at 1000 rows and does not say so
+
+Importing the real `docs.zip` into an account that already held 1051 rows broke
+`bundle-check`, which looked like a regression in the import. It was not: it was
+a **silent truncation that had been there all along**.
+
+```
+GET /rest/v1/vn_notes?select=id&order=title.asc   →  1000 rows
+Content-Range: 0-999/1194                          →  1194 exist
+```
+
+PostgREST answers at most 1000 rows unless the request asks for a range, and the
+response gives no hint that it stopped. Every query in the suite assumed it got
+everything. So on any account past a thousand notes, the rest of the tree was
+invisible — the notes were in the database and the app simply never asked.
+
+**This is the least visible class of bug there is**: nothing failed, nothing
+logged, the page looked right. It was found because a real folder was imported
+and a test that counts its own rows came up short.
+
+The fix is a range loop in `listNotes()` and in the bundle tool's `allNotes()`.
+Two details matter:
+
+- **A stable tie-break inside the range.** Paging by `updated_at` alone repeats
+  or skips rows when several share a timestamp — an import creates exactly that
+  situation. So `order('updated_at').order('id')`.
+- **A test's own cleanup must page too.** `bundle-check` read the whole table to
+  bin its leftover rows; past a thousand it binned half of them and grew a
+  permanent pile. A test that cannot see all of its own mess is a test that
+  slowly poisons the account it runs against.
+
+**The lesson:** "the list has everything" is an assumption, and an assumption
+about pagination is wrong at a specific, silent number. If a query has no
+`range`/`limit`, ask what the server's ceiling is.

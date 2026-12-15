@@ -236,8 +236,19 @@ export async function me() {
 }
 
 /** Every live note this person owns, flat. */
+/* PostgREST stops at 1000 rows and says nothing, so a page at a time until a
+ * short one. The same trap as listNotes() in the app: an account past a thousand
+ * notes has notes the tool cannot find by name. */
 async function allNotes() {
-  return (await rest('/rest/v1/vn_notes?select=id,title,body,parent_id,deleted_at&order=title.asc')) || [];
+  const PAGE = 1000;
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = (await rest(`/rest/v1/vn_notes?select=id,title,body,parent_id,deleted_at`
+      + `&order=title.asc&order=id.asc`
+      + `&offset=${from}&limit=${PAGE}`)) || [];
+    all.push(...page);
+    if (page.length < PAGE) return all;
+  }
 }
 
 /** A note by id or by title, anywhere in the person's tree. */

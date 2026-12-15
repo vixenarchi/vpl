@@ -170,3 +170,35 @@ In this order — it is the order that actually finds things:
   test.
 - **Write the number down.** "Fast enough" is not a measurement; "7 ms, 5000
   rows" is.
+
+## Importing a folder of documents
+
+The first thing worth knowing: `vn` will take a zip of markdown and turn its
+folders into a tree.
+
+```bash
+node src/tools/vpl-bundle.mjs import docs.zip              # at the top level
+node src/tools/vpl-bundle.mjs import docs.zip --into TERG    # under one note
+node src/tools/vpl-bundle.mjs export --out terg-docs.zip     # back out, same shape
+```
+
+Measured: 143 files across 12 folders (1.02 MB of markdown) imported in **1.08 s**
+— the tree is written inside one database transaction, not one request per file.
+
+Things worth doing before and after:
+
+- **Import into a note, not the top level**, unless the folder really is the whole
+  account. `--into` takes a title or an id; the folder becomes a container under it.
+- **Re-running is safe.** A directory that exists is reused, a note with the same
+  title under the same parent is updated, and a note in the bin stays in the bin —
+  an import is not a way to undo a deletion.
+- **Only `.md` travels**, both ways. Anything else in the zip is ignored, and the
+  round trip gives back the same folder with the same names.
+- **One folder is one tree.** A hundred deep-nested folders is a tree you will not
+  open; the flat-ish shape you would keep on disk is the shape to import.
+- **After a big import, reload once.** The tree is fetched at open; nothing polls.
+
+And the thing this suite learned the hard way: an account past **1000 notes** used
+to lose part of its tree in silence (see `lessons_learned.md` § 13). That is fixed
+for `vn`. If you import something very large into another app, look at whether the
+last item you expect is actually there.

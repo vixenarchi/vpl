@@ -120,19 +120,46 @@ const FIELDS = 'id,user_id,title,body,tags,parent_id,position,is_public,deleted_
 /* R8: newest first. Title and a hint of body, not the whole body.
  * Deleted notes are returned too — the app separates them, so one request
  * feeds both the list and the recycle bin. */
+/* The tree, not the notes. `body` is deliberately absent: it was here, and it
+ * meant opening vn fetched every note in full — 1363 KB on an account holding a
+ * megabyte of markdown, before the first click. `preview` is the first 200
+ * characters, which is all the row and the filter ever wanted; the pane asks for
+ * the one body it is about to show (getNote). The tree's weight now grows with
+ * the number of notes, not with their size. */
+/* PostgREST answers at most 1000 rows unless asked for a range, and it says
+ * nothing when it stops. An account that grows past a thousand notes therefore
+ * loses the rest of its tree in silence — the notes are in the database, the app
+ * simply never asks for them. Found by importing 143 documents into an account
+ * that already held a thousand rows: the import worked, the tree showed a
+ * thousand, and nothing anywhere said a word.
+ *
+ * So the list asks page by page until a short page says it has reached the end.
+ * The setting in config.toml is now 10000, which moves the ceiling; this loop
+ * does not depend on where the ceiling is, which is the point. */
+const PAGE = 1000;
+
 export async function listNotes() {
   const db = await client();
-  const { data, error } = await db
-    .from('vn_notes')
-    /* created_at is needed to keep sibling order stable. Without it the
-     * tie-break compared Invalid Date and the tree came out in an arbitrary
-     * order that changed between renders. */
-    /* user_id is part of every read because a note you do not own is drawn
-     * differently: read-only, no share button, not draggable. */
-    .select('id,user_id,title,body,parent_id,position,deleted_at,created_at,updated_at')
-    .order('updated_at', { ascending: false });
-  if (error) throw error;
-  return data;
+  const all = [];
+
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from('vn_notes')
+      /* created_at is needed to keep sibling order stable. Without it the
+       * tie-break compared Invalid Date and the tree came out in an arbitrary
+       * order that changed between renders. */
+      /* user_id is part of every read because a note you do not own is drawn
+       * differently: read-only, no share button, not draggable. */
+      .select('id,user_id,title,preview,parent_id,position,deleted_at,created_at,updated_at')
+      .order('updated_at', { ascending: false })
+      /* a stable tie-break inside updated_at, or a page boundary can repeat or
+       * skip a row when several notes share a timestamp (an import does) */
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < PAGE) return all;
+  }
 }
 
 export async function getNote(id) {

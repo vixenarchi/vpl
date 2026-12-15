@@ -76,10 +76,21 @@ try {
     process.exit(78);
   }
 
-  /* ── 1. a click must not cost a request ─────────────────────────── */
+  /* ── 1. a click fetches one note, once ──────────────────────────────
+   * The tree carries previews, not bodies (20261229000000), so the first click
+   * on a note does ask for it — that is the design, not a regression: 0.3 KB of
+   * body instead of every body at boot. What must still hold is that the ask is
+   * bounded: one request per note, not one per click, and nothing at all for a
+   * note whose body is already here. */
   let gets = 0;
+  let bytes = 0;
   page.on('request', (r) => {
     if (r.url().includes('/rest/v1/vn_notes') && r.method() === 'GET') gets++;
+  });
+  page.on('response', async (r) => {
+    if (!r.url().includes('/rest/v1/vn_notes') || r.request().method() !== 'GET') return;
+    const b = await r.body().catch(() => null);
+    bytes += b?.length || 0;
   });
 
   const rows = await page.$$eval('#list-items button[data-id]',
@@ -93,8 +104,22 @@ try {
   }, rows);
   await page.waitForTimeout(1200);
 
-  check(gets === 0, 'clicking a note in the tree asks the network for nothing',
+  check(gets <= rows.length,
+    'a first click asks for that one note, and no more than once',
     `${gets} GETs for ${rows.length} clicks`);
+
+  /* the second pass over the same notes must be free: they are in memory now */
+  const before = gets;
+  await page.evaluate(async (ids) => {
+    for (const id of [...ids].reverse()) {
+      document.querySelector(`#list-items button[data-id="${id}"]`)?.click();
+      await new Promise((r) => setTimeout(r, 60));
+    }
+  }, rows);
+  await page.waitForTimeout(1000);
+
+  check(gets === before, 'clicking a note already fetched costs nothing',
+    `${gets - before} GETs on the second pass`);
 
   /* ── 2. a stuck save must not stop a click ──────────────────────── */
   const openId = rows[0];   // the note typed into, whose save is held

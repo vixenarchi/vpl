@@ -239,9 +239,12 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # nothing ran them: tree-check was failing on a title read before its write.
   run "vn · tree" env PORT="${PORT[vn]}" node tree-check.mjs
   # A click is a read and must wait for nothing: a save held open must not stop
-  # the next note from opening, and a click must not cost a request when the
-  # list already carries every body.
+  # the next note from opening, and a note already fetched must cost no request.
   run "vn · a click waits for no save" env PORT="${PORT[vn]}" node click-check.mjs
+  # The tree carries a preview, not the notes: opening vn must not fetch every
+  # body (1363 KB before this, 63 KB on the wire after). The kind of property
+  # that quietly undoes itself when somebody adds `body` back to the list.
+  run "vn · the tree carries a preview" env PORT="${PORT[vn]}" node payload-check.mjs
   # Every app that opens something from a rail: a slow answer for A must not
   # paint over B, and clicking the row already open must cost no request. The
   # same shapes were measured across seven apps, not guessed from one.
