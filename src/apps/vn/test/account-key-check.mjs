@@ -123,6 +123,13 @@ const list = one
 const br = await chromium.launch();
 console.log('');
 
+/* The shape that actually bit somebody: an app where an older key was still
+ * lying in this browser. Adoption used to return early on any local key, so the
+ * fresh one saved on the account never arrived and the app went on failing with
+ * the old one — from the outside, "the key I saved did not propagate". Plant a
+ * stale key on the first app in the list and insist it is replaced. */
+let stalePlanted = false;
+
 for (const app of list) {
   const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
   const pg = await ctx.newPage();
@@ -130,6 +137,18 @@ for (const app of list) {
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('dialog', (d) => d.accept());
   await pg.goto(`${app.url}/`, { waitUntil: 'networkidle' });
+  if (!stalePlanted) {
+    await pg.evaluate(() => {
+      localStorage.setItem('vpl.ai', JSON.stringify({
+        url: 'http://127.0.0.1:9/old/chat/completions',
+        model: 'an-old-model',
+        key: 'sk-an-old-key-from-before',
+        savedAt: Date.now() - 86400000,
+      }));
+    });
+    stalePlanted = true;
+    await pg.reload({ waitUntil: 'networkidle' });
+  }
   await pg.waitForTimeout(900);
 
   const gate = pg.locator('#email');
@@ -142,10 +161,10 @@ for (const app of list) {
      * (a page must not wait on it to paint). A fixed 2.6 s is a guess about the
      * machine: under the gate it arrived late and the check reported that
      * nothing had adopted the key. Poll for the key itself. */
-    await untilTruthy(async () => pg.evaluate(async () => {
+    await untilTruthy(async () => pg.evaluate(async (want) => {
       const mod = await import('/vendor/ai.js');
-      return !!mod.readAi().key;
-    }).catch(() => false), 20000);
+      return mod.readAi().key === want;
+    }, FAKE).catch(() => false), 20000);
   }
 
   /* 1. the key is in the browser before any settings dialog is opened */
@@ -157,6 +176,9 @@ for (const app of list) {
   ok(store.key === FAKE, `${app.id}: the account's key is already here after signing in`,
     store.key ? 'a different key' : 'none — nothing adopted it');
   ok(store.model === 'a-test-model', `${app.id}: and so is the model that goes with it`, String(store.model));
+  if (app === list[0]) {
+    ok(store.key !== 'sk-an-old-key-from-before', `${app.id}: an older key in this browser steps aside for the account's`, store.key === FAKE ? 'the old one is still here' : String(store.key).slice(0, 12));
+  }
 
   /* 2. the settings dialog offers the account's key, rather than pretending
    * there is none (the bug that hid this for months) */

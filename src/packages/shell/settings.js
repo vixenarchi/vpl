@@ -110,6 +110,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
         <input id="set-key" type="password" spellcheck="false" autocapitalize="none"
                autocomplete="off" placeholder="sk-…">
       </div>
+      <p class="set-note" id="set-door"></p>
       <p class="set-note">the key goes from this browser to the address above, and nowhere else.</p>
     </section>
 
@@ -211,6 +212,28 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
   function paintModels() {
     const p = PROVIDERS.find((x) => x.id === provider.value);
     models.innerHTML = (p?.models || []).map((m) => `<option value="${esc(m.id)}">`).join('');
+    paintDoor();
+  }
+
+  /* Where these fields actually send the request, in one sentence.
+   *
+   * A model name and an address are two separate fields, and nothing stopped a
+   * person from changing one and not the other: type "granite" into the model and
+   * the request still leaves for NVIDIA, which then answers "no such model". From
+   * the outside that looks like the app ignoring what was saved. So the door is
+   * said out loud, and it follows the address rather than the model. */
+  function paintDoor() {
+    const box = $('#set-door');
+    if (!box) return;
+    const raw = url.value.trim().replace(/\/+$/, '');
+    let host = '';
+    try { host = raw ? new URL(aiEndpoint(raw)).host : ''; } catch { host = ''; }
+    const name = (providerFor(raw) || {}).label || '';
+    const m = model.value.trim();
+    box.textContent = !raw
+      ? 'no address yet — nothing will be sent anywhere.'
+      : `this goes to ${name && name !== 'somewhere else' ? name + ' at ' : ''}${host || raw}`
+        + `${m ? ', asking for “' + m + '”' : ''}.`;
   }
 
   /* one press: dark or normal. It writes the same palette the tab writes, so
@@ -505,7 +528,10 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
   url.addEventListener('blur', () => {
     const p = providerFor(url.value);
     if (p) { provider.value = p.id; paintModels(); }
+    else paintDoor();
   });
+  url.addEventListener('input', paintDoor);
+  model.addEventListener('input', paintDoor);
 
   /* Clicks land on whatever is under the finger — the label inside a button,
    * the mark inside a tab — so every branch asks for the nearest element that

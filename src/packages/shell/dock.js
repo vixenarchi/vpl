@@ -21,7 +21,7 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
-import { readAi, aiEndpoint } from './ai.js';
+import { readAi, aiEndpoint, refusal } from './ai.js';
 
 /* `proxy` in config.local.js is this deployment's shared door. With none, the
  * dock uses the app's own /api/chat and says so if that is missing too. */
@@ -302,8 +302,12 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       let data = null;
       try { data = JSON.parse(text); } catch { /* not json */ }
       if (!res.ok) {
-        const why = data?.error?.message || data?.error || data?.raw || text || ('http ' + res.status);
-        say(String(why).slice(0, 200), 'bad');
+        /* A door that refuses answers in its own shape, and the shape carries no
+         * `error` key for Cloud Run (where this suite's own relay lives) — so the
+         * old line fell through to the raw body and put a screenful of JSON in a
+         * chat bubble. Worse, it never named the host, which is the fact a person
+         * needs when they changed the model and not the address. */
+        say(refusal(res.status, text, { url: ai.url, model: ai.model }), 'bad');
         return;
       }
       const choice = data?.choices?.[0];

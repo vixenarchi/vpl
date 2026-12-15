@@ -148,6 +148,19 @@ ok(!(await pg.evaluate(() => document.documentElement.dataset.theme)), 'paper pu
 await pg.click('#ai-dialog [data-tab=model]');
 await pg.fill('#set-url', 'https://api.openai.com/v1');
 await pg.fill('#set-model', 'gpt-4o-mini');
+
+/* The door, said out loud. A model name and an address are separate fields, and
+ * somebody typing "granite" while the address still says NVIDIA used to get
+ * "no such model" back with no way to see why. The sentence follows the
+ * *address*, so a name that does not belong to it is visible before the call. */
+const door = (await pg.textContent('#set-door') || '').trim();
+ok(/api\.openai\.com/.test(door) && /gpt-4o-mini/.test(door),
+  'the dialog says where the request will go, and what it will ask for', door);
+await pg.fill('#set-model', 'granite-4');
+const door2 = (await pg.textContent('#set-door') || '').trim();
+ok(/api\.openai\.com/.test(door2) && /granite-4/.test(door2),
+  'and it keeps saying the address, even when the model does not belong to it', door2);
+await pg.fill('#set-model', 'gpt-4o-mini');
 await pg.fill('#set-key', 'sk-test-123');
 await pg.click('#ai-dialog [data-a=save]');
 ok(await until(async () => (await pg.textContent('.set-msg')).includes('saved')), 'save says it saved');

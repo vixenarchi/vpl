@@ -245,10 +245,19 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # body (1363 KB before this, 63 KB on the wire after). The kind of property
   # that quietly undoes itself when somebody adds `body` back to the list.
   run "vn · the tree carries a preview" env PORT="${PORT[vn]}" node payload-check.mjs
+  # A visit to a note and back must not rebuild the list. It did: every return
+  # painted all 1,250 rows again to reach the same picture, ~12,000 detached
+  # nodes per click — which is how one tab reports 3.3 GB with a 3.4 MB heap.
+  run "vn · going back does not rebuild the list" env PORT="${PORT[vn]}" node churn-check.mjs
   # Every app that opens something from a rail: a slow answer for A must not
   # paint over B, and clicking the row already open must cost no request. The
   # same shapes were measured across seven apps, not guessed from one.
   run "rail · a slow answer does not take the screen back" node race-check.mjs
+  # A door that refuses must say where it went and stay usable. Cloud Run answers
+  # {"status":400,…,"detail":"…DEGRADED function cannot be invoked"} with no
+  # `error` key, so the dock used to print the raw body and the person could not
+  # see that they had left the model on NVIDIA.
+  run "vn · a refusing model says where it went" env PORT="${PORT[vn]}" node ai-fail-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
   # A grant addressed to you was a one-way door: the owner could take it back,
   # the recipient could not, so somebody else's note sat in your tree for ever.

@@ -96,11 +96,12 @@ export const readAi = () => ({
   url: read(AI_KEY).url || '',
   key: read(AI_KEY).key || '',
   model: read(AI_KEY).model || '',
+  savedAt: Number(read(AI_KEY).savedAt) || 0,
 });
 
 export function writeAi(next) {
-  const cur = readAi();
-  write(AI_KEY, { ...cur, ...next });
+  const cur = read(AI_KEY);
+  write(AI_KEY, { ...cur, ...next, savedAt: Date.now() });
 }
 
 export const readSearch = () => ({
@@ -300,13 +301,67 @@ export async function forgetAccountAi() {
 
 /* A new browser with no key takes the account's, quietly, once. Returns true
  * when it did — the app uses that to repaint whatever says "no key yet". */
+/* The account is the truth for the key, not "whatever this browser happened to
+ * have first".
+ *
+ * This used to return early whenever a key was already in this browser. So a key
+ * saved to the account never reached the app where an older one was still lying
+ * around — which is exactly what happened: saved on the account from one app, and
+ * the others went on using a stale local copy, showing "no key" or failing with
+ * the old one. A blank slot used to be the only thing that could be filled.
+ *
+ * Now the account's row wins when it is newer than what this browser saved. The
+ * row's own `updated_at` is written every time somebody presses "save to my
+ * account", so it is the last *deliberate* act, which is the right thing to
+ * follow. A local key saved after that is newer still and is left alone. */
 export async function adoptAccountAi() {
-  if (readAi().key) return false;
+  const local = readAi();
   let row = null;
   try { row = await accountAi(); } catch { return false; }
   if (!row || !row.key) return false;
+
+  const same = local.key === row.key && local.url === row.url && local.model === row.model;
+  if (same) return false;
+
+  const accountAt = row.updated ? Date.parse(row.updated) || 0 : 0;
+  const newer = accountAt > (local.savedAt || 0);
+  if (!newer) return false;
+
   writeAi({ url: row.url, model: row.model, key: row.key });
   return true;
+}
+
+/* What a provider said when it refused, in a sentence a person can act on.
+ *
+ * Every door answers a failure in its own shape — OpenAI and NVIDIA with
+ * {"error":{"message":…}}, Gemini with a list, and Cloud Run — which is where the
+ * suite's own relay lives — with {"status":400,"title":"Bad Request","detail":
+ * "Function id '…': DEGRADED function cannot be invoked"}. All that used to reach
+ * the screen as 140 characters of truncated JSON, which reads like the app is
+ * broken rather than like the model is. It also never said *where* it went, so
+ * "I saved granite and it went to NVIDIA" could not be checked from the message.
+ */
+export function refusal(status, body, where = {}) {
+  const host = (() => { try { return new URL(where.url || '').host; } catch { return ''; } })();
+  const who = [where.model, host].filter(Boolean).join(' at ') || 'the endpoint';
+
+  let detail = '';
+  try {
+    const j = JSON.parse(body || '');
+    const d = j?.error?.message || j?.error || j?.detail || j?.title || j?.message || '';
+    detail = Array.isArray(d) ? d.map((x) => x?.message || x).join('; ') : String(d || '');
+  } catch {
+    detail = String(body || '').replace(/\s+/g, ' ').slice(0, 160);
+  }
+  const said = detail ? ': ' + String(detail).slice(0, 180) : '';
+
+  if (status === 401 || status === 403) return `${who} refused the key (${status})${said} — check the key in settings.`;
+  if (status === 404) return `${who} has no such model (404)${said} — check the model name in settings.`;
+  if (status === 429) return `${who} is rate-limiting (429)${said} — wait a minute and try again.`;
+  if (/DEGRADED|unavailable|overloaded|not ready/i.test(detail)) {
+    return `${who} is deployed but not healthy right now (${status})${said}. Nothing on this machine is wrong — try again in a minute, or pick another model.`;
+  }
+  return `${who} answered ${status}${said}`;
 }
 
 /* The three buttons under the key field. `read` returns what is currently in

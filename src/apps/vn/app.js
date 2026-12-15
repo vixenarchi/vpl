@@ -806,8 +806,31 @@ function treeOf(rows) {
   return byParent;
 }
 
-function paintList() {
+/* What the list currently shows, as one string. Rebuilding a tree of 1,250 rows
+ * is ~12,000 nodes; doing it to arrive at the same picture throws that many away
+ * for nothing, and they sit in memory until the browser decides to collect them.
+ * Returning to the list from a note — which changes nothing about the list — did
+ * exactly that on every visit.
+ *
+ * Every fact the rows are drawn from is in here: the filter, which drawer, what
+ * is folded, and each row's identity, title, hint and place. Anything that is
+ * not in here cannot make the list look different, by construction. */
+function listSignature(rows) {
+  return [
+    S.showingTrash ? 'bin' : 'live',
+    S.filter,
+    S.collapsed.size,
+    rows.length,
+    rows.map((n) => n.id + ':' + (n.title || '').length + ':' + (n.preview || '').length
+      + ':' + (n.parent_id || '-') + ':' + (n.position ?? 0)).join('|'),
+  ].join('~');
+}
+
+function paintList(force = false) {
   const rows = S.showingTrash ? S.trash : S.notes;
+  const sig = listSignature(rows);
+  if (!force && sig === S.listSig) { paintTrashCount(); return; }
+  S.listSig = sig;
 
   /* The filter reads the preview, because the list no longer carries the body.
    * That is a real narrowing: a word past the first 200 characters of a note is
@@ -1564,6 +1587,14 @@ async function openNote(id) {
     S.lastSaved = new Date(S.current.updated_at);
   }
 
+  /* A saved selection is a `Range`, and a Range holds the nodes it points into.
+   * After the editor's content is replaced the old subtree is detached but not
+   * collectable while something still points at it — and this pointed at it for
+   * the rest of the session. Dropping it here is what lets the previous note's
+   * rendered tree go; the selection is re-saved the moment somebody selects
+   * something in the new note. */
+  if (S.lastSelection && S.lastSelection.noteId !== id) S.lastSelection = null;
+
   /* The sanitiser must be in hand *before* the editable surface is painted,
    * because safeEditorHtml cleans synchronously and refuses to guess. It used to
    * be primed at boot, which meant every visitor who only ever saw the sign-in
@@ -1640,7 +1671,18 @@ function paintWrite() {
 
   const body = S.current.body || '';
   if (useSrc) el.mdSource.value = body;
-  else el.editable.innerHTML = safeEditorHtml(mdToHtml(body));
+  else {
+    /* Rendering a long note builds thousands of nodes, and doing it again for a
+     * body that is already on screen throws the old ones away for nothing — which
+     * is exactly what a click on the open note, or a switch back to the list and
+     * return, used to do. The pair is the note and its text: an edit changes the
+     * text and still repaints. */
+    if (S.renderedNote !== S.current.id || S.renderedBody !== body) {
+      el.editable.innerHTML = safeEditorHtml(mdToHtml(body));
+      S.renderedNote = S.current.id;
+      S.renderedBody = body;
+    }
+  }
 }
 
 /* The surface on screen is the truth before we leave it. */
@@ -2933,7 +2975,8 @@ async function askAgent(instruction) {
 
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(`the model answered ${res.status}${detail ? ': ' + detail.slice(0, 140) : ''}`);
+    const { refusal } = await import('./vendor/ai.js');
+    throw new Error(refusal(res.status, detail, { url: cfg.url, model: cfg.model }));
   }
 
   const json = await res.json().catch(() => null);
