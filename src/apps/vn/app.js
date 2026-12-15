@@ -8,16 +8,39 @@
  */
 
 import * as db from './lib/supabase.js';
-import * as zip from './lib/zip.js';
 import { render as renderMd, hint, cleanHtml, safeEditorHtml, primeSanitizer } from './lib/markdown.js';
 import { mdToHtml, htmlToMd, wrapInBox } from './lib/editor.js';
-import * as ai from './vendor/ai.js';
-import * as settings from './vendor/settings.js';
-import * as engine from './vendor/engine.js';
 import * as who from './vendor/who.js';
 import { mountDock } from './vendor/dock.js';
 import { mountNotice } from './vendor/notices.js';
 import { mountRail } from './vendor/rail.js';
+
+/* ── what is not needed to arrive ────────────────────────────────────
+ * The settings dialog, the model key and the zip reader are 23 KB of the 128 the
+ * sign-in screen used to weigh, and not one of them is used by a person who has
+ * not clicked anything: the theme button is one click, the gear is another, a zip
+ * is a file they choose. Static imports put all of it in front of everybody.
+ *
+ * `settings.js` imports `ai.js`, so the two are one load; `engine.js` is the
+ * endpoint list they both need. */
+let _kit = null;
+/* declared up here, not beside its function: `boot()` runs at the top of this
+ * module and would reach a `let` declared 3000 lines below before it exists */
+let _wired = null;
+function kit() {
+  if (!_kit) {
+    _kit = Promise.all([
+      import('./vendor/settings.js'),
+      import('./vendor/engine.js'),
+      import('./vendor/ai.js'),
+    ]).then(([settings, engine, ai]) => {
+      /* the model settings speak REST on their own and need the session's token;
+       * setting it here is the moment that becomes true */
+          return { settings, engine, ai };
+    });
+  }
+  return _kit;
+}
 
 /* ── elements ─────────────────────────────────────────────────────── */
 const $ = (id) => document.getElementById(id);
@@ -246,7 +269,6 @@ async function boot() {
   /* The shell's model settings speak REST on their own, so they need the
    * session's token: without this the "keep the key on my account" buttons never
    * appear and a new browser never adopts a key. (vn was the app that forgot.) */
-  ai.setTokenSource(db.currentToken);
 
   db.onAuthChange((s) => {
     const had = !!S.session;
@@ -293,10 +315,15 @@ function enterApp() {
   el.gate.hidden = true;
   el.app.hidden = false;
   db.session().then((s) => who.paintWho(document.getElementById('who'), s)).catch(() => {});
+  /* A key kept on the account arrives with the person, once, so a new browser is
+   * ready before anybody opens the settings. Deferred to here rather than to the
+   * settings dialog on purpose: "no model key yet" in a suite whose key is on the
+   * account is a lie the first press tells. `ai.js` comes with the dock, so this
+   * costs no request of its own. */
+  import('./vendor/ai.js').then((m) => m.adoptAccountAi()).catch(() => {});
   /* a key kept on the account arrives with the person, once, so a new browser is
    * ready before anybody opens the settings — "no model key yet" in a suite whose
    * key is on the account is a lie the first press tells */
-  ai.adoptAccountAi().catch(() => {});
   loadNotes();
   route();
 }
@@ -406,6 +433,12 @@ function gateMsg(text) { el.gateMsg.textContent = text || ''; }
 /* ── wiring ───────────────────────────────────────────────────────── */
 
 function wire() {
+  /* the gear is the one entry to the settings, and it must exist before the
+   * dialog they open does — otherwise the first click sets the handler that the
+   * first click was meant to run */
+  const gear = document.getElementById('btn-ai');
+  if (gear) gear.addEventListener('click', () => openSettings());
+
   el.btnOut.addEventListener('click', async () => {
     if (S.dirty) await flush();
     await db.signOut();
@@ -415,7 +448,11 @@ function wire() {
    * `toggleTheme` stays for the reader's paper/ink choice, which is about the
    * note in front of you, not about the suite. */
   for (const b of [el.btnTheme, el.gateTheme]) {
-    if (b) b.addEventListener('click', () => { settings.cycleTheme(); paintThemeButtons(); });
+    if (b) b.addEventListener('click', async () => {
+      const { settings } = await kit();
+      settings.cycleTheme();
+      paintThemeButtons();
+    });
   }
   if (el.readerTheme) el.readerTheme.addEventListener('click', toggleTheme);
 
@@ -679,7 +716,11 @@ async function loadTrash() {
       .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
     S.trashCount = S.trash.length;
     S.trashLoading = false;
-    paintList();
+    /* Only if the bin is still the thing on screen. This runs after a network
+     * answer, and the person may have clicked back to the notes while it was in
+     * the air — repainting the tree from here would replace every row under
+     * their cursor, and the click they were making would land on nothing. */
+    if (S.showingTrash) paintList();
     paintTrashCount();
   } catch (err) {
     S.trashLoading = false;
@@ -2681,6 +2722,7 @@ async function importZip(file) {
   importing = true;
   const into = S.current?.id || null;
   try {
+    const zip = await import('./lib/zip.js');
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!zip.isZip(bytes)) throw new Error('that is not a zip file');
 
@@ -2738,6 +2780,7 @@ async function exportZip() {
     walk(tree, '');
     if (!files.length) throw new Error('nothing to export');
     toast(`packing ${files.length} notes…`);
+    const zip = await import('./lib/zip.js');
     const blob = await zip.make(files);
     download(blob, `${bundleName()}.zip`);
     toast(`exported ${files.length} notes`);
@@ -2798,10 +2841,6 @@ function aiConfig() {
 }
 
 
-/* The suite's rule for endpoints lives in vendor/ai.js, so vn and vi cannot
- * disagree about whether Gemini wants /v1 or not. */
-const aiEndpoint = ai.aiEndpoint;
-
 /* Model APIs do not send CORS headers, so the browser throws their answer
  * away — the same key that works in curl fails on a page. Where the app is
  * served over http(s) it asks its own /api/chat (a Pages Function in
@@ -2825,6 +2864,10 @@ const SHARED_PROXY = ((window.__VPL_CONFIG__ || {}).proxy || '').replace(/\/$/, 
 let proxyMode = null;   /* 'same' | 'shared' | 'direct' */
 
 async function chatCall({ url, key, model, messages, max_tokens, temperature }) {
+  /* The rule for endpoints lives in vendor/ai.js, so vn and vi cannot disagree
+   * about whether Gemini wants /v1 — and it arrives with the model call rather
+   * than with the page. */
+  const { aiEndpoint } = await import('./vendor/ai.js');
   const target = aiEndpoint(url);
   const body = JSON.stringify({ url: target, key, model, messages, max_tokens, temperature });
   const doors = (proxyMode === 'shared' ? [SHARED_PROXY, '/api/chat'] : ['/api/chat', SHARED_PROXY])
@@ -2980,9 +3023,11 @@ function agentInto(where) {
 
 /* ── settings ──────────────────────────────────────────────────────── */
 async function openSettings() {
-  /* the account's key follows you in, if there is one; from here the shared
-   * dialog owns every field — model, search, key, theme, and you */
-  try { await ai.adoptAccountAi(); } catch { /* no account key, no harm */ }
+  /* First click on the gear: this is where the dialog comes from. The account's
+   * key follows you in, if there is one — the moment somebody wants the model is
+   * the moment that is worth a round trip. */
+  await wireSettings();
+  try { await (await kit()).ai.adoptAccountAi(); } catch { /* no account key, no harm */ }
   if (SET) SET.open();
 }
 
@@ -3121,7 +3166,10 @@ el.readerCopy.addEventListener('click', async () => {
 let SET = null;
 
 function wireSettings() {
-  SET = settings.mountSettings({
+  if (_wired) return _wired;
+  _wired = (async () => {
+    const { settings, engine } = await kit();
+    SET = settings.mountSettings({
     dialog: document.getElementById('ai-dialog'),
     proxy: engine.PROXY,
     onSaved: () => { try { paintSpec(); } catch { } try { paintAiHint(); } catch { } },
@@ -3155,11 +3203,14 @@ function wireSettings() {
       after: async () => { await db.signOut(); location.hash = '#/'; location.reload(); },
     },
   });
-  const gear = document.getElementById('btn-ai');
-  if (gear) gear.onclick = () => openSettings();
+    return SET;
+  })();
+  return _wired;
 }
 
-wireSettings();
+/* The gear is wired in index.html to openSettings(), which loads this on first
+ * press. Nothing calls wireSettings() at boot any more: a person who never opens
+ * the settings should not pay for them. */
 
 /* What the dock is allowed to know: the note, and the words the person had
  * selected when they asked. The selection is kept as a range, because by the
@@ -3230,7 +3281,7 @@ function useFromDock(text) {
 
 const DOCK = mountDock({
   app: 'vn',
-  openSettings: () => SET && SET.open(),
+  openSettings: () => openSettings(),
   context: dockContext,
   onUse: useFromDock,
 });

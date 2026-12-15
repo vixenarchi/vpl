@@ -83,7 +83,12 @@ check(binOff.bg === binBefore.bg && !binOff.banner, 'leaving the bin puts the pa
 /* ── reading stays reading ────────────────────────────────────────── */
 /* the two notes, by the name they carry — never by their position in a list
  * other lanes are writing to */
-const rowFor = (title) => page.locator(`#list-items .tree-row:has(.li-title:text-is("${title}")) button[data-id]`);
+/* `.first()` on purpose: this suite deletes its notes at the end, but a run that
+ * failed earlier left some behind, and a locator that must match exactly one
+ * element turns yesterday's litter into today's failure. The cleanup at the
+ * bottom removes every note with these names, so the duplicates do go. */
+const rowFor = (title) => page
+  .locator(`#list-items .tree-row:has(.li-title:text-is("${title}")) button[data-id]`).first();
 const first = 'mode probe';
 const second = 'mode probe two';
 check(await until(async () => (await rowFor(first).count()) > 0
