@@ -511,3 +511,27 @@ export function createClient(url, key, opts) {
     },
   };
 }
+
+/* Who this browser is signed in as, read from storage alone.
+ *
+ * The client in this tab keeps the session it started with, so another tab
+ * signing in as somebody else is invisible to it; storage is the shared truth.
+ * `vendor/ai.js` has the same function for the model module. This one lives
+ * here because the sign-in screen needs it before the model module is loaded —
+ * a tab sitting on the gate must still notice that a sibling tab signed in.
+ */
+export function storedId() {
+  let raw = null;
+  try {
+    const k = Object.keys(localStorage).find((x) => /^sb-.+-auth-token$/.test(x));
+    raw = k ? localStorage.getItem(k) : null;
+  } catch { return null; }
+  if (!raw) return null;
+  try {
+    const t = JSON.parse(raw)?.access_token;
+    if (typeof t !== 'string' || t.split('.').length !== 3) return null;
+    const part = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4)));
+    return claims?.sub || null;
+  } catch { return null; }
+}

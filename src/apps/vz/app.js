@@ -1,8 +1,14 @@
-import * as settings from './vendor/settings.js';
-import * as engine from './vendor/engine.js';
 import * as who from './vendor/who.js';
-import { mountDock, lastField, putInto } from './vendor/dock.js';
-import { mountNotice } from './vendor/notices.js';
+/* ── what the sign-in screen does not need ───────────────────────────
+ * The dock (with the model's own `ai.js` behind it) and the notice banner are
+ * for the signed-in screen: a person on the gate has nothing to ask about and no
+ * notice to read. Both used to be static imports, so their bytes travelled
+ * before a password was typed. They are fetched in `mountShell()`, called from
+ * the place where the app shows itself. */
+let shellMounted = false;
+let dockMod = null;
+const lastField = (...a) => dockMod?.lastField(...a) ?? null;
+const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 import { mountRail } from './vendor/rail.js';
 /* vpl · vz — zed. A project is a dictionary; a row is a key and a value.
  *
@@ -13,9 +19,11 @@ import { mountRail } from './vendor/rail.js';
  */
 
 import * as db from './lib/db.js';
-import { storedId } from './vendor/ai.js';
-import * as aiShell from './vendor/ai.js';
 import { plainAuthError, guestLine } from './vendor/words.js';
+
+/* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
+/* settings dialog and the engine are not needed to show a sign-in screen. */
+let aiShell = null, ai = null, engine = null, settings = null;
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -120,7 +128,8 @@ async function boot() {
 
   /* the shared settings dialog speaks REST to `vpl_ai` on its own; without the
    * token the "keep the key on my account" buttons never appear */
-  aiShell.setTokenSource(db.currentToken);
+  /* `aiShell` loads with the dock (see mountShell), which sets this too */
+  if (aiShell) aiShell.setTokenSource(db.currentToken);
 
   S.session = await db.session().catch(() => null);
   if (!S.session) { showGate(); return; }
@@ -168,6 +177,7 @@ function wireGate() {
 }
 
 async function enterApp() {
+  await mountShell();   /* the dock, the notices, the model and the settings */
   /* the account's model key arrives with the person, once (see vn) */
   aiShell.adoptAccountAi().catch(() => {});
   $('#gate').hidden = true;
@@ -1065,7 +1075,8 @@ document.addEventListener('click', (e) => {
  * whoever loaded the page. The same three listeners exist in every app. */
 function wireWatch() {
   const check = () => {
-    const now = storedId() || null;
+    /* read from storage, not from the model module: this runs on the gate too */
+    const now = db.storedId() || null;
     if (!S.session) {
       if (now) location.reload();
       return;
@@ -1118,7 +1129,8 @@ function wireSettings() {
   if (gear) gear.onclick = () => SET.open();
 }
 
-wireSettings();
+/* wireSettings() runs from mountShell: it needs the settings module, which is
+ * fetched after sign-in. */
 
 /* A dictionary is a list of pairs; the model gets the open one and a slice of
  * the rest, so "what do we call this elsewhere" is answerable. */
@@ -1151,13 +1163,25 @@ function useFromDock(text) {
   return putInto(field, text, null) ? '' : 'that field will not take it';
 }
 
-const DOCK = mountDock({
-  app: 'vz',
-  openSettings: () => SET && SET.open(),
-  context: dockContext,
-  onUse: useFromDock,
-});
-mountNotice({ app: 'vz', column: '#spec' });
+async function mountShell() {
+  if (shellMounted) return;
+  shellMounted = true;
+  const [dock, notices, aiM, engineM, settingsM] = await Promise.all([
+    import('./vendor/dock.js'), import('./vendor/notices.js'),
+    import('./vendor/ai.js'), import('./vendor/engine.js'), import('./vendor/settings.js'),
+  ]);
+  aiShell = aiM; ai = aiM; engine = engineM; settings = settingsM;
+  aiShell.setTokenSource(db.currentToken);
+  dockMod = dock;
+  dock.mountDock({
+    app: 'vz',
+    openSettings: () => SET && SET.open(),
+    context: dockContext,
+    onUse: useFromDock,
+  });
+  notices.mountNotice({ app: 'vz', column: '#spec' });
+  wireSettings();
+}
 
 /* The rail is a place where words pile up, so its width is the person's
  * to choose; the grip on its edge writes --rail-w and this app's layout

@@ -253,6 +253,9 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # paint over B, and clicking the row already open must cost no request. The
   # same shapes were measured across seven apps, not guessed from one.
   run "rail · a slow answer does not take the screen back" node race-check.mjs
+  # A model on this computer must be called by the page itself, never through
+  # the proxy (where localhost is Cloudflare's machine) and with no key.
+  run "vn · a model on this computer is called directly" env PORT="${PORT[vn]}" node local-model-check.mjs
   # A door that refuses must say where it went and stay usable. Cloud Run answers
   # {"status":400,…,"detail":"…DEGRADED function cannot be invoked"} with no
   # `error` key, so the dock used to print the raw body and the person could not

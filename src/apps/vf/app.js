@@ -16,14 +16,14 @@
  */
 
 import * as db from './lib/db.js';
-import * as read from './lib/read.js';
 import { paintTree, paintDir, pathOf, fmtSize } from './lib/tree.js';
-import * as settings from './vendor/settings.js';
-import * as engine from './vendor/engine.js';
-import * as ai from './vendor/ai.js';
+/* settings, engine, ai and the document reader are for after sign-in, like the
+ * dock and the notices below: they are loaded in `mountChrome()`. */
+let settings = null, engine = null, ai = null, read = null;
 import * as who from './vendor/who.js';
-import { mountDock } from './vendor/dock.js';
-import { mountNotice } from './vendor/notices.js';
+/* The dock (with the model's own `ai.js` behind it) and the notice banner are
+ * for the signed-in screen: they are fetched in `mountChrome()` instead of
+ * being static imports, so the gate does not carry them. */
 import { mountRail } from './vendor/rail.js';
 import { plainAuthError, guestLine } from './vendor/words.js';
 
@@ -176,7 +176,7 @@ async function enterApp() {
     else renderWelcome();
   } else renderWelcome();
 
-  mountChrome();
+  mountChrome().catch(() => {});
 }
 
 async function loadNodes() {
@@ -256,12 +256,18 @@ function dockContext() {
   return { text: parts.join('\n'), selection: '' };
 }
 
-function mountChrome() {
+async function mountChrome() {
   try {
+    const [dock, notices, settingsM, engineM, aiM, readM] = await Promise.all([
+      import('./vendor/dock.js'), import('./vendor/notices.js'),
+      import('./vendor/settings.js'), import('./vendor/engine.js'),
+      import('./vendor/ai.js'), import('./lib/read.js'),
+    ]);
+    settings = settingsM; engine = engineM; ai = aiM; read = readM;
     /* on a phone the notice goes to the top of the work column, so it has to be
      * told which column that is — the two states of the right-hand pane */
-    mountNotice({ app: 'vf', column: ['#view-dir', '#view-none'] });
-    DOCK = mountDock({ app: 'vf', context: dockContext });
+    notices.mountNotice({ app: 'vf', column: ['#view-dir', '#view-none'] });
+    DOCK = dock.mountDock({ app: 'vf', context: dockContext });
 
     SET = settings.mountSettings({
       dialog: el['ai-dialog'],

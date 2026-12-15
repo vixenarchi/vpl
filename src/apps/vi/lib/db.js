@@ -11,7 +11,8 @@ let _client = null;
  * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN.
  * That library brought realtime, edge functions and a query builder surface this
  * app never calls; the replacement is 7 KB and speaks the same few things. */
-import { createClient } from '../vendor/api.js';
+import { createClient, storedId } from '../vendor/api.js';
+export { storedId };
 
 function cfg() {
   const c = window.__VPL_CONFIG__;

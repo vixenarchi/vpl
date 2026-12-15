@@ -11,9 +11,31 @@ import * as db from './lib/supabase.js';
 import { render as renderMd, hint, cleanHtml, safeEditorHtml, primeSanitizer } from './lib/markdown.js';
 import { mdToHtml, htmlToMd, wrapInBox } from './lib/editor.js';
 import * as who from './vendor/who.js';
-import { mountDock } from './vendor/dock.js';
-import { mountNotice } from './vendor/notices.js';
 import { mountRail } from './vendor/rail.js';
+
+/* ── what the sign-in screen does not need ───────────────────────────
+ * The dock (with the model's own `ai.js` behind it) and the notice banner are
+ * for the signed-in screen: a person on the gate has nothing to ask about and no
+ * notice to read. Both used to be static imports, so 17 KB of them travelled
+ * before a password was typed — the gate was heavier than the app it guards.
+ *
+ * They are fetched in `mountShell()`, called from `enterApp()`. */
+let shellMounted = false;
+async function mountShell() {
+  if (shellMounted) return;
+  shellMounted = true;
+  const [{ mountDock }, { mountNotice }] = await Promise.all([
+    import('./vendor/dock.js'),
+    import('./vendor/notices.js'),
+  ]);
+  mountDock({
+    app: 'vn',
+    openSettings: () => openSettings(),
+    context: dockContext,
+    onUse: useFromDock,
+  });
+  mountNotice({ app: 'vn', column: '#main' });
+}
 
 /* ── what is not needed to arrive ────────────────────────────────────
  * The settings dialog, the model key and the zip reader are 23 KB of the 128 the
@@ -324,6 +346,7 @@ function enterApp() {
   /* a key kept on the account arrives with the person, once, so a new browser is
    * ready before anybody opens the settings — "no model key yet" in a suite whose
    * key is on the account is a lie the first press tells */
+  mountShell().catch(() => {});
   loadNotes();
   route();
 }
@@ -2909,7 +2932,13 @@ async function chatCall({ url, key, model, messages, max_tokens, temperature }) 
   /* The rule for endpoints lives in vendor/ai.js, so vn and vi cannot disagree
    * about whether Gemini wants /v1 — and it arrives with the model call rather
    * than with the page. */
-  const { aiEndpoint, coldRetry } = await import('./vendor/ai.js');
+  const { aiEndpoint, coldRetry, isLocalUrl, localCall } = await import('./vendor/ai.js');
+  /* A model on this computer is called by the page itself: our proxy is on
+   * Cloudflare's edge, where localhost is Cloudflare's machine. */
+  if (isLocalUrl(url)) {
+    proxyMode = 'direct';
+    return localCall(url, { key, model, messages, max_tokens, temperature });
+  }
   const target = aiEndpoint(url);
   const body = JSON.stringify({ url: target, key, model, messages, max_tokens, temperature });
   const doors = (proxyMode === 'shared' ? [SHARED_PROXY, '/api/chat'] : ['/api/chat', SHARED_PROXY])
@@ -3328,13 +3357,6 @@ function useFromDock(text) {
   scheduleSave();
 }
 
-const DOCK = mountDock({
-  app: 'vn',
-  openSettings: () => openSettings(),
-  context: dockContext,
-  onUse: useFromDock,
-});
-mountNotice({ app: 'vn', column: '#main' });
 
 /* The rail is a place where words pile up, so its width is the person's
  * to choose; the grip on its edge writes --rail-w and this app's layout

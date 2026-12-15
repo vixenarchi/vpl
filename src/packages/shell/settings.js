@@ -19,6 +19,7 @@
 
 import {
   PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor, needsKey, refusal, coldRetry,
+  isLocalUrl, localCall,
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi,
 } from './ai.js';
@@ -231,11 +232,16 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     const name = (providerFor(raw) || {}).label || '';
     const m = model.value.trim();
     const keyless = !needsKey(raw);
+    const local = isLocalUrl(raw);
     box.textContent = !raw
       ? 'no address yet — nothing will be sent anywhere.'
       : `this goes to ${name && name !== 'somewhere else' ? name + ' at ' : ''}${host || raw}`
         + `${m ? ', asking for “' + m + '”' : ''}.`
-        + (keyless ? ' No key is needed — the suite\'s own door holds the token for it.' : '');
+        + (local
+          ? ' The page calls it directly — it never passes through the suite\'s door, and needs no key.'
+            + ' Ollama answers only origins it was told about, so start it with'
+            + ' OLLAMA_ORIGINS=' + location.origin + ' (or *).'
+          : keyless ? ' No key is needed — the suite\'s own door holds the token for it.' : '');
     key.placeholder = keyless ? 'not needed for this one' : 'sk-…';
   }
 
@@ -462,18 +468,24 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       messages: [{ role: 'user', content: 'reply with the single word: ok' }],
       max_tokens: budget, temperature: 0,
     });
-    /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
-    const res = await coldRetry(async () => {
-      const r = await fetch('/api/chat', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body,
-      });
-      if ((r.status === 404 || r.status === 405) && proxy) {
-        return fetch(proxy, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body,
+    /* A model on this computer is called by the page itself: our proxy is on
+     * Cloudflare's edge, where localhost is Cloudflare's machine. */
+    const res = isLocalUrl(v.url)
+      ? await localCall(v.url, { key: v.key, model: v.model || 'gpt-4o-mini',
+          messages: [{ role: 'user', content: 'reply with the single word: ok' }],
+          max_tokens: budget, temperature: 0 })
+      /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
+      : await coldRetry(async () => {
+          const r = await fetch('/api/chat', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body,
+          });
+          if ((r.status === 404 || r.status === 405) && proxy) {
+            return fetch(proxy, {
+              method: 'POST', headers: { 'content-type': 'application/json' }, body,
+            });
+          }
+          return r;
         });
-      }
-      return r;
-    });
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch { /* not json */ }

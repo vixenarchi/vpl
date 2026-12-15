@@ -9,15 +9,24 @@
  */
 
 import * as db from './lib/db.js';
-import * as ai from './vendor/ai.js';
 import * as who from './vendor/who.js';
-import { mountDock, lastField, putInto } from './vendor/dock.js';
-import { mountNotice } from './vendor/notices.js';
+/* ── what the sign-in screen does not need ───────────────────────────
+ * The dock (with the model's own `ai.js` behind it) and the notice banner are
+ * for the signed-in screen: a person on the gate has nothing to ask about and no
+ * notice to read. Both used to be static imports, so their bytes travelled
+ * before a password was typed. They are fetched in `mountShell()`, called from
+ * the place where the app shows itself. */
+let shellMounted = false;
+let dockMod = null;
+const lastField = (...a) => dockMod?.lastField(...a) ?? null;
+const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 import { mountRail } from './vendor/rail.js';
-import * as settings from './vendor/settings.js';
-import * as engine from './vendor/engine.js';
 import { prompts } from './prompts.js';
 import { guestLine } from './vendor/words.js';
+
+/* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
+/* settings dialog and the engine are not needed to show a sign-in screen. */
+let ai = null, engine = null, settings = null;
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -146,6 +155,7 @@ async function boot() {
   lowerField($('#email'));
   const code = new URLSearchParams(location.search).get('s');
   if (code) {
+    await mountShell();
     wireChrome();
     $('#gate').hidden = true;
     $('#app').hidden = false;
@@ -195,6 +205,7 @@ async function login(register = false) {
 async function enter() {
   /* the account's model key arrives with the person, once, so a new
    * browser is ready before anybody opens the settings */
+  await mountShell();   /* the dock, the notices, the model and the settings */
   ai.adoptAccountAi().catch(() => {});
   $('#gate').hidden = true;
   $('#app').hidden = false;
@@ -1040,7 +1051,8 @@ async function addTermFromForm() {
  * here has a default that points at somebody else's server. */
 const SHARED_PROXY = ((window.__VPL_CONFIG__ || {}).proxy || '').replace(/\/$/, '');
 const aiCfg = () => ai.readAi();
-const aiEndpoint = ai.aiEndpoint;
+/* `ai` is loaded with the dock, after sign-in; keep this a call, not a copy */
+const aiEndpoint = (...a) => ai.aiEndpoint(...a);
 
 let aiAccount = null;
 
@@ -1051,7 +1063,8 @@ let aiAccount = null;
  * whose rows are on screen. Reloading is the honest fix — guessing which row
  * belongs to whom is how one account's data ends up under another's name. */
 function wireAuth() {
-  ai.setTokenSource(db.currentToken);
+  /* `ai` loads with the dock (see mountShell), which sets this too */
+  if (ai) ai.setTokenSource(db.currentToken);
   /* The very first event arrives before a session is read, and reloading on it
    * would be a loop. Only a page that is already showing somebody can be
    * showing the wrong somebody. */
@@ -1066,7 +1079,8 @@ function wireAuth() {
    * first two ask storage — the client in this tab still believes it is the
    * person who loaded the page. */
   const check = () => {
-    const now = ai.storedId() || null;
+    /* read from storage, not from the model module: this runs on the gate too */
+    const now = db.storedId() || null;
     /* sitting on the gate while another tab signs in is the same question in
      * reverse: if a session exists and this page has nobody, take it */
     if (!S.session) {
@@ -1149,18 +1163,22 @@ async function ask(messages) {
     url: aiEndpoint(c.url), key: c.key,
     model: c.model || 'gpt-4o-mini', messages,
   };
-  /* one retry when the edge closed a cold GPU's first answer */
-  const res = await ai.coldRetry(async () => {
-    const r = await fetch('/api/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    if ((r.status === 404 || r.status === 405) && SHARED_PROXY) {
-      return fetch(SHARED_PROXY, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  /* A model on this computer is called by the page itself: our proxy is on
+   * Cloudflare's edge, where localhost is Cloudflare's machine. */
+  const res = ai.isLocalUrl(c.url)
+    ? await ai.localCall(c.url, { key: c.key, model: c.model || 'gpt-4o-mini', messages })
+    /* one retry when the edge closed a cold GPU's first answer */
+    : await ai.coldRetry(async () => {
+        const r = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        if ((r.status === 404 || r.status === 405) && SHARED_PROXY) {
+          return fetch(SHARED_PROXY, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+          });
+        }
+        return r;
       });
-    }
-    return r;
-  });
   const text = await res.text();
   if (!res.ok) {
     let d = null;
@@ -1580,6 +1598,8 @@ async function paintShares() {
 
 /* ── a guest opens a link ─────────────────────────────────────────── */
 async function enterGuest(code) {
+  /* a guest reads a shared thing: the dock and the model come with the shell */
+  await mountShell().catch(() => {});
   S.guest = code;
   S.role = 'view';
   wireGlossary();
@@ -1946,13 +1966,24 @@ function useFromDock(text) {
   return putInto(field, text, null) ? '' : 'that field will not take it';
 }
 
-const DOCK = mountDock({
-  app: 'vr',
-  openSettings: () => SET && SET.open(),
-  context: dockContext,
-  onUse: useFromDock,
-});
-mountNotice({ app: 'vr', column: '#spec' });
+async function mountShell() {
+  if (shellMounted) return;
+  shellMounted = true;
+  const [dock, notices, aiM, engineM, settingsM] = await Promise.all([
+    import('./vendor/dock.js'), import('./vendor/notices.js'),
+    import('./vendor/ai.js'), import('./vendor/engine.js'), import('./vendor/settings.js'),
+  ]);
+  ai = aiM; engine = engineM; settings = settingsM;
+  ai.setTokenSource(db.currentToken);
+  dockMod = dock;
+  dock.mountDock({
+    app: 'vr',
+    openSettings: () => SET && SET.open(),
+    context: dockContext,
+    onUse: useFromDock,
+  });
+  notices.mountNotice({ app: 'vr', column: '#spec' });
+}
 
 /* The rail is a place where words pile up, so its width is the person's
  * to choose; the grip on its edge writes --rail-w and this app's layout

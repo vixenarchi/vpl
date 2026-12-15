@@ -9,7 +9,8 @@ let _client = null;
 
 /* The client is ours and local — vendor/api.js, staged from
  * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN. */
-import { createClient } from '../vendor/api.js';
+import { createClient, storedId } from '../vendor/api.js';
+export { storedId };
 
 function cfg() {
   const c = window.__VPL_CONFIG__;

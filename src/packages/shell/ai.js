@@ -30,6 +30,14 @@ export const PROVIDERS = [
     { id: 'gemini-3-flash-preview', note: 'newer, chatty' },
     { id: 'gemini-3.1-pro-preview', note: 'slow, careful' },
   ] },
+  /* A model on the machine in front of you. It is not reached through our
+   * proxy: the proxy runs on Cloudflare's edge, where "localhost" is Cloudflare's
+   * machine, not yours. A local address is called straight from the page. */
+  { id: 'ollama', label: 'Ollama (this computer)', keyless: true, url: 'http://localhost:11434/v1', models: [
+    { id: 'granite4.2:3b', note: 'if you have pulled it' },
+    { id: 'llama3.2', note: 'small and quick' },
+    { id: 'qwen2.5', note: 'good at text' },
+  ] },
   /* Our own model, on our own GPU. It is a Cloud Run service behind a Google
    * identity token, which a browser cannot mint — so the suite's own proxy
    * holds the service account and swaps in the token. That is why this one
@@ -70,6 +78,39 @@ export const SEARCH_PROVIDERS = [
   { id: 'tavily', label: 'Tavily', hint: '1 000 free a month, no card' },
   { id: 'serper', label: 'Serper', hint: '2 500 free credits' },
 ];
+
+/** Is this address on the machine in front of the person?
+ *
+ * `localhost`, `127.0.0.1`, `::1` and anything under `.localhost`. Such an
+ * address must not be sent to our proxy — that would ask Cloudflare's edge to
+ * reach *its* localhost — and it needs no key: an Ollama on your own machine
+ * has none. */
+export function isLocalUrl(url) {
+  let host = '';
+  try { host = new URL(String(url || '')).hostname.toLowerCase(); } catch { return false; }
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+    || host.endsWith('.localhost');
+}
+
+/** The call to a local model, made by the page itself.
+ *
+ * Ollama answers only origins it was told about, so a person's own Ollama must
+ * run with this origin in `OLLAMA_ORIGINS` (or `*`). The settings dialog says so
+ * instead of the call looking broken. */
+export function localCall(url, { key, model, messages, max_tokens, temperature, signal } = {}) {
+  const body = { model, messages };
+  if (typeof max_tokens === 'number') body.max_tokens = max_tokens;
+  if (typeof temperature === 'number') body.temperature = temperature;
+  return fetch(aiEndpoint(url), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + (key || 'ollama'),
+    },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
+}
 
 /** Whether this address needs a key pasted into the settings. A provider marked
  * `keyless` is one the suite's proxy authenticates itself (our own GPU), so

@@ -86,7 +86,12 @@ if (!flipped) {
 }
 /* the label is the same one every app shows (vendor/who.js): a name when there
  * is one, else the address tidied — vpl-guest@terg.hr reads as "Vpl Guest". */
-ok(/vpl\W*guest/i.test((await a.textContent('#who')).trim()), 'and shows the person who is actually signed in');
+/* The tab reloads into the other person, and the app now loads its shell
+ * (dock, model, settings) after sign-in before it shows itself — so wait for
+ * the app to be on screen, not for the first moment the old name is gone. */
+await a.waitForSelector('#app:not([hidden])', { timeout: 20000 }).catch(() => {});
+const whoNow = await untilText(async () => /vpl\W*guest/i.test(((await a.textContent('#who')) || '').trim()), 15000);
+ok(whoNow, 'and shows the person who is actually signed in', ((await a.textContent('#who')) || '').trim());
 
 /* nothing of the owner's job is on screen under the guest's name */
 const title = await a.inputValue('#proj-title').catch(() => '');
@@ -132,3 +137,12 @@ if (errors.length) console.log(errors.slice(0, 3).join('\n'));
 await br.close();
 console.log(`\nauth (${NAME}): ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
+
+async function untilText(fn, ms = 8000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await fn().catch(() => false)) return true;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}

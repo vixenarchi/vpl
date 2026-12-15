@@ -23,6 +23,21 @@ offers its models; typing an address from somewhere else flips the select to
 *somewhere else* rather than lying about where the key is going. The list of
 doors is `PROVIDERS` in `vendor/ai.js`, so it is the same list in every app.
 
+Two providers need no key, and for opposite reasons:
+
+- **Granite (ours)** — our own GPU. The suite's proxy holds a service account and
+  mints a Google identity token for it; the page sends nothing. The dialog says
+  so: *no key is needed — the suite's own door holds the token for it*.
+- **Ollama (this computer)** — `http://localhost:11434/v1`. It is **not** sent to
+  the proxy: that runs on Cloudflare's edge, where `localhost` is Cloudflare's
+  machine. The page calls it directly, which is why the CSP allows
+  `http://localhost:*` and `http://127.0.0.1:*` in `connect-src`. Ollama answers
+  only origins it was told about, so the dialog names the variable:
+
+  ```
+  OLLAMA_ORIGINS=https://vn.terg.hr ollama serve     # or OLLAMA_ORIGINS=*
+  ```
+
 ### search
 
 Tavily or Serper, optional. Only apps that use evidence (vi, vr) actually call

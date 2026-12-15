@@ -102,7 +102,7 @@ export function buildMessages({ template, project, artifacts, notes = '' }) {
  * browser; the proxy only passes it along. */
 export async function callModel(messages, { signal } = {}) {
   const c = ai.readAi();
-  if (!c.key) {
+  if (!c.key && ai.needsKey(c.url)) {
     const err = new Error('no model key yet');
     err.code = NO_KEY;
     throw err;
@@ -111,19 +111,23 @@ export async function callModel(messages, { signal } = {}) {
     url: ai.aiEndpoint(c.url), key: c.key, model: c.model || 'gpt-4o-mini', messages,
   });
 
-  /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
-  const res = await ai.coldRetry(async () => {
-    const r = await fetch('/api/chat', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
-    });
-    /* on a phone or a static host there is no /api/chat; the shared door is it */
-    if ((r.status === 404 || r.status === 405) && PROXY) {
-      return fetch(PROXY, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
+  /* A model on this computer is called by the page itself: our proxy is on
+   * Cloudflare's edge, where localhost is Cloudflare's machine. */
+  const res = ai.isLocalUrl(c.url)
+    ? await ai.localCall(c.url, { key: c.key, model: c.model || 'gpt-4o-mini', messages, signal })
+    /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
+    : await ai.coldRetry(async () => {
+        const r = await fetch('/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
+        });
+        /* on a phone or a static host there is no /api/chat; the shared door is it */
+        if ((r.status === 404 || r.status === 405) && PROXY) {
+          return fetch(PROXY, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
+          });
+        }
+        return r;
       });
-    }
-    return r;
-  });
   const text = await res.text();
   if (!res.ok) {
     let d = null;

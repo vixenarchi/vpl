@@ -1,8 +1,14 @@
-import * as settings from './vendor/settings.js';
-import * as engine from './vendor/engine.js';
 import * as who from './vendor/who.js';
-import { mountDock, lastField, putInto } from './vendor/dock.js';
-import { mountNotice } from './vendor/notices.js';
+/* ── what the sign-in screen does not need ───────────────────────────
+ * The dock (with the model's own `ai.js` behind it) and the notice banner are
+ * for the signed-in screen: a person on the gate has nothing to ask about and no
+ * notice to read. Both used to be static imports, so their bytes travelled
+ * before a password was typed. They are fetched in `mountShell()`, called from
+ * the place where the app shows itself. */
+let shellMounted = false;
+let dockMod = null;
+const lastField = (...a) => dockMod?.lastField(...a) ?? null;
+const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 /* vpl · vp — slips, keys and the ledger, in one screen.
  *
  * Three verbs: make (a code), take (a code somebody gave you), revoke (either).
@@ -10,9 +16,12 @@ import { mountNotice } from './vendor/notices.js';
  * without a ledger is a mystery.
  */
 import * as db from './lib/db.js';
-import { writeAi, readAi, accountAi, storedId } from './vendor/ai.js';
-import * as aiShell from './vendor/ai.js';
+import { writeAi, readAi, accountAi } from './vendor/ai.js';
 import { plainAuthError } from './vendor/words.js';
+
+/* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
+/* settings dialog and the engine are not needed to show a sign-in screen. */
+let aiShell = null, ai = null, engine = null, settings = null;
 
 /* Where a credit is spent: `door` in config.local.js. Without one, vp still
  * writes keys and tracks credits — it simply has no door to hand them out at. */
@@ -90,6 +99,7 @@ function showGate() {
 async function enterApp() {
   /* a key kept on the account arrives with the person, once: a code spends the
    * issuer's key, and "no key" is a worse first sentence than the key working */
+  await mountShell();   /* the dock, the notices, the model and the settings */
   aiShell.adoptAccountAi().catch(() => {});
   $('#gate').hidden = true;
   $('#app').hidden = false;
@@ -317,7 +327,8 @@ async function boot() {
   db.onAuthChange((s) => { if (!s) showGate(); });
 
   /* the shared settings dialog speaks REST to `vpl_ai` on its own */
-  aiShell.setTokenSource(db.currentToken);
+  /* `aiShell` loads with the dock (see mountShell), which sets this too */
+  if (aiShell) aiShell.setTokenSource(db.currentToken);
 
   S.session = await db.session().catch(() => null);
   if (!S.session) return showGate();
@@ -332,7 +343,8 @@ async function boot() {
  * believes it is whoever loaded the page. */
 function wireWatch() {
   const check = () => {
-    const now = storedId() || null;
+    /* read from storage, not from the model module: this runs on the gate too */
+    const now = db.storedId() || null;
     if (!S.session) {
       if (now) location.reload();
       return;
@@ -382,17 +394,30 @@ function wireSettings() {
   if (gear) gear.onclick = () => SET.open();
 }
 
-wireSettings();
+/* wireSettings() runs from mountShell: it needs the settings module, which is
+ * fetched after sign-in. */
 
 /* vp has no document: a code, a key and a ledger. So the dock answers and offers
  * no *use it* — there is nowhere honest for the words to go. */
-const DOCK = mountDock({
-  app: 'vp',
-  openSettings: () => SET && SET.open(),
-  context: () => ((S.codes || []).length
-    ? 'Codes in the drawer:\n' + S.codes.map((c) =>
-        `- ${c.label || 'a code'} · ${c.credits} calls · `
-        + (c.revoked ? 'revoked' : c.redeemed_by ? 'taken' : 'waiting')).join('\n')
-    : ''),
-});
-mountNotice({ app: 'vp', column: '.desk' });
+async function mountShell() {
+  if (shellMounted) return;
+  shellMounted = true;
+  const [dock, notices, aiM, engineM, settingsM] = await Promise.all([
+    import('./vendor/dock.js'), import('./vendor/notices.js'),
+    import('./vendor/ai.js'), import('./vendor/engine.js'), import('./vendor/settings.js'),
+  ]);
+  aiShell = aiM; ai = aiM; engine = engineM; settings = settingsM;
+  aiShell.setTokenSource(db.currentToken);
+  dockMod = dock;
+  dock.mountDock({
+    app: 'vp',
+    openSettings: () => SET && SET.open(),
+    context: () => ((S.codes || []).length
+      ? 'Codes in the drawer:\n' + S.codes.map((c) =>
+          `- ${c.label || 'a code'} · ${c.credits} calls · `
+          + (c.revoked ? 'revoked' : c.redeemed_by ? 'taken' : 'waiting')).join('\n')
+      : ''),
+  });
+  notices.mountNotice({ app: 'vp', column: '.desk' });
+  wireSettings();
+}
