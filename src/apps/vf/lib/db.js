@@ -415,9 +415,10 @@ export async function onAuthChange(fn) {
  * back, or it would sit in your tree for ever with no way out but deleting the
  * account.
  *
- * A grant covers the node it names and everything under it, so the node you are
- * looking at may be covered by a grant on an ancestor. `ids` is that chain, from
- * the node up to the root; the nearest grant found there is the one that goes.
+ * A grant covers the node it names and everything under it, so the row to remove
+ * is always the one the grant names — never an inherited child. `ids` is checked
+ * in order and the first one that has a grant of mine is the one that goes, so a
+ * caller may pass a chain; the app passes the single row it put the button on.
  *
  * `select('id')` is not decoration: PostgREST answers a delete RLS refuses with
  * no error and no rows, so without asking for the deleted row back the app would

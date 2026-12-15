@@ -359,9 +359,8 @@ function paintList() {
   });
 }
 
-/* Giving a shared folder or file back. A grant covers the node it names and
- * everything under it, so the thing to remove may be an ancestor's — the chain
- * from this node up to the root is what db.leaveShare walks.
+/* Giving a shared folder or file back. The button only appears on the row the
+ * grant names (see myGrantAt in lib/tree.js), so this is one id and one decision.
  *
  * Leaving is not deleting: the file stays where it is, with whoever shared it.
  * Only the row addressed to me goes, which is the only row here that is mine. */
@@ -369,15 +368,8 @@ async function leaveNode(n) {
   const label = n.title?.trim() || n.file_name || 'it';
   if (!confirm(`Remove “${label}” from your list? It stays theirs.`)) return;
 
-  const chain = [];
-  let cur = n, guard = 0;
-  while (cur && guard++ < 64) {
-    chain.push(cur.id);
-    cur = cur.parent_id ? S.nodes.find((x) => x.id === cur.parent_id) : null;
-  }
-
   try {
-    await db.leaveShare(chain);
+    await db.leaveShare([n.id]);
     await loadNodes();
     await loadShares();
     paintList();

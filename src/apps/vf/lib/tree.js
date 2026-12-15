@@ -126,8 +126,14 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
   /* A node somebody shared with you cannot be binned — it is theirs. But the
    * grant addressed to you is yours to give back, or it sits in this tree for
    * ever with no way out but deleting the account. The word says which of the
-   * two things happened: binned is ✕, given back is `leave`. */
-  if (!S.showingTrash && n.user_id !== (S.me?.id || null)) {
+   * two things happened: binned is ✕, given back is `leave`.
+   *
+   * Only on the row the grant actually names. A share covers the folder and
+   * everything under it, so a deep file inherits access without having a grant
+   * of its own: a `leave` on every inherited row would be forty buttons that all
+   * do the same one thing, and each of them would claim to be about that file.
+   * The offer belongs where the decision is. */
+  if (!S.showingTrash && myGrantAt(n, S)) {
     const leave = document.createElement('button');
     leave.className = 'row-leave';
     leave.type = 'button';
@@ -228,6 +234,15 @@ function hit(n, S, handlers) {
 
   li.append(wrap);
   return li;
+}
+
+/* The grant, addressed to my own address, on this exact node. Null for a row
+ * that only inherits access from above it — which is every row under a share. */
+function myGrantAt(n, S) {
+  const me = (S.me?.email || '').toLowerCase();
+  if (!me) return null;
+  return S.shares.find((s) => s.node_id === n.id && s.email
+    && s.email.toLowerCase() === me) || null;
 }
 
 function badgeFor(n, S) {

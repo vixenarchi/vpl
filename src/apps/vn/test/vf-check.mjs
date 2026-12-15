@@ -284,6 +284,17 @@ ok(sneak.signed !== 200,
   'and a generous guess at a signed url is refused without the code', JSON.stringify(sneak));
 
 /* ── 5. a colleague, shared by address ───────────────────────────────── */
+/* A folder inside the shared one, so "the offer is on the row the grant names"
+ * has an inherited row to be absent from. The rail is a tree of folders; without
+ * this the shared folder has no child rows to look at. */
+const SUB = 'inner ' + STAMP;
+await pg.evaluate(async ({ dir, sub }) => {
+  const db = await import('/lib/db.js');
+  const all = await db.listNodes();
+  const root = all.find((n) => n.kind === 'dir' && n.title === dir);
+  await db.createNode({ kind: 'dir', title: sub, parent_id: root.id, position: 99 });
+}, { dir: DIR, sub: SUB });
+
 await pg.click('#btn-share');
 await pg.waitForSelector('#share[open]');
 await pg.fill('#share-email', GUEST.email);
@@ -370,6 +381,43 @@ const chunks = await pg.evaluate(async () => {
 ok(chunks.count > 1, 'a document longer than one part is cut into several', JSON.stringify(chunks));
 ok(chunks.longest <= 14000, 'and no part is over the size one call may carry', String(chunks.longest));
 ok(chunks.rejoined, 'and nothing is dropped between the parts', JSON.stringify(chunks));
+
+/* ── 5e. leaving, and only where the decision is ────────────────────── */
+/* A share covers the folder and everything under it, so a deep file inherits
+ * access without having a grant of its own. The offer to give it back belongs on
+ * the row the grant names: forty buttons on forty inherited rows would all do one
+ * thing while each claimed to be about its own file. */
+/* Scoped to this run's folder: the account keeps grants from earlier runs, and
+ * "how many rows have a leave button" would count those too. */
+const thisRow = gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: DIR }) }).first();
+const leaveOnRoot = await thisRow.locator('.row-leave').count();
+ok(leaveOnRoot === 1, 'the row the grant names offers to give it back', String(leaveOnRoot));
+
+await guestRow.click();
+ok(await until(async () => (await gp.textContent('#dir-path') || '').includes(DIR), 20000),
+  'the shared folder opens again');
+/* The subfolder inside it inherits access and has no grant of its own, so it
+ * must not carry an offer that would be about something else. */
+await gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: DIR }) })
+  .first().locator('button[data-id]').click();
+const subRow = gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: SUB }) }).first();
+const subSeen = await subRow.count();
+const leaveOnSub = subSeen ? await subRow.locator('.row-leave').count() : -1;
+const leaveInPane = await gp.locator('#dir-items .row-leave').count();
+ok(subSeen === 1 && leaveOnSub === 0 && leaveInPane === 0,
+  'and nothing inside it does', `sub=${subSeen} its leave=${leaveOnSub} pane=${leaveInPane}`);
+
+/* Now actually leave. The folder keeps existing for its owner; only the grant
+ * addressed to this account goes, which is the only row here that is theirs. */
+await thisRow.locator('.row-leave').first().click();
+ok(await until(async () => !((await gp.textContent('#list-items')) || '').includes(DIR), 20000),
+  'leaving takes the folder out of the rail');
+const ownerStill = await pg.evaluate(async (title) => {
+  const db = await import('/lib/db.js');
+  const all = await db.listNodes();
+  return all.some((n) => n.title === title && !n.deleted_at);
+}, DIR);
+ok(ownerStill, 'and it is still the owner\'s folder — leaving is not deleting');
 
 /* ── 6. the phone ────────────────────────────────────────────────────── */
 await pg.setViewportSize({ width: 390, height: 844 });

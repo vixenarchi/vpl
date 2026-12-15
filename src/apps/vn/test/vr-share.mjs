@@ -211,10 +211,15 @@ ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === b
   'every row came with the copy');
 await sp.locator('#rows tr[data-id]').first().locator('.req-open').click();
 await sp.waitForTimeout(800);
-ok(await until(async () => (await sp.locator('button[data-open-file]').count()) > 0, 20000),
-  'the attached proof came with the copy too');
-const proofName = await sp.locator('button[data-open-file]').first().textContent();
-ok(proofName.includes('merenje.txt'), '...with its name intact: ' + proofName.trim());
+/* The name is read inside the loop, not after it: the list repaints while it is
+ * being looked at, and an element found once can be gone by the next await —
+ * "waiting for the count, then reading the element" is two different moments. */
+const proofName = await until(async () => {
+  const el = sp.locator('button[data-open-file]').first();
+  return (await el.count()) ? (await el.textContent().catch(() => '')) : '';
+}, 20000);
+ok(!!proofName, 'the attached proof came with the copy too');
+ok(String(proofName).includes('merenje.txt'), '...with its name intact: ' + String(proofName).trim());
 await sp.locator('button[data-close]').first().click();
 await sp.waitForTimeout(300);
 await sp.locator('#rows tr[data-id] .c-strength .chip-value').first().click();

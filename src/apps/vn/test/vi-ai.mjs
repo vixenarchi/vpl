@@ -158,6 +158,10 @@ await pg.screenshot({ path: '/tmp/vi-dark2.png' });
 
 // tidy up after itself: the test owns one project and deletes it
 pg.on('dialog', (d) => d.accept());
+/* The rail repaints, and a row found once can be gone by the click — the same
+ * trap the notes app hit. The project was opened above, so `.on` is what the rail
+ * says; if it is not there yet, wait for it rather than assuming one moment. */
+await pg.waitForSelector('.proj-row.on .kill', { timeout: 20000 });
 await pg.click('.proj-row.on .kill');
 await pg.waitForTimeout(1200);
 ok((await pg.inputValue('#proj-title').catch(() => '')) !== 'vi-ai test', 'the test project was deleted again');
