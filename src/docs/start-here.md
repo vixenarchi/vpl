@@ -9,6 +9,13 @@ on 27 Nov 2026 and is checked by the tests named at the end.
 hidden things live and what bites), `src/docs/rules.md` (the rules, each with the
 test that holds it).
 
+**Three more, about the work rather than the code:** `src/docs/limitations.md`
+(what the suite genuinely cannot do, and why each limit was accepted),
+`src/docs/best-practices.md` (how to use it well — including when one account is
+the wrong shape and a second account is the right answer), and
+`src/docs/lessons_learned.md` (what one reported freeze cost to find, and the
+measuring habits that found it).
+
 ## What this is
 
 **vpl** (vixen productivity lite) is a suite of very small, independent web

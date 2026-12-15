@@ -328,10 +328,16 @@ function renderWelcome() {
 
 /* ── one project ──────────────────────────────────────────────────── */
 async function openProject(id) {
+  /* The sequence moves here, before anything is fetched: a slow open still in
+   * the air must not land afterwards and take the screen back. See refresh(). */
+  const seq = ++_loadSeq;
   const project = S.projects.find((p) => p.id === id) || null;
   if (!project) { S.project = null; return renderWelcome(); }
+  /* the sheet already on screen is not fetched again */
+  if (S.project?.id === id && !S.guest) { document.body.dataset.rail = ''; return; }
   /* the role is a round trip; adopt the project after it, not before (see va) */
   const role = await db.roleOn(project).catch(() => null);
+  if (seq !== _loadSeq) return;              // another sheet was opened meanwhile
   S.project = project;
   S.role = role;
   S.guest = null;

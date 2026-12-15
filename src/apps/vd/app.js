@@ -303,7 +303,12 @@ function renderWelcome() {
 let _loadSeq = 0;
 
 async function openJob(id) {
+  /* The job already on the desk is not fetched again: clicking your own row is
+   * how a person says "I am here", not a request for fresh data. The sequence
+   * moves even on that path, because a slow open still in the air must not be
+   * allowed to land afterwards and take the screen back. */
   const seq = ++_loadSeq;
+  if (S.project?.id === id) { document.body.dataset.rail = ''; return; }
   const p = S.projects.find((x) => x.id === id) || null;
   if (!p) { S.project = null; return renderWelcome(); }
   localStorage.setItem('vd.last', id);

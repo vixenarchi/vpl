@@ -242,6 +242,10 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # the next note from opening, and a click must not cost a request when the
   # list already carries every body.
   run "vn · a click waits for no save" env PORT="${PORT[vn]}" node click-check.mjs
+  # Every app that opens something from a rail: a slow answer for A must not
+  # paint over B, and clicking the row already open must cost no request. The
+  # same shapes were measured across seven apps, not guessed from one.
+  run "rail · a slow answer does not take the screen back" node race-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   # end to end as a stranger: two throwaway accounts of its own, its own server on

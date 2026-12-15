@@ -316,7 +316,10 @@ function renderWelcome() {
 let _loadSeq = 0;
 
 async function openJob(id) {
+  /* the sequence moves even when nothing is fetched: a slow open still in the
+   * air must not land afterwards and take the screen back */
   const seq = ++_loadSeq;
+  if (S.project?.id === id) { document.body.dataset.rail = ''; return; }
   const p = S.projects.find((x) => x.id === id) || null;
   if (!p) { S.project = null; return renderWelcome(); }
   /* This app kept its last job under the *other* app's name ("vd.last"), so a

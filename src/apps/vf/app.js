@@ -301,7 +301,13 @@ async function route() {
 
 /* ── opening a folder ─────────────────────────────────────────────── */
 async function openNode(id) {
+  /* The sequence moves before the early return: a slow sharesFor() still in the
+   * air must not land afterwards and take the screen back to the folder you
+   * already left. */
   const seq = ++_loadSeq;
+
+  /* the folder already open is not asked about again */
+  if (S.current?.id === id && !S.showingTrash) { el.list.classList.remove('open'); return; }
   const found = S.nodes.find((n) => n.id === id) || S.trash.find((n) => n.id === id) || null;
   if (!found || found.kind !== 'dir') return;
 

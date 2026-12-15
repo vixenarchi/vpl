@@ -364,9 +364,26 @@ function showWelcome() {
   $('#welcome').hidden = false;
 }
 
+/* Every answer here arrives after a request, and a slow one used to land on top
+ * of a fast one: clicking funnel A and then B showed B's title with A's ideas,
+ * because A's ideas were still on the way. The last click is the only one that
+ * may paint — the rest are read and thrown away, never written. */
+let _loadSeq = 0;
+
 async function openProject(id) {
+  const seq = ++_loadSeq;
   const p = S.projects.find((x) => x.id === id) || (await db.listProjects()).find((x) => x.id === id);
   if (!p) return showWelcome();
+  if (seq !== _loadSeq) return;              // another funnel was clicked meanwhile
+
+  /* The funnel already on screen is not fetched again. Clicking the row you are
+   * already in is how a person says "I know I am here" — it used to cost three
+   * requests for an answer the screen already had. */
+  if (S.project?.id === id) {
+    $('#projects').classList.remove('open');
+    return;
+  }
+
   S.project = p;
   sessionStorage.setItem('vi.project', id);
   $('#welcome').hidden = true;
@@ -375,9 +392,14 @@ async function openProject(id) {
   $('#ctx-text').value = p.context || '';
   $('#sim-text').value = p.simulation || '';
   paintProjects();
-  S.role = (await db.roleOn(p)) || 'owner';
+
+  const role = (await db.roleOn(p)) || 'owner';
+  if (seq !== _loadSeq) return;
+  S.role = role;
   applyRole();
-  await loadIdeas();
+
+  const ideas = await loadIdeas(id, seq);
+  if (!ideas) return;                        // superseded: paint nothing
   setStage(defaultStage());
   $('#projects').classList.remove('open');
 }
@@ -391,14 +413,23 @@ function defaultStage() {
 }
 
 /* ── ideas ────────────────────────────────────────────────────────── */
-async function loadIdeas() {
-  S.ideas = await db.listIdeas(S.project.id);
-  S.bin = canWrite() ? await db.listIdeas(S.project.id, { bin: true }).catch(() => []) : [];
+/* Returns false when a newer open has taken over: the caller must not paint
+ * over it. The ideas belong to the funnel they were fetched for, so they are
+ * checked against S.project rather than trusted because they arrived. */
+async function loadIdeas(projectId = S.project?.id, seq = _loadSeq) {
+  if (!projectId) return false;
+  const ideas = await db.listIdeas(projectId);
+  const bin = canWrite() ? await db.listIdeas(projectId, { bin: true }).catch(() => []) : [];
+  if (seq !== _loadSeq || S.project?.id !== projectId) return false;
+
+  S.ideas = ideas;
+  S.bin = bin;
   S.pick = (S.ideas.find((i) => i.id === (S.pick || ''))
     || S.ideas.find((i) => i.stage === 'selected')
     || S.ideas.find((i) => i.exploration)
     || S.ideas[0] || {}).id || null;
   paintAll();
+  return true;
 }
 
 const total = () => S.ideas.length;

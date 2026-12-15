@@ -289,7 +289,16 @@ $('#btn-job-bin').onclick = async () => {
 };
 
 /* ── a document opens ─────────────────────────────────────────────── */
+/* The rows of a document arrive after the document does, so a slow answer used
+ * to land on top of a fast one: click document A, then B, and B's header sat
+ * above A's requirements. The last click is the only one allowed to paint. */
+let _loadSeq = 0;
+
 async function openProject(p) {
+  /* The sequence moves before the early return: a slow open still in the air
+   * must not land afterwards and take the screen back. */
+  const seq = ++_loadSeq;
+  if (S.project?.id === p.id) { $('#projects').classList.remove('open'); return; }
   S.project = p;
   S.open = null;
   S.themeId = null; S.q = ''; $('#q').value = '';
@@ -300,21 +309,27 @@ async function openProject(p) {
   paintProjects();
   paintHead();
 
-  if (!S.guest) S.role = (await db.roleOn(p)) || 'view';
+  if (!S.guest) {
+    const role = (await db.roleOn(p)) || 'view';
+    if (seq !== _loadSeq) return;            // another document was opened meanwhile
+    S.role = role;
+  }
   applyRole();
 
+  let data = null;
   try {
     const [reqs, terms, themes, vocab] = await Promise.all([
       db.listReqs(p.id), db.listTerms(p.id), db.listThemes(p.id), db.listVocab(p.id),
     ]);
-    S.reqs = reqs;
-    S.terms = terms;
-    S.themes = themes;
-    S.vocab = vocab;
+    data = { reqs, terms, themes, vocab };
   } catch (e) {
     console.error(e);
-    S.reqs = []; S.terms = []; S.themes = []; S.vocab = [];
+    data = { reqs: [], terms: [], themes: [], vocab: [] };
   }
+  /* the rows belong to the document they were fetched for, so they are checked
+   * against it rather than trusted because they arrived */
+  if (seq !== _loadSeq || S.project?.id !== p.id) return;
+  Object.assign(S, data);
   paintSheet();
   paintBrief();
   paintAiHint();
