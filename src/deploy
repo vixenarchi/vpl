@@ -101,3 +101,54 @@ fi
 # working directory, not relative to the argument, so deploying from the repo
 # root would silently ship the assets without the function.
 (cd "$STAGE" && npx --yes wrangler pages deploy . --project-name "$PROJECT" --branch "$BRANCH")
+
+# ── and is it actually reachable where people expect it? ──────────────────
+# A custom domain needs two separate things: a DNS record and the attachment to
+# this Pages project. A record without the attachment answers 522, which reads
+# like an outage and is not one — and a deploy that succeeded says nothing about
+# it. This was learned the hard way: vn.terg.hr answered 522 with a perfectly
+# healthy deployment behind it.
+#
+# The answer comes from Cloudflare, not from a table in this repo, so it cannot
+# go out of date: the project's own domain list, and then one HEAD to the first
+# address that is not the pages.dev name.
+DOMAINS=$(npx --yes wrangler pages project list --json 2>/dev/null \
+  | python3 -c 'import sys,json,sys
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for p in rows:
+    if (p.get("Project Name") or "").strip() == sys.argv[1]:
+        print(p.get("Project Domains") or "")
+        break' "$PROJECT" 2>/dev/null || true)
+
+CUSTOM=$(printf '%s\n' "$DOMAINS" | tr ',' '\n' | sed 's/^ *//; s/ *$//' \
+  | grep -v '\.pages\.dev$' | grep -v '^$' | head -1)
+
+if [ -z "$DOMAINS" ]; then
+  echo "  (could not read the domain list for $PROJECT — skipping the reachability check)"
+elif [ -z "$CUSTOM" ]; then
+  cat >&2 <<EOF
+
+  ⚠  $PROJECT has no custom domain attached.
+     $(printf '%s' "$DOMAINS" | cut -d, -f1 | sed 's/^ *//') works, but any DNS
+     record you point here answers 522 until the domain is added:
+         Cloudflare → Workers & Pages → $PROJECT → Custom domains → Set up a domain
+
+EOF
+else
+  CODE=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$CUSTOM/" || true)
+  case "$CODE" in
+    200) echo "  reachable at https://$CUSTOM/" ;;
+    522) cat >&2 <<EOF
+
+  ⚠  https://$CUSTOM/ answers 522: the DNS record exists but the domain is not
+     attached to the $PROJECT project. The deployment itself is fine.
+         Cloudflare → Workers & Pages → $PROJECT → Custom domains → Set up a domain
+
+EOF
+    ;;
+    *)   echo "  note: https://$CUSTOM/ answered ${CODE:-nothing} — the deploy is uploaded, but that address is not answering 200" ;;
+  esac
+fi

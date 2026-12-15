@@ -124,6 +124,22 @@ A custom domain is a **CNAME to `<project>.pages.dev`** (proxied) plus the domai
 added to that Pages project. A CNAME alone gives you `522` until the hostname is
 attached — that is Cloudflare's way of saying the project does not know the name.
 
+`./src/deploy` now says so itself, after the upload: it reads that project's own
+domain list from Cloudflare and HEADs the first address that is not
+`*.pages.dev`.
+
+```
+  reachable at https://vn.terg.hr/                      # 200, as it should be
+
+  ⚠  https://vn.terg.hr/ answers 522: the DNS record exists but the domain is
+     not attached to the vpl project. The deployment itself is fine.
+         Cloudflare → Workers & Pages → vpl → Custom domains → Set up a domain
+```
+
+and for a project with no custom domain at all it says that instead of printing
+a happy deployment that nobody can reach. The list comes from the API rather
+than from a table in this repo, so it cannot go stale.
+
 Two things are easy to forget and both look like a bug:
 
 - a new address must be added to `_origins.js` (or the proxy refuses the call);
