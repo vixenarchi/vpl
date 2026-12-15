@@ -18,7 +18,7 @@ works again after three minutes."* Everything the first hour suggested was wrong
 
 | Guess | How it was tested | Result |
 | --- | --- | --- |
-| Too much data | 521 notes, 20 KB total, largest 8 KB | not the data |
+| Too much data | *first measured on the wrong account — see the correction below* | not the cause of the freeze (but a real cost: § 12) |
 | The tree render | `paintList()` with 100 → 5000 rows | 2 ms → 37 ms, linear |
 | The markdown parser | pathological inputs: 2000-deep quotes, 50 KB of `<` | 0–2 ms |
 | DOMPurify | the same inputs through the sanitiser | 0–2 ms |
@@ -34,6 +34,18 @@ The cause was two lines of ordering:
 2. Every click fetched the note again, though `listNotes()` already selected
    `body`. The browser holds about six connections per host, so clicks queued
    behind each other: 40 parallel reads, median **1671 ms**.
+
+> **Correction, made the morning after.** The row above first read "521 notes,
+> 20 KB total, largest 8 KB", and that number was wrong twice over. It was
+> measured on the **test account** (`vpl-agent@terg.hr`), not on the account the
+> report came from, and it was measured at a moment when that account held mostly
+> 100-byte stress rows. The real shape, after the actual `docs.zip` was imported
+> (1.02 MB in 143 files), is **935 rows and 1.36 MB of JSON**. The conclusion —
+> that data volume did not cause the *freeze* — still holds, and is now proved
+> differently: a frozen page never painted a single row, which is true at 20 KB
+> and at 1.4 MB alike. But the number that was written down was not a measurement
+> of the thing being described, and a document that says "measured" must not
+> contain one. See § 12 for what the real size does cost.
 
 **The lesson:** when a symptom says "slow", measure *which* resource is short.
 Here it was neither CPU nor memory — it was ordering and connections. A profile
@@ -200,3 +212,29 @@ Roughly, for one bug that was reported as "the browser freezes":
 The measurement scripts are gone. The two tests that remain —
 `src/apps/vn/test/click-check.mjs` and `src/apps/vn/test/race-check.mjs` — are
 what is left of the afternoon, and they are worth more than the notes.
+
+## 12. The real size, and why the freeze fix does not make loading cheap
+
+After the correction in § 1, the actual numbers on a real account — `docs.zip`,
+1.02 MB of markdown in 143 files:
+
+| What is fetched when `vn` opens | Size | Time |
+| --- | --- | --- |
+| every note, whole body (today) | **1363 KB** | 681 ms |
+| without the bin, whole body | 1183 KB | 684 ms |
+| without the bin, **no body** — just the tree | **114 KB** | 527 ms |
+| one note's body, on demand | 0.3 KB | 68 ms |
+
+**The fix that made clicks instant is the reason this number is large.** Opening
+a note now reads it from memory, and it is in memory because `listNotes()`
+fetched every body at boot. Before the fix, a click paid for its own fetch and
+boot paid less. That trade is right for a small account and wrong for a big one,
+and it was never written down as a trade — which is how a document came to claim
+"20 KB" and mean it.
+
+**The lesson:** "make the click fast" and "make the load fast" are opposite
+directions unless the list and the body are separated on purpose. The next step
+is to let the tree carry titles and structure only, and let the pane ask for the
+one body it is about to show — 114 KB at boot instead of 1363 KB, and 0.3 KB per
+click instead of 0. It is a design change, not a fix, and it should be made
+looking at these four numbers rather than at an opinion.
