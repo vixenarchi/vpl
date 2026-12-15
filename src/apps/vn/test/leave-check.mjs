@@ -168,6 +168,13 @@ check('the dialog offers leaving, not sharing', leaveShown && ownerPartsHidden);
 await fp.click('#share-leave-go');
 await fp.waitForTimeout(1500);
 
+/* Without a reload. The tree is painted from memory and the database only stops
+ * returning this note on the next read, so this is the half that a check after a
+ * reload cannot see: a row that stays on screen and can no longer be opened. */
+const stillOnScreen = await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).count();
+check('the row leaves the tree at once, not on the next load', stillOnScreen === 0,
+  stillOnScreen + ' still shown');
+
 /* ── the row went, for both people ────────────────────────────────── */
 const afterFriend = await fp.evaluate(async (id) => {
   const { listShares } = await import('/lib/supabase.js');

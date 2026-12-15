@@ -2250,6 +2250,27 @@ async function leaveShare() {
     await db.removeShare(grant.id);
     S.shares = S.shares.filter((x) => x.id !== grant.id);
     indexShares();
+
+    /* The list is painted from memory, and the database only stops *returning*
+     * this note on the next read — so a tree left alone would keep showing a
+     * note the screen can no longer open. What left is the grant, and the grant
+     * covers the note it names and everything under it, so that whole subtree
+     * goes with it. */
+    const gone = new Set([note.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const n of S.notes) {
+        if (!gone.has(n.id) && n.parent_id && gone.has(n.parent_id)) { gone.add(n.id); grew = true; }
+      }
+      for (const n of S.trash) {
+        if (!gone.has(n.id) && n.parent_id && gone.has(n.parent_id)) { gone.add(n.id); grew = true; }
+      }
+    }
+    S.notes = S.notes.filter((n) => !gone.has(n.id));
+    S.trash = S.trash.filter((n) => !gone.has(n.id));
+    for (const id of gone) { S.byId.delete(id); S.fetched.delete(id); }
+
     el.share.close();
     /* The note is no longer yours to see, so the screen cannot keep showing it:
      * fall back to the parent if that is still readable, else to no note. */
