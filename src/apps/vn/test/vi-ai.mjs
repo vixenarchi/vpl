@@ -163,8 +163,17 @@ pg.on('dialog', (d) => d.accept());
  * says; if it is not there yet, wait for it rather than assuming one moment. */
 await pg.waitForSelector('.proj-row.on .kill', { timeout: 20000 });
 await pg.click('.proj-row.on .kill');
-await pg.waitForTimeout(1200);
-ok((await pg.inputValue('#proj-title').catch(() => '')) !== 'vi-ai test', 'the test project was deleted again');
+/* Poll, do not guess: under the gate four lanes share the machine and 1.2 s was
+ * not always enough for the delete to come back — the check failed on a slow
+ * neighbour, not on a leak. */
+let title = 'vi-ai test';
+const t0 = Date.now();
+while (Date.now() - t0 < 15000) {
+  title = await pg.inputValue('#proj-title').catch(() => '');
+  if (title !== 'vi-ai test') break;
+  await pg.waitForTimeout(200);
+}
+ok(title !== 'vi-ai test', 'the test project was deleted again', title);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 await br.close();
