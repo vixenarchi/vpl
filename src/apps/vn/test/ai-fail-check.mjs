@@ -85,14 +85,21 @@ const out = ((await pg.textContent('#dock .dock-thread')) || '').trim();
 ok(/second press worked/.test(out), 'and the next press actually reaches the model', out.slice(0, 80) || '(nothing)');
 ok(calls >= 2, 'a refusal does not stop later calls', String(calls));
 
-/* the sentence the settings dialog shows about the door */
-const door = await pg.evaluate(async () => {
-  document.querySelector('#btn-ai')?.click();
-  await new Promise((r) => setTimeout(r, 400));
-  document.querySelector('#ai-dialog [data-tab=model]')?.click();
-  await new Promise((r) => setTimeout(r, 200));
-  return (document.querySelector('#set-door')?.textContent || '').trim();
-});
+/* The sentence the settings dialog shows about the door.
+ *
+ * vn loads the settings module on the first press of the gear, so the dialog is
+ * not there the instant the click lands — and against the live site that import
+ * takes longer than against a local server. Poll for the sentence instead of
+ * guessing a duration; a fixed wait here reported an empty line and looked
+ * exactly like the feature being missing. */
+await pg.click('#btn-ai');
+let door = '';
+const t0 = Date.now();
+while (Date.now() - t0 < 15000) {
+  door = ((await pg.textContent('#set-door').catch(() => '')) || '').trim();
+  if (door) break;
+  await pg.waitForTimeout(200);
+}
 ok(/nvidia/i.test(door) && /granite-4/.test(door), 'settings says the same thing before a call is made', door);
 
 const errs = [];

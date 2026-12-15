@@ -186,3 +186,23 @@ downloads and the bytes a returning one does.
   put behind a click if the number needs to fall again.
 - **The CDN is still in the CSP** for `marked`, DOMPurify and pdf.js. They load
   after sign-in, not on the gate.
+- **A deploy is not instantly visible on a custom domain, and this is not ours
+  to fix in the repo.** `_headers` asks for `public, max-age=0,
+  must-revalidate`, and the Pages origin sends exactly that:
+
+  ```
+  $ curl -sI https://<hash>.vpl-ae9.pages.dev/app.js
+  cache-control: public, max-age=0, must-revalidate
+  $ curl -sI https://vn.terg.hr/app.js
+  cache-control: public, max-age=14400, must-revalidate
+  ```
+
+  The zone in front of `terg.hr` rewrites the edge's copy to four hours. Because
+  `must-revalidate` survives, nothing is ever served stale *silently* — the
+  edge does check the origin (`cf-cache-status: REVALIDATED`) — but a browser
+  that loaded a file an hour ago will not ask again until the four hours are up.
+  A version query (`app.js?v=<sha>`) would fix it properly, and cannot be done
+  half-way: the vendor and lib files are imported from inside ES modules, so
+  versioning only what `index.html` names would run new code against old
+  imports. The clean fix is a Cache Rule on the zone that respects the origin's
+  `Cache-Control`, or a build step that rewrites the imports too.
