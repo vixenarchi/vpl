@@ -46,7 +46,73 @@ const ALLOWED = [
    * key its own proxy refuses, and every app works locally and fails
    * deployed. That was a real difference between src/serve.py and this file. */
   'api.terg.hr',
+  /* Our own model, on our own GPU (see OWN_MODEL_HOSTS below). */
+  'eva-granite-rntubs3xva-ew.a.run.app',
+  'eva-granite-320146103588.europe-west1.run.app',
 ];
+
+/* ── our own model, on our own GPU ─────────────────────────────────────────
+ * `eva-granite` is a Cloud Run service and it demands a Google identity token.
+ * A browser cannot mint one, and a pasted key cannot be one: an identity token
+ * lives for an hour and is signed by Google. So the service-account key lives
+ * in this function's environment, the door mints a token from it (RS256 JWT
+ * with `target_audience`, exchanged at Google's token endpoint), keeps it until
+ * it is nearly due, and swaps it in for whatever the page sent — which is
+ * nothing, because there is nothing to send.
+ *
+ * The token is cached per audience in the isolate: a warm door mints once an
+ * hour, not once a call. If the mint fails the call fails with the reason, so a
+ * wrong key in the environment reads as "our model: …" and not as a dead GPU. */
+const OWN_MODEL_HOSTS = [
+  'eva-granite-rntubs3xva-ew.a.run.app',
+  'eva-granite-320146103588.europe-west1.run.app',
+];
+let ownToken = { aud: '', value: '', until: 0 };
+
+async function ownIdToken(host, env) {
+  const aud = 'https://' + host;
+  const now = Math.floor(Date.now() / 1000);
+  if (ownToken.aud === aud && now < ownToken.until) return ownToken.value;
+
+  const raw = env && env.GRANITE_SA;
+  if (!raw) throw new Error('no service account on this door (GRANITE_SA is not set)');
+  let sa;
+  try { sa = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { throw new Error('GRANITE_SA is not json'); }
+  if (!sa.client_email || !sa.private_key) throw new Error('GRANITE_SA has no client_email or private_key');
+
+  const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const enc = new TextEncoder();
+  const head = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const body = b64u(enc.encode(JSON.stringify({
+    iss: sa.client_email,
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3500,
+    target_audience: aud,
+  })));
+  const unsigned = head + '.' + body;
+  const der = Uint8Array.from(
+    atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')),
+    (c) => c.charCodeAt(0),
+  );
+  const key = await crypto.subtle.importKey('pkcs8', der,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(unsigned)));
+
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: unsigned + '.' + sig,
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.id_token) throw new Error(j.error_description || j.error || ('google answered ' + r.status));
+  ownToken = { aud, value: j.id_token, until: now + 3000 };
+  return j.id_token;
+}
 
 /* Who may call this door. The key is the caller's own, so a wrong origin can
  * only spend its own quota — but an open relay is still an open relay, and a
@@ -84,7 +150,7 @@ export async function onRequestOptions({ request }) {
   return new Response(null, { status: 204, headers });
 }
 
-export async function onRequestPost({ request }) {
+export async function onRequestPost({ request, env }) {
   /* the four things every door refuses, and then the bound: see _door.js and
    * _limit.js. Origin is not authentication (C7/VP-4) — this is what a
    * relay with no server can honestly do about that. */
@@ -106,7 +172,6 @@ export async function onRequestPost({ request }) {
   if (!url || !/^https:\/\//i.test(String(url))) {
     return json({ error: 'only https endpoints' }, 400, request);
   }
-  if (!key) return json({ error: 'no key' }, 400, request);
   if (!Array.isArray(messages) || !messages.length) {
     return json({ error: 'no messages' }, 400, request);
   }
@@ -127,6 +192,19 @@ export async function onRequestPost({ request }) {
     );
   }
 
+  /* Our own GPU authenticates itself; nobody else's key is needed or wanted. */
+  const own = OWN_MODEL_HOSTS.includes(host);
+  let bearer = key;
+  if (own) {
+    try {
+      bearer = await ownIdToken(host, env);
+    } catch (e) {
+      return json({ error: 'our model: ' + (e.message || e) }, 502, request);
+    }
+  } else if (!key) {
+    return json({ error: 'no key' }, 400, request);
+  }
+
   const payload = { model, messages };
   if (typeof max_tokens === 'number') payload.max_tokens = max_tokens;
   if (typeof temperature === 'number') payload.temperature = temperature;
@@ -137,12 +215,15 @@ export async function onRequestPost({ request }) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-        /* The caller's Origin travels on, because the suite's own `/vp`
-         * door is one of the addresses a page reaches through here, and
-         * that door asks who is calling. Dropping it made a `vp_` key
-         * work from a local server and fail from the deployed one. */
-        ...(request.headers.get('Origin') ? { Origin: request.headers.get('Origin') } : {}),
+        Authorization: `Bearer ${bearer}`,
+        /* The caller's Origin travels to the suite's own `/vp` door and to
+         * nowhere else. That door asks who is calling — dropping it made a `vp_`
+         * key work from a local server and fail from the deployed one. Every
+         * other provider gets the request without it: a third party has no use
+         * for the page's origin, and our own Ollama answers 403 to an origin it
+         * was not told about, which read like a broken model. */
+        ...(host === 'api.terg.hr' && request.headers.get('Origin')
+          ? { Origin: request.headers.get('Origin') } : {}),
       },
       body: JSON.stringify(payload),
       /* A reasoning model can think for a while before it says anything, and
@@ -150,7 +231,11 @@ export async function onRequestPost({ request }) {
        * makes it think longest. Sixty seconds was enough to reach the provider
        * but not to hear back, which looked like a dead network. Cloudflare's
        * own ceiling for a Pages Function is well above this. */
-      signal: AbortSignal.timeout(120000),
+      /* Our own GPU is one instance with no minimum, so the first call after
+       * it has been idle loads 2.2 GB of weights: measured at ~106 s to the
+       * first answer, on top of ~32 s for the machine to come up. 120 s cut
+       * that off exactly when it was about to answer. */
+      signal: AbortSignal.timeout(own ? 240000 : 120000),
     });
   } catch (err) {
     return json({ error: `could not reach ${host}: ${err.message}` }, 502, request);

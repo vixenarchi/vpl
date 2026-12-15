@@ -30,6 +30,13 @@ export const PROVIDERS = [
     { id: 'gemini-3-flash-preview', note: 'newer, chatty' },
     { id: 'gemini-3.1-pro-preview', note: 'slow, careful' },
   ] },
+  /* Our own model, on our own GPU. It is a Cloud Run service behind a Google
+   * identity token, which a browser cannot mint — so the suite's own proxy
+   * holds the service account and swaps in the token. That is why this one
+   * needs no key: there is none to paste, and the field would be a lie. */
+  { id: 'granite', label: 'Granite (ours)', keyless: true, url: 'https://eva-granite-rntubs3xva-ew.a.run.app/v1', models: [
+    { id: 'granite4.2:3b', note: 'our own GPU — slow to wake, free to ask' },
+  ] },
   { id: 'nvidia', label: 'NVIDIA', url: 'https://integrate.api.nvidia.com/v1', models: [
     { id: 'nvidia/nemotron-3.5-bolt-e4b', note: 'the fastest' },
     { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', note: 'better prose, slow' },
@@ -63,6 +70,14 @@ export const SEARCH_PROVIDERS = [
   { id: 'tavily', label: 'Tavily', hint: '1 000 free a month, no card' },
   { id: 'serper', label: 'Serper', hint: '2 500 free credits' },
 ];
+
+/** Whether this address needs a key pasted into the settings. A provider marked
+ * `keyless` is one the suite's proxy authenticates itself (our own GPU), so
+ * asking for a key there is asking for something that does not exist. */
+export function needsKey(url) {
+  const p = providerFor(url);
+  return !(p && p.keyless);
+}
 
 export function providerFor(url) {
   const u = String(url || '').trim().replace(/\/+$/, '');

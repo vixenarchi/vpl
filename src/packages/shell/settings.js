@@ -18,7 +18,7 @@
  */
 
 import {
-  PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor,
+  PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor, needsKey, refusal,
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi,
 } from './ai.js';
@@ -230,10 +230,13 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     try { host = raw ? new URL(aiEndpoint(raw)).host : ''; } catch { host = ''; }
     const name = (providerFor(raw) || {}).label || '';
     const m = model.value.trim();
+    const keyless = !needsKey(raw);
     box.textContent = !raw
       ? 'no address yet — nothing will be sent anywhere.'
       : `this goes to ${name && name !== 'somewhere else' ? name + ' at ' : ''}${host || raw}`
-        + `${m ? ', asking for “' + m + '”' : ''}.`;
+        + `${m ? ', asking for “' + m + '”' : ''}.`
+        + (keyless ? ' No key is needed — the suite\'s own door holds the token for it.' : '');
+    key.placeholder = keyless ? 'not needed for this one' : 'sk-…';
   }
 
   /* one press: dark or normal. It writes the same palette the tab writes, so
@@ -410,7 +413,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     try {
       if (what === 'save') {
         const v = formValues();
-        if (!v.url || !v.key) return say('an address and a key first, please', 'bad');
+        if (!v.url || (!v.key && needsKey(v.url))) return say('an address and a key first, please', 'bad');
         await saveAccountAi(v);
         writeAi(v);
         say('saved to your account, and in this browser', 'ok');
@@ -435,7 +438,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
 
   async function save() {
     const v = formValues();
-    if (!v.url || !v.key) return say('a key and an address, then save', 'bad');
+    if (!v.url || (!v.key && needsKey(v.url))) return say('a key and an address, then save', 'bad');
     writeAi(v);
     writeSearch({ provider: search.value, key: searchKey.value.trim() });
     applyTheme(currentTheme());
@@ -471,8 +474,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     let data = null;
     try { data = JSON.parse(text); } catch { /* not json */ }
     if (!res.ok) {
-      const why = data?.error?.message || data?.error || data?.raw || text || ('http ' + res.status);
-      return { refused: String(why).slice(0, 160) };
+      return { refused: refusal(res.status, text, { url: v.url, model: v.model }) };
     }
     const choice = data?.choices?.[0];
     const answer = String(choice?.message?.content ?? data?.content ?? '').trim();
@@ -481,7 +483,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
 
   async function test() {
     const v = formValues();
-    if (!v.url || !v.key) return say('nothing to test yet', 'bad');
+    if (!v.url || (!v.key && needsKey(v.url))) return say('nothing to test yet', 'bad');
     if (busy) return;
     busy = true;
     say('asking the model…', 'busy');

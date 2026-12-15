@@ -2954,7 +2954,8 @@ const AGENT_RULES = [
 async function askAgent(instruction) {
   const cfg = aiConfig();
   if (!cfg.url) throw new Error('no endpoint yet — add one in settings.');
-  if (!cfg.key) throw new Error('no api key yet — add one in settings.');
+  const { needsKey } = await import('./vendor/ai.js');
+  if (!cfg.key && needsKey(cfg.url)) throw new Error('no api key yet — add one in settings.');
 
   const note = S.current;
   if (!note) throw new Error('open a note first.');

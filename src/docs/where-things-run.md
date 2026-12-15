@@ -112,6 +112,44 @@ Measured on 14 December 2026, from this machine:
   document parser behind it. A PDF has to be turned into text before it arrives,
   which is exactly what `src/apps/vf/lib/read.js` already does in the browser.
 
+### How the suite reaches it (since 15 December 2026)
+
+It is a provider in the settings list: **"Granite (ours)"**, address
+`https://eva-granite-rntubs3xva-ew.a.run.app/v1`, model `granite4.2:3b`, and
+**no key to paste**.
+
+A Google identity token cannot be minted by a browser and a pasted key cannot be
+one — it is signed by Google and lives an hour. So the door holds the credential:
+
+- service account **`vpl-granite@project-fb679d0c-…`**, granted
+  `roles/run.invoker` on the service;
+- its key is in the Cloudflare environment of the two doors that can reach it —
+  `GRANITE_SA` on **`vpl-api`** (the shared `/chat`) and on **`vpl`** (`vn`'s own
+  `/api/chat`, because `vn` can be published alone);
+- on a call to a `run.app` host the door signs an RS256 JWT
+  (`iss` = the service account, `target_audience` = the service origin), swaps it
+  at `https://oauth2.googleapis.com/token` for an ID token, caches it per
+  audience for 50 minutes, and sends it as the bearer. The page sends no key, so
+  there is none to leak;
+- the caller's `Origin` is **not** forwarded to it. Ollama answers 403 to an
+  origin it was not told about, and the proxy used to pass every origin on — the
+  first working token produced a 403 that read like a broken GPU.
+
+Measured through the live door (`api.terg.hr/chat`, no key):
+
+| call | time | answer |
+| --- | --- | --- |
+| settings *test* button, model warm | 2 s | `it answered: "ok"` |
+| dock, cold (idle over 10 min) | 58 s | `radi` |
+| same, first ever cold start (14 Dec) | ~106 s | — |
+
+The timeout on the door is 240 s for this host only (120 s for everybody else):
+120 s cut a cold start off exactly when it was about to answer.
+
+**Still warm-costly.** The service has no minimum instance, so it goes cold after
+`OLLAMA_KEEP_ALIVE=10m`; `--min-instances=1` would keep a GPU waiting around the
+clock and that is a bill, not a setting to flip in passing.
+
 ## 4. What we use of Supabase
 
 - **Postgres** — 38 tables, one set per app (`notes`, `vi_ideas`, `vr_projects`,

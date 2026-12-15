@@ -30,7 +30,9 @@ export const LIMITS = { per: 24000, total: 160000 };
 export const NO_KEY = 'no-key';
 
 export function hasKey() {
-  return !!ai.readAi().key;
+  const a = ai.readAi();
+  /* Our own GPU needs no pasted key: the suite's door holds the token for it. */
+  return !!a.key || (!!a.url && !ai.needsKey(a.url));
 }
 
 export function modelName() {

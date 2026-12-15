@@ -1426,7 +1426,9 @@ function plain(text) {
 
 async function ask(messages) {
   const c = aiCfg();
-  if (!c.key) {
+  /* Our own GPU is authenticated by the suite's door, so there is no key to
+   * paste and asking for one would be a wall in front of a working model. */
+  if (!c.key && ai.needsKey(c.url)) {
     openAiDialog();
     SET?.say?.('no key yet — paste one here, once', 'bad');
     throw new Error('no model key');

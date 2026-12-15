@@ -76,6 +76,15 @@ Pages → project → *Settings → Variables and Secrets*. These never go in th
   dictionary service at `/p/<code>`. The anon key is the same public key as in
   `config.local.js`; it lives in a secret so a fork does not answer for your
   project.
+- **`vpl-api` and `vpl`** — `GRANITE_SA`, the JSON key of the service account
+  `vpl-granite@…` that may invoke our own `eva-granite` Cloud Run service. Both
+  doors need it: `vpl-api` is the shared `/chat`, and `vpl` is `vn`'s own
+  `/api/chat`, because `vn` can be published alone. With it the door mints a
+  Google identity token and caches it for 50 minutes; without it the model
+  answers `502 our model: no service account on this door`. The key is put in
+  with `cat key.json | npx wrangler pages secret put GRANITE_SA --project-name vpl-api`
+  (and `--project-name vpl`). Nothing on the page holds it — that is the point
+  of the provider being keyless.
 
 Both are read at request time. A deployment without them answers `500` with a
 sentence saying which two values are missing, rather than pretending.

@@ -149,6 +149,32 @@ await pg.click('#ai-dialog [data-tab=model]');
 await pg.fill('#set-url', 'https://api.openai.com/v1');
 await pg.fill('#set-model', 'gpt-4o-mini');
 
+/* Our own GPU is offered by name, and it asks for no key: the suite's own door
+ * holds a Google identity token that a browser could not mint. Offering it as a
+ * provider is the difference between "pick Granite" and typing an address and a
+ * model name by hand — which is how one of them ended up pointing at NVIDIA. */
+await pg.selectOption('#set-provider', 'granite');
+await pg.waitForTimeout(200);
+const gUrl = await pg.inputValue('#set-url');
+const gModel = await pg.inputValue('#set-model');
+ok(/eva-granite/.test(gUrl) && /granite/.test(gModel), 'the list offers our own GPU with its address and model', gUrl + ' ' + gModel);
+const gDoor = (await pg.textContent('#set-door') || '').trim();
+ok(/No key is needed/i.test(gDoor), 'and says out loud that it needs no key', gDoor);
+/* saving with the key field empty must work for it — an empty key here is not a
+ * missing key, it is the right answer */
+await pg.fill('#set-key', '');
+await pg.click('#ai-dialog [data-a=save]');
+await pg.waitForTimeout(250);
+const gSaved = (await pg.textContent('.set-msg') || '').trim();
+const gStore = await pg.evaluate(() => JSON.parse(localStorage.getItem('vpl.ai') || '{}'));
+ok(gStore.model === 'granite4.2:3b' && !gStore.key, 'it saves without a key', gSaved + ' · ' + JSON.stringify(gStore).slice(0, 90));
+
+/* back to a keyed provider so the rest of this suite is unchanged */
+await pg.selectOption('#set-provider', 'openai');
+await pg.fill('#set-url', 'https://api.openai.com/v1');
+await pg.fill('#set-model', 'gpt-4o-mini');
+await pg.fill('#set-key', 'sk-test-123');
+
 /* The door, said out loud. A model name and an address are separate fields, and
  * somebody typing "granite" while the address still says NVIDIA used to get
  * "no such model" back with no way to see why. The sentence follows the

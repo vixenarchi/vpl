@@ -21,7 +21,7 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
-import { readAi, aiEndpoint, refusal } from './ai.js';
+import { readAi, aiEndpoint, refusal, needsKey } from './ai.js';
 
 /* `proxy` in config.local.js is this deployment's shared door. With none, the
  * dock uses the app's own /api/chat and says so if that is missing too. */
@@ -247,7 +247,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     const ai = readAi();
     show(true);
     bubble('me', question);
-    if (!ai.key || !ai.url) {
+    if ((!ai.key && needsKey(ai.url)) || !ai.url) {
       say('no model key yet — open settings and paste one', 'bad');
       if (openSettings) openSettings();
       return;
