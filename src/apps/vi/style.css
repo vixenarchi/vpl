@@ -20,9 +20,15 @@
   --c-park: #e7dcc6;
   --comic-shadow: 4px 4px 0 var(--ink-line);
   --comic-shadow-lg: 8px 8px 0 var(--ink-line);
-  --display: 'Bangers', 'Impact', 'Haettenschweiler', sans-serif;
-  --hand: 'Caveat', 'Segoe Script', cursive;
-  --round: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* No web fonts. They were three Google families — 62 KB of woff2 for one app,
+   * on a page whose own code is 18 KB — fetched from two more origins before the
+   * first paint. The comic character lives in the outlines, the flat colours and
+   * the hard shadows; it survives on system faces, and the other seven apps
+   * already use exactly these. `Impact`/`Haettenschweiler` keep the display line
+   * blocky where a machine has them. */
+  --display: 'Impact', 'Haettenschweiler', 'Arial Narrow Bold', system-ui, sans-serif;
+  --hand: 'Segoe Script', 'Bradley Hand', 'Comic Sans MS', system-ui, cursive;
+  --round: system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
 }
 
 /* Dark is a chalkboard, not a blackout: the ink flips to cream so every outline

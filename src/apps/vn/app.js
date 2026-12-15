@@ -235,9 +235,6 @@ boot();
 async function boot() {
   wire();
   paintThemeButtons();
-  /* the sanitiser is primed before any note can be opened, so the editable
-   * surface is cleaned synchronously — see lib/markdown.js:safeEditorHtml */
-  primeSanitizer();
 
   let fitTimer = 0;
   window.addEventListener('resize', () => {
@@ -673,9 +670,37 @@ function route(opts = {}) {
   }
 }
 
+/* The bin's own rows. Fetched when the drawer is opened, not on the way in. */
+async function loadTrash() {
+  S.trashLoading = true;
+  try {
+    const all = await db.listNotes({ bin: true });
+    S.trash = all.filter((n) => !!roleOf(n) && n.deleted_at)
+      .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+    S.trashCount = S.trash.length;
+    S.trashLoading = false;
+    paintList();
+    paintTrashCount();
+  } catch (err) {
+    S.trashLoading = false;
+    el.listEmpty.hidden = false;
+    el.listEmpty.textContent = friendly(err);
+  }
+}
+
+/* After anything that moves a note between the tree and the bin: the tree
+ * always, the drawer too when the drawer is what is on screen. */
+async function refreshLists() {
+  await loadNotes();
+  if (S.showingTrash) await loadTrash();
+}
+
 /* ── the tree ─────────────────────────────────────────────────────── */
 
 async function loadNotes() {
+  /* Warm the sanitiser beside the notes, not before the gate: this is the first
+   * moment a note could be shown, and the two fetches are parallel. */
+  primeSanitizer();
   try {
     const [all, shares] = await Promise.all([
       db.listNotes(),
@@ -704,11 +729,14 @@ async function loadNotes() {
      * which is why the reader fetches notes itself. */
     const visible = all.filter((n) => !!roleOf(n));
 
+    /* The tree is what you are looking at; the bin is a place you go to. Its rows
+     * arrive when it is opened (loadTrash), and until then the button carries a
+     * number — a count is a header, not a page of notes. */
     S.notes = visible.filter((n) => !n.deleted_at);
     S.trash = visible.filter((n) => n.deleted_at)
       .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
-
     paintList();
+    db.countTrash().then((n) => { S.trashCount = n; paintTrashCount(); }).catch(() => {});
   } catch (err) {
     el.listEmpty.hidden = false;
     el.listEmpty.textContent = friendly(err);
@@ -779,8 +807,11 @@ function paintList() {
 
   el.listEmpty.hidden = el.listItems.children.length > 0;
   if (!el.listItems.children.length) {
+    /* The bin's rows arrive when it is opened, so there is a moment where it is
+     * neither empty nor full. Saying "empty" then is a claim about an answer that
+     * has not come back yet. */
     el.listEmpty.textContent = S.showingTrash
-      ? 'the recycle bin is empty.'
+      ? (S.trashLoading ? 'reading the bin…' : 'the recycle bin is empty.')
       : (S.filter ? 'nothing matches.' : 'no notes yet.');
   }
   paintTrashCount();
@@ -908,7 +939,7 @@ function paintVisibility(n) {
 }
 
 function paintTrashCount() {
-  const n = S.trash.length;
+  const n = S.showingTrash ? S.trash.length : (S.trashCount || 0);
   el.binCount.textContent = n ? String(n) : '';
   el.binEmpty.hidden = !S.showingTrash || !n;
   el.binEmpty.textContent = 'empty all';
@@ -964,6 +995,7 @@ function toggleTrash() {
   S.filter = '';
   paintTrashFrame();
   paintList();
+  if (opening) loadTrash();
   if (S.showingTrash) {
     el.viewNote.hidden = true;
     el.viewNone.hidden = false;
@@ -1491,6 +1523,14 @@ async function openNote(id) {
     S.lastSaved = new Date(S.current.updated_at);
   }
 
+  /* The sanitiser must be in hand *before* the editable surface is painted,
+   * because safeEditorHtml cleans synchronously and refuses to guess. It used to
+   * be primed at boot, which meant every visitor who only ever saw the sign-in
+   * screen paid 36 KB for two CDN libraries and never used one of them. Priming
+   * it here costs nothing on the gate and one await — already async — on the
+   * first note. */
+  await primeSanitizer();
+
   const inBin = !!S.current.deleted_at;
   const owned = S.current.user_id === myId();
   const editable = canEdit(S.current);
@@ -1887,7 +1927,7 @@ async function binNote(note) {
       location.hash = '#/';
     }
 
-    await loadNotes();
+    await refreshLists();
     toast('moved to the recycle bin.');
     return true;
   } catch (err) {
@@ -1902,7 +1942,7 @@ async function restoreNote(note) {
     const wasOpen = S.current?.id === note.id;
     if (wasOpen) S.current = saved;
 
-    await loadNotes();
+    await refreshLists();
 
     if (wasOpen) {
       /* the editor was read-only while binned — give it back, title included */

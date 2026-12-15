@@ -23,4 +23,40 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.terg.hr https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.terg.hr https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# ── what may be remembered ───────────────────────────────────────────────
+# `no-store` on the document is right: a deploy has to be picked up at once. It
+# was on the *assets* too, which meant every visit re-downloaded the whole shell —
+# 90 to 136 KB, for tools somebody opens several times a day. Pages sends an ETag
+# with every file and answers a matching If-None-Match with 304, so revalidating
+# costs a header and no body.
+#
+# The rule has to be detached first: `_headers` joins a header set twice with a
+# comma, and `Cache-Control: no-store, public, max-age=0` is a value where the
+# first directive wins — the asset would go on being no-store and nothing would
+# say so.
+#
+# `max-age=0` and not `max-age=3600`: the file names carry no version, so a cached
+# copy is a stale copy after a deploy. Revalidate is the honest price.
+/app.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/style.css
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/lib/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+# icons never change under the same name, and a missing one only means a missing
+# picture — the one file class where a day of staleness is free
+/icons/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400

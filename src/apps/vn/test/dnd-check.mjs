@@ -93,11 +93,16 @@ await create('B', true);           // child of ROOT
 
 const row = (title) => page.locator(`#list-items .tree-row:has(.li-title:text-is("${title}"))`);
 
-/* the whole tree as the database sees it: "title <- parent" (plus [bin]) */
+/* the whole tree as the database sees it: "title <- parent" (plus [bin]).
+ *
+ * Both drawers, asked for separately: the tree carries the live notes and the
+ * bin its own. `listNotes()` used to answer with everything in one go, which is
+ * exactly the weight this app went to some trouble to stop sending — and a test
+ * that reads only the tree cannot tell "binned" from "gone". */
 async function relations() {
   return page.evaluate(async () => {
     const { listNotes } = await import('/lib/supabase.js');
-    const all = await listNotes();
+    const all = [...await listNotes(), ...await listNotes({ bin: true })];
     const byId = new Map(all.map((n) => [n.id, n]));
     return all
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))

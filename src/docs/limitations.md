@@ -155,3 +155,34 @@ and the price is worth it. Where a limit has a workaround, it says so.
   arrive, not how many a browser is happy to draw. Somewhere in the tens of
   thousands the paint, not the request, becomes the problem, and nothing warns you
   first.
+
+## Weight
+
+The suite is meant to be light and now has numbers rather than an intention.
+`node src/apps/vn/test/weigh.mjs` prints, per app, the bytes a new person
+downloads and the bytes a returning one does.
+
+- **The database client is ours.** It was `@supabase/supabase-js` from a CDN:
+  48 KB, per app, per origin — eight separate caches for anyone who uses eight
+  apps. `packages/shell/api.js` (7 KB) does sign-in, refresh, select, insert,
+  update, delete, one RPC and storage, which is the whole of what the suite asks
+  for. Sessions are stored under the same `sb-<ref>-auth-token` key in the same
+  shape, because `vendor/ai.js` and `vendor/settings.js` read it.
+- **No web fonts.** `vi` was the only app with them — three Google families, 62
+  KB of woff2, two extra origins before first paint — on a page whose own code is
+  18 KB. The comic character is in the outlines, colours and hard shadows; it
+  survives on system faces, and the CSP no longer allows the font hosts at all.
+- **The bin is not part of the tree.** `vn` sends live notes on boot and fetches
+  the recycle bin when it is opened; the number on the button is a `head` count,
+  which is a header and not a page of rows. On the test account that was 600 of
+  1814 rows, every load, for notes nobody was looking at.
+- **Static files revalidate instead of re-downloading.** `Cache-Control:
+  no-store` was on the assets as well as the document, so every visit paid for
+  the whole shell. JS and CSS now carry `max-age=0, must-revalidate`, which with
+  the ETag Pages already sends is a 304 and no body.
+- **What is still sent:** ~90–137 KB on a first visit (HTML, CSS, the app's own
+  code and the shell), then roughly the data alone. The assistant, settings and
+  the model plumbing still load at boot in every app; that is the next thing to
+  put behind a click if the number needs to fall again.
+- **The CDN is still in the CSP** for `marked`, DOMPurify and pdf.js. They load
+  after sign-in, not on the gate.

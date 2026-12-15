@@ -68,9 +68,13 @@ async function liftAndDrag(from, to, steps = 6) {
   return lifted;
 }
 
+/* Both drawers, asked for separately: the tree carries the live notes and the
+ * bin its own — `listNotes()` used to answer with everything, which is exactly
+ * the weight this app went to some trouble to stop sending. A test that reads
+ * only the tree cannot tell "binned" from "gone", so it reads both. */
 const rows = () => page.evaluate(async () => {
   const { listNotes } = await import('/lib/supabase.js');
-  const all = await listNotes();
+  const all = [...await listNotes(), ...await listNotes({ bin: true })];
   const by = new Map(all.map((n) => [n.id, n]));
   return all.map((n) => `${n.title} <- ${n.parent_id ? by.get(n.parent_id)?.title : 'root'}`
     + (n.deleted_at ? ' [bin]' : ''));

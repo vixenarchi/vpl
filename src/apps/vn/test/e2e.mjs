@@ -232,9 +232,19 @@ try {
   check('the recycle bin shows a count', (binCount || '').trim() !== '',
     JSON.stringify(binCount));
 
-  /* the note is in the bin, not gone */
+  /* The note is in the bin, not gone.
+   *
+   * The bin's rows are fetched when it is opened — the tree does not carry them,
+   * because that is most of the weight on an account with a folder of documents.
+   * So this waits for an answer instead of assuming half a second is enough: a
+   * fixed wait is a guess about somebody else's network. */
   await page.click('#btn-bin');
-  await page.waitForTimeout(500);
+  await page.waitForFunction(
+    (t) => [...document.querySelectorAll('#list-items .li-title')]
+      .some((el) => el.textContent.trim() === t),
+    (titleBefore || '').trim(),
+    { timeout: 15000 },
+  ).catch(() => {});
   const binTitles = await page.locator('#list-items .li-title').allTextContents();
   check('the deleted note is in the recycle bin',
     binTitles.some((t) => t.trim() === (titleBefore || '').trim()),

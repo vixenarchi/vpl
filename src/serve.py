@@ -13,6 +13,7 @@ caching; this file only exists for the machine the app is written on.
 import sys
 import os
 import json
+import gzip
 import urllib.parse
 import urllib.request
 import urllib.error
@@ -75,8 +76,8 @@ def source_allowed(host):
 # page with no CSP would never notice a change that production refuses.
 CSP = ("default-src 'self'; "
        "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
-       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' data: https://fonts.gstatic.com; "
+       "style-src 'self' 'unsafe-inline'; "
+       "font-src 'self' data:; "
        "img-src 'self' data: blob: https:; "
        "connect-src 'self' https://*.supabase.co wss://*.supabase.co "
        "https://api.terg.hr https://cdn.jsdelivr.net; "
@@ -85,16 +86,85 @@ CSP = ("default-src 'self'; "
        "form-action 'self'; frame-ancestors 'none'")
 
 
+# Which paths may be remembered, matching `src/apps/<app>/_headers`. The document
+# stays no-store so a deploy is picked up at once; the shell is revalidated
+# instead of re-downloaded, which is what Pages does with its ETag. A dev server
+# that answers differently from production turns "it is fast here" into a claim
+# nobody checked.
+CACHE_STATIC = '/app.js', '/style.css'
+CACHE_DIRS = '/vendor/', '/lib/'
+
+
 class NoCache(SimpleHTTPRequestHandler):
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
-        self.send_header('Pragma', 'no-cache')
-        self.send_header('Expires', '0')
+        path = (self.path or '').split('?')[0]
+        static = path in CACHE_STATIC or path.startswith(CACHE_DIRS)
+        icon = path.startswith('/icons/')
+        if icon:
+            self.send_header('Cache-Control', 'public, max-age=86400')
+        elif static:
+            self.send_header('Cache-Control', 'public, max-age=0, must-revalidate')
+        else:
+            self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+        if not (static or icon):
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('Expires', '0')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-Frame-Options', 'DENY')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
         self.send_header('Content-Security-Policy', CSP)
         super().end_headers()
+
+    # ── the same transfer production makes ─────────────────────────────
+    # Cloudflare Pages compresses text before it sends it; this server did not, so
+    # a page measured locally read 505 KB that arrives as 150 KB, and a payload
+    # test written here would have been measuring a number nobody experiences.
+    # Compressing is the honest default: "light" is a claim about the wire.
+    GZIP_TYPES = ('text/', 'application/javascript', 'application/json',
+                  'image/svg+xml', 'application/manifest+json')
+    GZIP_MIN = 1024
+
+    def send_head(self):
+        path = self.translate_path(self.path)
+        if os.path.isdir(path) or not os.path.isfile(path):
+            return super().send_head()
+
+        ctype = self.guess_type(path)
+        try:
+            with open(path, 'rb') as f:
+                raw = f.read()
+        except OSError:
+            self.send_error(404, 'File not found')
+            return None
+
+        # An ETag is what makes `must-revalidate` worth anything: without one a
+        # revalidating browser re-downloads the file it was told to check. Pages
+        # always sends one and answers a matching If-None-Match with 304, so this
+        # does too — otherwise the local suite measures a number nobody sees.
+        import hashlib
+        etag = '"' + hashlib.md5(raw).hexdigest()[:16] + '"'
+        if self.headers.get('If-None-Match') == etag:
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.end_headers()
+            return None
+
+        body = raw
+        gz = ('gzip' in (self.headers.get('Accept-Encoding') or '')
+              and ctype.startswith(self.GZIP_TYPES) and len(raw) >= self.GZIP_MIN)
+        if gz:
+            body = gzip.compress(raw, 6, mtime=0)
+
+        self.send_response(200)
+        self.send_header('ETag', etag)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        if gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        self.end_headers()
+        self.wfile.write(body)
+        return None
 
     # ── an address without a suffix, the way the static host answers it ──
     # Cloudflare Pages serves /news from news.html; python serves 404. A local

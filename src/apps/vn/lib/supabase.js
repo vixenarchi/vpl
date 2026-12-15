@@ -10,29 +10,21 @@ if (!cfg || !cfg.url || !cfg.anon) {
   throw new Error('missing config.local.js — copy config.example.js and fill it in');
 }
 
-/* supabase-js is loaded from a CDN because there is no bundler (§4.4).
- * Loaded once, lazily, so the sign-in screen can paint before the network. */
+/* The client is ours and local: vendor/api.js, staged from
+ * packages/shell/api.js. It used to be @supabase/supabase-js from a CDN — 48 KB
+ * of realtime, edge functions and query-builder surface this suite never calls,
+ * in eight apps, eight separate caches. The replacement is 7 KB and speaks the
+ * same few things. See the top of that file for what it does and does not do. */
+import { createClient } from '../vendor/api.js';
+
 let _client = null;
 
 async function client() {
   if (_client) return _client;
-  if (!window.supabase) {
-    await loadScript(cfg.lib);
-  }
-  _client = window.supabase.createClient(cfg.url, cfg.anon, {
+  _client = createClient(cfg.url, cfg.anon, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
   return _client;
-}
-
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('could not load ' + src));
-    document.head.appendChild(s);
-  });
 }
 
 /* ── auth ─────────────────────────────────────────────────────────── */
@@ -138,28 +130,49 @@ const FIELDS = 'id,user_id,title,body,tags,parent_id,position,is_public,deleted_
  * does not depend on where the ceiling is, which is the point. */
 const PAGE = 1000;
 
-export async function listNotes() {
+const NOTE_FIELDS = 'id,user_id,title,preview,parent_id,position,deleted_at,created_at,updated_at';
+
+/* One query per page, and only the drawer being opened.
+ *
+ * The bin used to arrive with the tree. On an account holding a folder of
+ * documents that is most of the rows — 600 of 1814 when this was measured — and
+ * every sign-in paid for notes the screen was not showing. The bin is a place you
+ * go to, not a thing you see on the way in: its rows are fetched when it is
+ * opened, and the number on the button is a count, which is a header and not a
+ * body.
+ *
+ * `deleted_at is null` is in the query rather than applied here: the point is to
+ * not send the rows at all. */
+export async function listNotes({ bin = false } = {}) {
   const db = await client();
   const all = [];
 
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db
-      .from('vn_notes')
-      /* created_at is needed to keep sibling order stable. Without it the
-       * tie-break compared Invalid Date and the tree came out in an arbitrary
-       * order that changed between renders. */
-      /* user_id is part of every read because a note you do not own is drawn
-       * differently: read-only, no share button, not draggable. */
-      .select('id,user_id,title,preview,parent_id,position,deleted_at,created_at,updated_at')
+    let q = db.from('vn_notes').select(NOTE_FIELDS);
+    q = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    const { data, error } = await q
+      /* updated_at is what the rail sorts by; created_at keeps sibling order
+       * stable inside it; id makes the order total so a page boundary cannot
+       * repeat or skip a row when a timestamp is shared (an import does that) */
       .order('updated_at', { ascending: false })
-      /* a stable tie-break inside updated_at, or a page boundary can repeat or
-       * skip a row when several notes share a timestamp (an import does) */
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) throw error;
     all.push(...data);
     if (data.length < PAGE) return all;
   }
+}
+
+/* How many notes are in the bin, without their titles, bodies or anything else.
+ * A `head` request answers in Content-Range, so this is a few hundred bytes
+ * however much is in there. */
+export async function countTrash() {
+  const db = await client();
+  const { count, error } = await db.from('vn_notes')
+    .select('id', { count: 'exact', head: true })
+    .not('deleted_at', 'is', null);
+  if (error) throw error;
+  return count || 0;
 }
 
 export async function getNote(id) {

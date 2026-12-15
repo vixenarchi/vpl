@@ -11,6 +11,10 @@
  * `purgeNode` removes the object *before* the row.
  */
 
+/* The client is ours and local — vendor/api.js, staged from
+ * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN. */
+import { createClient } from '../vendor/api.js';
+
 const cfg = () => window.__VPL_CONFIG__ || {};
 let _client = null;
 
@@ -44,15 +48,9 @@ async function client() {
   if (_client) return _client;
   const c = cfg();
   if (!c.url || !c.anon) throw new Error('no configuration: copy config.example.js to config.local.js');
-  if (!window.supabase?.createClient) {
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = c.lib || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
-      s.onload = res; s.onerror = () => rej(new Error('could not load the database client'));
-      document.head.append(s);
-    });
-  }
-  _client = window.supabase.createClient(c.url, c.anon);
+  _client = createClient(c.url, c.anon, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
   return _client;
 }
 

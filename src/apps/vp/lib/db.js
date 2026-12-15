@@ -7,6 +7,10 @@
 
 let _client = null;
 
+/* The client is ours and local — vendor/api.js, staged from
+ * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN. */
+import { createClient } from '../vendor/api.js';
+
 function cfg() {
   const c = window.__VPL_CONFIG__;
   if (!c) throw new Error('missing config.local.js');
@@ -16,22 +20,12 @@ function cfg() {
 async function client() {
   if (_client) return _client;
   const c = cfg();
-  if (!window.supabase) await loadScript(c.lib);
-  _client = window.supabase.createClient(c.url, c.anon, {
+  _client = createClient(c.url, c.anon, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
   return _client;
 }
 
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('could not load supabase-js'));
-    document.head.append(s);
-  });
-}
 
 const C = 'id,owner_id,label,credits,valid_until,revoked,redeemed_by,redeemed_at,created_at';
 /* no owner_id: the person paying is not the holder's business (VP-2) */

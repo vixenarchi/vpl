@@ -159,6 +159,26 @@ PostgREST answers a delete that RLS refuses with no error and no rows — so a
 screen that trusts the absence of an error will tell a person "removed" while the
 row sits there. The check is one `.select('id')` and a length.
 
+## Keeping it light
+
+The suite is for a small team over a day or two, and for yourself every day. That
+is a shape where a heavy page is paid many times over, so weight is treated as a
+property with a number attached:
+
+- **Ask `node src/apps/vn/test/weigh.mjs` before believing anything.** It reports
+  the bytes a new person downloads and the bytes a returning one does, per app.
+  A page that feels fast on your machine is not evidence.
+- **The gate is the expensive screen, not the app.** Everything the app is made of
+  is imported at boot, so the sign-in screen and the workspace weigh nearly the
+  same. If you add a library, it should load when a person reaches the thing that
+  needs it, not when they arrive.
+- **What a returning visitor downloads should be the data, not the code.** If the
+  second visit is not much smaller than the first, the cache headers are wrong
+  rather than the app being big.
+- **A list that is a place, not a page, is fetched when you go there.** The
+  recycle bin is the example: its rows arrive when it is opened, and the count on
+  the button costs a header.
+
 ## Keeping it fast
 
 The suite was built with one rule that is worth knowing as a user, because it

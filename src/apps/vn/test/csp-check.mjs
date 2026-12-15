@@ -34,6 +34,10 @@ const APPS = [
   { id: 'vc', port: 8105, prod: 'https://vpl-vc.pages.dev' },
   { id: 'vp', port: 8106, prod: 'https://vpl-vp.pages.dev' },
   { id: 'va', port: 8107, prod: 'https://vpl-va.pages.dev' },
+  /* vf was the one app with no _headers at all, and the one app missing from
+   * this list — so the gap could not be reported by the suite that exists to
+   * report exactly that. It is in both now. */
+  { id: 'vf', port: 8109, prod: 'https://vf.terg.hr' },
 ];
 
 const one = process.env.APP;
