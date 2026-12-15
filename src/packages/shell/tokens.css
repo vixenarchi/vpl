@@ -28,7 +28,7 @@
   --tone-shared: #4a6b52;   /* moss */
   --tone-read:   #4a5f76;   /* slate */
 
-  --sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --serif: 'Newsreader', ui-serif, Georgia, 'Times New Roman', serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
