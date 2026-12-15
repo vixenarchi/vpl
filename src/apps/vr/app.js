@@ -1139,7 +1139,8 @@ function plain(text) {
 
 async function ask(messages) {
   const c = aiCfg();
-  if (!c.key) {
+  /* our own GPU is authenticated by the suite's door: there is no key to paste */
+  if (!c.key && ai.needsKey(c.url)) {
     openAiDialog();
     SET?.say?.('no key yet — paste one here, once', 'bad');
     throw new Error('no model key');
@@ -1148,14 +1149,18 @@ async function ask(messages) {
     url: aiEndpoint(c.url), key: c.key,
     model: c.model || 'gpt-4o-mini', messages,
   };
-  let res = await fetch('/api/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  if ((res.status === 404 || res.status === 405) && SHARED_PROXY) {
-    res = await fetch(SHARED_PROXY, {
+  /* one retry when the edge closed a cold GPU's first answer */
+  const res = await ai.coldRetry(async () => {
+    const r = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
-  }
+    if ((r.status === 404 || r.status === 405) && SHARED_PROXY) {
+      return fetch(SHARED_PROXY, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+    }
+    return r;
+  });
   const text = await res.text();
   if (!res.ok) {
     let d = null;

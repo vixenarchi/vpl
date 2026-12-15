@@ -18,7 +18,7 @@
  */
 
 import {
-  PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor, needsKey, refusal,
+  PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor, needsKey, refusal, coldRetry,
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi,
 } from './ai.js';
@@ -462,14 +462,18 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       messages: [{ role: 'user', content: 'reply with the single word: ok' }],
       max_tokens: budget, temperature: 0,
     });
-    let res = await fetch('/api/chat', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body,
-    });
-    if ((res.status === 404 || res.status === 405) && proxy) {
-      res = await fetch(proxy, {
+    /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
+    const res = await coldRetry(async () => {
+      const r = await fetch('/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body,
       });
-    }
+      if ((r.status === 404 || r.status === 405) && proxy) {
+        return fetch(proxy, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body,
+        });
+      }
+      return r;
+    });
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch { /* not json */ }

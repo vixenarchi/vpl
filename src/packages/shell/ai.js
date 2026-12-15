@@ -346,6 +346,23 @@ export async function adoptAccountAi() {
   return true;
 }
 
+/* A cold GPU answers its first question in about 106 s; Cloudflare closes a
+ * proxied request at 100 s with a 524. The cut lands just before the answer —
+ * and the attempt that was cut has already woken the instance and started
+ * loading the weights, so one retry a moment later finds it warm and answers in
+ * seconds. 504 is the same event seen through another proxy.
+ *
+ * Nothing else is retried, on purpose: 400, 401, 403 and 429 are answers, and
+ * asking again would spend the person's quota twice for the same refusal. */
+export const COLD_CUT = new Set([504, 524]);
+
+export async function coldRetry(call, waitMs = 2500) {
+  const first = await call();
+  if (!COLD_CUT.has(first.status)) return first;
+  await new Promise((r) => setTimeout(r, waitMs));
+  return call();
+}
+
 /* What a provider said when it refused, in a sentence a person can act on.
  *
  * Every door answers a failure in its own shape — OpenAI and NVIDIA with

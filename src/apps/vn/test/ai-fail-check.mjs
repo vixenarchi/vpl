@@ -24,14 +24,29 @@ const ok = (cond, what, got) => {
   else { fail++; console.log('  FAIL ' + what + (got === undefined ? '' : ' — ' + got)); }
 };
 
+let coldChecks = 0;
+function ck(out, nowCalls, beforeCalls) {
+  coldChecks++;
+  ok(/second press worked/.test(out), 'a 524 from a cold start is retried and answered', out.slice(0, 60) || '(no answer)');
+  ok(nowCalls === beforeCalls + 2, 'exactly one retry, not a loop', `${nowCalls - beforeCalls} calls`);
+}
+
 const br = await chromium.launch();
 const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
 const pg = await ctx.newPage();
 
 let calls = 0;
-let refuse = true;
+let refuse = true;      // 400 DEGRADED
+let coldCut = 0;        // how many 524s to hand out first
 await pg.route('**/api/chat', async (route) => {
   calls++;
+  if (coldCut > 0) {
+    coldCut--;
+    /* what Cloudflare answers when a cold GPU needs ~106 s and the edge closes
+     * the request at 100 s — an HTML page, not json */
+    return route.fulfill({ status: 524, contentType: 'text/html',
+      body: '<html><title>api.terg.hr | 524: A timeout occurred</title></html>' });
+  }
   if (refuse) return route.fulfill({ status: 400, contentType: 'application/json', body: DEGRADED,
     headers: { 'X-Vpl-Proxy': '1', 'Access-Control-Allow-Origin': '*' } });
   return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'X-Vpl-Proxy': '1' },
@@ -84,6 +99,25 @@ await pg.waitForTimeout(1800);
 const out = ((await pg.textContent('#dock .dock-thread')) || '').trim();
 ok(/second press worked/.test(out), 'and the next press actually reaches the model', out.slice(0, 80) || '(nothing)');
 ok(calls >= 2, 'a refusal does not stop later calls', String(calls));
+
+/* A cold GPU: the edge closes the first attempt at 100 s with a 524, having
+ * already woken the machine. One retry a moment later must answer by itself —
+ * the person pressed the ask button once. */
+const before = calls;
+const bubblesBefore = await pg.locator('#dock .dock-row.it').count();
+coldCut = 1;
+await pg.fill('#dock .dock-input', 'say three words');
+await pg.press('#dock .dock-input', 'Enter');
+let coldOut = '';
+const coldT0 = Date.now();
+while (Date.now() - coldT0 < 20000) {
+  if (await pg.locator('#dock .dock-row.it').count() > bubblesBefore) {
+    coldOut = ((await pg.locator('#dock .dock-row.it .dock-text').last().textContent().catch(() => '')) || '').trim();
+    break;
+  }
+  await pg.waitForTimeout(250);
+}
+ck(coldOut, calls, before);
 
 /* The sentence the settings dialog shows about the door.
  *

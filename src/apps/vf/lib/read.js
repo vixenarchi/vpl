@@ -19,7 +19,7 @@
  */
 
 import * as engine from '../vendor/engine.js';
-import { readAi, aiEndpoint } from '../vendor/ai.js';
+import { readAi, aiEndpoint, coldRetry } from '../vendor/ai.js';
 
 /* How much text one call may carry. A model's context is larger than this on
  * paper, but the proxy refuses a body over 512 KB and every provider counts a
@@ -121,14 +121,18 @@ export async function ask(messages, { signal, max = 900 } = {}) {
       max_tokens: budget,
       temperature: 0.2,
     });
-    let res = await fetch('/api/chat', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
-    });
-    if ((res.status === 404 || res.status === 405) && engine.PROXY) {
-      res = await fetch(engine.PROXY, {
+    /* one retry when the edge closed a cold GPU's first answer */
+    const res = await coldRetry(async () => {
+      const r = await fetch('/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
       });
-    }
+      if ((r.status === 404 || r.status === 405) && engine.PROXY) {
+        return fetch(engine.PROXY, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body, signal,
+        });
+      }
+      return r;
+    });
     const text = await res.text();
     if (!res.ok) {
       let d = null;

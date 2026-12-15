@@ -21,7 +21,7 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
-import { readAi, aiEndpoint, refusal, needsKey } from './ai.js';
+import { readAi, aiEndpoint, refusal, needsKey, coldRetry } from './ai.js';
 
 /* `proxy` in config.local.js is this deployment's shared door. With none, the
  * dock uses the app's own /api/chat and says so if that is missing too. */
@@ -290,10 +290,14 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
          * The extra room is for the thinking, not for a longer answer. */
         messages, max_tokens: 900 + 1800, temperature: 0.2,
       });
-      let res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-      if ((res.status === 404 || res.status === 405) && PROXY) {
-        res = await fetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-      }
+      /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
+      const res = await coldRetry(async () => {
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        if ((r.status === 404 || r.status === 405) && PROXY) {
+          return fetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        }
+        return r;
+      });
       if (res.status === 404 || res.status === 405) {
         say('this page has no /api/chat and no shared proxy. Add one in tools, or deploy src/apps/api.', 'bad');
         return;

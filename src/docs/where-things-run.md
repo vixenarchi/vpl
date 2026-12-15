@@ -143,8 +143,21 @@ Measured through the live door (`api.terg.hr/chat`, no key):
 | dock, cold (idle over 10 min) | 58 s | `radi` |
 | same, first ever cold start (14 Dec) | ~106 s | — |
 
-The timeout on the door is 240 s for this host only (120 s for everybody else):
-120 s cut a cold start off exactly when it was about to answer.
+The timeout on the door is 240 s for this host only (120 s for everybody else) —
+but the door waiting is not enough: **Cloudflare closes a proxied request at
+100 s with a 524**, and a cold GPU answers in ~106 s. Measured, cold:
+
+```
+POST https://api.terg.hr/chat        → 524 after 2 m 5 s   (Cloudflare's cut)
+same call again, immediately after   → 200 after 2.7 s     (the machine is awake)
+```
+
+So the first call of the day comes back as a 524 *having already woken the
+instance*. The apps retry once, silently: `coldRetry()` in `ai.js` retries only a
+504 or 524 — never a 400, 401, 403 or 429, which are answers and where asking
+twice would spend the person's quota twice. The person presses *ask* once.
+
+If the model is warm, none of this is visible: a call is 2–3 s.
 
 **Still warm-costly.** The service has no minimum instance, so it goes cold after
 `OLLAMA_KEEP_ALIVE=10m`; `--min-instances=1` would keep a GPU waiting around the

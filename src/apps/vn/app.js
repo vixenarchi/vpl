@@ -2909,37 +2909,42 @@ async function chatCall({ url, key, model, messages, max_tokens, temperature }) 
   /* The rule for endpoints lives in vendor/ai.js, so vn and vi cannot disagree
    * about whether Gemini wants /v1 — and it arrives with the model call rather
    * than with the page. */
-  const { aiEndpoint } = await import('./vendor/ai.js');
+  const { aiEndpoint, coldRetry } = await import('./vendor/ai.js');
   const target = aiEndpoint(url);
   const body = JSON.stringify({ url: target, key, model, messages, max_tokens, temperature });
   const doors = (proxyMode === 'shared' ? [SHARED_PROXY, '/api/chat'] : ['/api/chat', SHARED_PROXY])
     .filter(Boolean);
 
-  for (const door of doors) {
-    let res;
-    try {
-      res = await fetch(door, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      });
-    } catch {
-      continue;   /* no such door (or offline) — try the next one */
+  const once = async () => {
+    for (const door of doors) {
+      let res;
+      try {
+        res = await fetch(door, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        });
+      } catch {
+        continue;   /* no such door (or offline) — try the next one */
+      }
+      if (res.headers.get('X-Vpl-Proxy') === '1') {
+        proxyMode = door === SHARED_PROXY ? 'shared' : 'same';
+        return res;
+      }
     }
-    if (res.headers.get('X-Vpl-Proxy') === '1') {
-      proxyMode = door === SHARED_PROXY ? 'shared' : 'same';
-      return res;
-    }
-  }
 
-  /* Nothing answered as a proxy. Last resort: the endpoint itself, which only
-   * works for a host that does send CORS headers. */
-  proxyMode = 'direct';
-  return fetch(target, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify({ model, messages, max_tokens, temperature }),
-  });
+    /* Nothing answered as a proxy. Last resort: the endpoint itself, which only
+     * works for a host that does send CORS headers. */
+    proxyMode = 'direct';
+    return fetch(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, messages, max_tokens, temperature }),
+    });
+  };
+
+  /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
+  return coldRetry(once);
 }
 
 const AGENT_RULES = [
