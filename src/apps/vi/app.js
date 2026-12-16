@@ -933,6 +933,7 @@ async function exploreWithAi() {
 /* ── selection ────────────────────────────────────────────────────── */
 function paintSelect() {
   const box = $('#pick-list');
+  if (S.ideas.some((i) => i.stage === 'selected')) say($('#pick-msg'), '', '');
   box.innerHTML = '';
   const list = explored().filter((i) => i.stage !== 'parked');
   $('#pick-none').hidden = list.length > 0;
@@ -1021,7 +1022,7 @@ function pickOut(out, list) {
 async function suggestWithAi() {
   if (!canWrite()) return;
   const list = explored().filter((i) => i.stage !== 'parked');
-  if (list.length < 2) return say($('#notes-msg'), 'explore at least two ideas first', 'bad');
+  if (list.length < 2) return say($('#pick-msg'), 'explore at least two ideas first', 'bad');
   bubble('selection', { text: 'weighing the two', busy: true });
   try {
     const out = await ask(prompts.select(list));
@@ -1034,7 +1035,7 @@ async function suggestWithAi() {
         if (best.idea) { S.pick = best.idea.id; paintSelect(); }
       },
     });
-  } catch (e) { clearBubble('selection'); say($('#pick-reason'), e.message.slice(0, 90), 'bad'); }
+  } catch (e) { clearBubble('selection'); say($('#pick-msg'), e.message.slice(0, 160), 'bad'); }
 }
 
 /* ── simulation ───────────────────────────────────────────────────── */

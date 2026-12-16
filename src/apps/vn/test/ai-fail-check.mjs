@@ -25,9 +25,9 @@ const ok = (cond, what, got) => {
 };
 
 let coldChecks = 0;
-function ck(out, nowCalls, beforeCalls) {
+function ck(out, nowCalls, beforeCalls, label = 'a 524 from a cold start is retried and answered') {
   coldChecks++;
-  ok(/second press worked/.test(out), 'a 524 from a cold start is retried and answered', out.slice(0, 60) || '(no answer)');
+  ok(/second press worked/.test(out), label, out.slice(0, 60) || '(no answer)');
   ok(nowCalls === beforeCalls + 2, 'exactly one retry, not a loop', `${nowCalls - beforeCalls} calls`);
 }
 
@@ -38,8 +38,15 @@ const pg = await ctx.newPage();
 let calls = 0;
 let refuse = true;      // 400 DEGRADED
 let coldCut = 0;        // how many 524s to hand out first
+let cut502 = 0;         // how many 502s to hand out first
 await pg.route('**/api/chat', async (route) => {
   calls++;
+  if (cut502 > 0) {
+    cut502--;
+    /* the door reached the provider and it failed before answering: plain text,
+     * the shape a vp key got from NVIDIA at sixty seconds */
+    return route.fulfill({ status: 502, contentType: 'text/plain', body: 'error code: 502' });
+  }
   if (coldCut > 0) {
     coldCut--;
     /* what Cloudflare answers when a cold GPU needs ~106 s and the edge closes
@@ -103,21 +110,33 @@ ok(calls >= 2, 'a refusal does not stop later calls', String(calls));
 /* A cold GPU: the edge closes the first attempt at 100 s with a 524, having
  * already woken the machine. One retry a moment later must answer by itself —
  * the person pressed the ask button once. */
-const before = calls;
-const bubblesBefore = await pg.locator('#dock .dock-row.it').count();
-coldCut = 1;
-await pg.fill('#dock .dock-input', 'say three words');
-await pg.press('#dock .dock-input', 'Enter');
-let coldOut = '';
-const coldT0 = Date.now();
-while (Date.now() - coldT0 < 20000) {
-  if (await pg.locator('#dock .dock-row.it').count() > bubblesBefore) {
-    coldOut = ((await pg.locator('#dock .dock-row.it .dock-text').last().textContent().catch(() => '')) || '').trim();
-    break;
+async function dockAsk(text) {
+  const bubblesBefore = await pg.locator('#dock .dock-row.it').count();
+  await pg.fill('#dock .dock-input', text);
+  await pg.press('#dock .dock-input', 'Enter');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) {
+    if (await pg.locator('#dock .dock-row.it').count() > bubblesBefore) {
+      return ((await pg.locator('#dock .dock-row.it .dock-text').last().textContent().catch(() => '')) || '').trim();
+    }
+    await pg.waitForTimeout(250);
   }
-  await pg.waitForTimeout(250);
+  return '';
 }
+
+let before = calls;
+let coldOut = '';
+coldCut = 1;
+coldOut = await dockAsk('say three words');
 ck(coldOut, calls, before);
+
+/* 502 is the next layer down: the door did reach the provider and the provider
+ * failed before answering ("error code: 502", at sixty seconds, from a vp key
+ * on a reasoning model). Same question, asked once — one retry answers. */
+before = calls;
+cut502 = 1;
+coldOut = await dockAsk('say four words');
+ck(coldOut, calls, before, 'a 502 from the provider is retried and answered');
 
 /* The sentence the settings dialog shows about the door.
  *

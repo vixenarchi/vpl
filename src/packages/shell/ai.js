@@ -393,9 +393,15 @@ export async function adoptAccountAi() {
  * loading the weights, so one retry a moment later finds it warm and answers in
  * seconds. 504 is the same event seen through another proxy.
  *
+ * 502 is the same story one layer down: the door reached the provider and the
+ * provider (or its gateway) failed before answering — the body is plain
+ * "error code: 502", not a sentence about the request. The person asked once;
+ * a second attempt a moment later is the same question, and measured on the
+ * suite's own door it turns a 502 at sixty seconds into an answer.
+ *
  * Nothing else is retried, on purpose: 400, 401, 403 and 429 are answers, and
  * asking again would spend the person's quota twice for the same refusal. */
-export const COLD_CUT = new Set([504, 524]);
+export const COLD_CUT = new Set([502, 504, 524]);
 
 export async function coldRetry(call, waitMs = 2500) {
   const first = await call();

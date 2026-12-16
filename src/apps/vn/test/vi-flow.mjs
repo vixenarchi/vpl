@@ -126,6 +126,22 @@ for (let i = 0; i < ideas.length; i++) {
 ok((await pg.locator('#notes > li').count()) === 3, 'three ideas land on the wall');
 ok((await pg.textContent('#band-ideation')).trim() === '3', 'the ideate band counts three');
 
+/* ── select with nothing explored: said where the button is ─────────
+ * "suggest with AI" on step 3 wrote its refusal into #notes-msg, a message
+ * element in the ideate panel — invisible from here — and its error into an
+ * <input>, which cannot show text at all. Both read as a dead button. The
+ * message must appear in the selection panel, and cost no model call. */
+await pg.click('.step[data-stage="selection"]');
+await pg.waitForTimeout(300);
+const beforeSelect = calls.length;
+await pg.click('#pick-ai');
+await pg.waitForTimeout(400);
+const pickMsg = (await pg.textContent('#pick-msg').catch(() => '')) || '';
+const pickVisible = await pg.locator('#pick-msg').isVisible().catch(() => false);
+ok(/explore at least two ideas/i.test(pickMsg) && pickVisible,
+  'select with nothing explored says so in the panel, not in a hidden one', JSON.stringify(pickMsg));
+ok(calls.length === beforeSelect, 'and it does not spend a model call to say it');
+
 /* ── explore: a bubble first, a field only when asked ─────────────── */
 await pg.click('.step[data-stage="exploration"]');
 await until(async () => (await pg.locator('#explore-pick > *').count()) > 0);

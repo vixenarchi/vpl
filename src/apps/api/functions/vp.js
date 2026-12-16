@@ -207,7 +207,12 @@ export async function onRequestPost({ request, env }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + row.provider_key },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(60000),
+      /* A reasoning model behind this door answers in 30-80 s. At 60 s the
+       * door raised a timeout of its own and the person saw 502 on the third
+       * step for an answer that was still being written; Cloudflare closes the
+       * request at 100 s, so 90 leaves the whole window for the model and the
+       * client's own retry still catches a 524. */
+      signal: AbortSignal.timeout(90000),
     });
     text = await upstream.text();
   } catch (err) {
