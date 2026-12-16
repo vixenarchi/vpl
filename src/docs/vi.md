@@ -131,6 +131,18 @@ restored or **swapped** with the current choice at any time.
 
 Stored as `vi_ideas.stage`, `vi_ideas.reason`, `vi_projects.chosen_id`.
 
+**Where the message goes.** "suggest with AI" needs two explored ideas; with
+fewer it used to write its sentence into `#notes-msg` — a message element in the
+*ideate* panel, invisible from step 3 — and a failed call wrote into
+`#pick-reason`, an `<input>`, which cannot show text at all. Both read as a dead
+button. `#pick-msg` now sits in the selection panel and both messages use it.
+
+**A 502 is asked again.** The provider (a reasoning model behind the vp door)
+answers in 30-90 s and sometimes fails with `error code: 502`; `coldRetry` in
+`vendor/ai.js` retries a 502 once like a 524, and the vp door's own upstream
+timeout is 90 s (was 60 — it cut answers that were still being written; measured
+67-80 s answers that now come through).
+
 ### 4 Simulation
 
 Three panels of text, no spreadsheet:
