@@ -172,6 +172,9 @@ downloads and the bytes a returning one does.
   KB of woff2, two extra origins before first paint — on a page whose own code is
   18 KB. The comic character is in the outlines, colours and hard shadows; it
   survives on system faces, and the CSP no longer allows the font hosts at all.
+  (For the record: `vi` used **Bangers** before — it was the shouting face in
+  the old three-font stack; it is gone, and the look now comes from the system
+  faces and the outlines. The owner was asked and has no problem with it.)
 - **The bin is not part of the tree.** `vn` sends live notes on boot and fetches
   the recycle bin when it is opened; the number on the button is a `head` count,
   which is a header and not a page of rows. On the test account that was 600 of
