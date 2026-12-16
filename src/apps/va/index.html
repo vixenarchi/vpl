@@ -96,6 +96,10 @@
       <div class="pick-row o-only">
         <label for="template">what to make</label>
         <select id="template" aria-label="which template this job uses"></select>
+        <button id="tpl-add" class="ghost tpl-btn" type="button"
+                title="write your own template — a name and a prompt" aria-label="new template">＋</button>
+        <button id="tpl-del" class="ghost tpl-btn" type="button" hidden
+                title="remove this template from the list" aria-label="delete this template">✕</button>
         <span id="template-about" class="muted"></span>
       </div>
 
@@ -246,6 +250,34 @@
 
   <ul id="share-list" class="share-list"></ul>
   <p id="share-msg" class="share-msg" aria-live="polite"></p>
+</dialog>
+
+<!-- ── a template of your own: what to make, in your words ───────── -->
+<dialog id="tpl-dialog" class="dialog wide">
+  <button id="tpl-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2>what to make</h2>
+  <p class="muted">A template is a name and a prompt: what the model is asked to
+    do with the inputs, and what the answer should look like. The four built-in
+    ones stay; these are yours.</p>
+  <input id="tpl-name" class="art-title" type="text" maxlength="60" spellcheck="false"
+         placeholder="name — e.g. offer, meeting minutes, risk list" aria-label="template name">
+  <p class="dialog-sep">about <span class="muted">— one line, shown beside the picker</span></p>
+  <input id="tpl-about" type="text" maxlength="200" placeholder="what it is for" aria-label="what it is for">
+  <p class="dialog-sep">task <span class="muted">— the prompt: what to do with the pile</span></p>
+  <textarea id="tpl-task" rows="5" spellcheck="false"
+            placeholder="e.g. Write a one-page offer from the inputs: scope, price, dates."></textarea>
+  <p class="dialog-sep">shape <span class="muted">— optional: the answer's exact shape</span></p>
+  <textarea id="tpl-shape" rows="4" spellcheck="false"
+            placeholder="e.g. Three sections — scope, price, dates — then a table of the figures."></textarea>
+  <p class="dialog-sep">system <span class="muted">— optional: the voice and the rules</span></p>
+  <textarea id="tpl-system" rows="3" spellcheck="false"
+            placeholder="e.g. You write offers a firm can sign. You invent no price the inputs do not support."></textarea>
+  <p id="tpl-msg" class="msg" aria-live="polite"></p>
+  <div class="dialog-foot">
+    <span class="grow"></span>
+    <button id="tpl-cancel" class="ghost" type="button">cancel</button>
+    <button id="tpl-save" class="primary" type="button">keep it</button>
+  </div>
 </dialog>
 
 <!-- ── the model's door and its key ───────────────────────────────── -->

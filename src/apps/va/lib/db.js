@@ -64,6 +64,7 @@ const R = 'id,project_id,user_id,template,model,notes,prompt,status,error,took_m
 const O = 'id,project_id,run_id,user_id,kind,title,body,pos,created_at,updated_at';
 const SH = 'id,project_id,owner_id,code,email,role,pending,created_at';
 const J = 'id,project_id,user_id,template,task,note,path,status,report,files,error,created_at,started_at,done_at';
+const T = 'id,owner_id,name,about,needs,task,shape,system,deleted_at,created_at,updated_at';
 
 /* ── auth ─────────────────────────────────────────────────────────── */
 export async function session() {
@@ -155,6 +156,46 @@ export async function restoreProject(id) {
 export async function emptyProjectBin() {
   const db = await client();
   const { error } = await db.from('va_projects').delete().not('deleted_at', 'is', null);
+  if (error) throw error;
+}
+
+/* ── what to make: the person's own templates ───────────────────────
+ * One row is one template: a name, a task (the prompt), a shape (what the
+ * answer should look like) and a system line. The four built-in ones live in
+ * the app (`templates.js`), because they travel with the code and work for
+ * anybody; these are rows, because they are the person's. */
+export async function listTemplates() {
+  const db = await client();
+  const s = await session();
+  if (!s) return [];
+  return pages(
+    () => db.from('va_templates').select(T).eq('owner_id', s.user.id),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
+}
+
+export async function addTemplate({ name, about, needs, task, shape, system }) {
+  const db = await client();
+  const s = await session();
+  const { data, error } = await db.from('va_templates').insert({
+    owner_id: s.user.id,
+    name: String(name || '').trim().slice(0, 60),
+    about: String(about || '').trim().slice(0, 200),
+    needs: String(needs || '').trim().slice(0, 200),
+    task: String(task || '').trim().slice(0, 20000),
+    shape: String(shape || '').trim().slice(0, 20000),
+    system: String(system || '').trim().slice(0, 4000),
+  }).select(T).single();
+  if (error) throw error;
+  return data;
+}
+
+/* Deleting is a date, not a lost row: a job that was written with this
+ * template still names it and still generates with it. */
+export async function removeTemplate(id) {
+  const db = await client();
+  const { error } = await db.from('va_templates')
+    .update({ deleted_at: new Date().toISOString() }).eq('id', id);
   if (error) throw error;
 }
 

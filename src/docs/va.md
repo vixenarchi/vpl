@@ -171,10 +171,18 @@ engine's fourth skin: the same desk as `vd`, with `va`'s templates and words.
   `va_read_share`, `va_can_read`, `va_can_edit`, `va_path_project`, and the
   account purge learned `va_` — which is the bug that bit `vc` and `vp` before,
   so the whole suite body is written out again rather than patched.
-- Four templates, each a task and a shape: **context** (who uses it, what it
-  talks to), **overview** (the components inside, plus the deployment view of the
-  same list), **terraform** (files as fenced blocks, variables described, no
-  credentials), **report** (read an inventory that already exists).
+- Four built-in templates, each a task and a shape: **context** (who uses it,
+  what it talks to), **overview** (the components inside, plus the deployment
+  view of the same list), **terraform** (files as fenced blocks, variables
+  described, no credentials), **report** (read an inventory that already exists).
+- **"what to make" is a list the person may edit.** The picker used `t.label`,
+  which the four built-ins never carried — every option came out blank. It now
+  reads `name`, and beside it are ＋ (write your own: name, about, task, shape,
+  system) and ✕ (remove one of yours only — the four are code). Own templates
+  are `va_templates` rows (`20261231000400_va_templates.sql`, owner-only RLS,
+  read also for a job shared with you); deleting dates the row instead of
+  losing it, so a job written with that template still names it and still
+  generates.
 - Every template ends in the **box list** — `boxes:`/`arrows:` in a fenced yaml
   block, `kind` from the closed list, cloud-specific detail in a free `attrs`
   map. It is text in the answer, so a person can edit it, the agent can write it,

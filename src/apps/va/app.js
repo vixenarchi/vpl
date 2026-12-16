@@ -22,7 +22,7 @@ let dockMod = null;
 const lastField = (...a) => dockMod?.lastField(...a) ?? null;
 const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 import { mountRail } from './vendor/rail.js';
-import { TEMPLATES, DEFAULT_TEMPLATE, templateById } from './templates.js';
+import { TEMPLATES, DEFAULT_TEMPLATE, templateById as builtinTemplate } from './templates.js';
 import { parseDocument, setXY, VIEWS } from './lib/boxes.js';
 import { draw } from './lib/draw.js';
 import { plainAuthError, guestLine } from './vendor/words.js';
@@ -35,10 +35,21 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* The four built-in templates plus the person's own rows. A deleted row is
+ * still found here — a job written with it keeps its name and keeps generating
+ * — it is only gone from the list you choose from. */
+function templateById(id) {
+  const own = S.templates.find((t) => t.id === id);
+  if (own) return own;
+  return builtinTemplate(id);
+}
+const templateName = (t) => (t && (t.name || t.id)) || '';
+
 const S = {
   session: null,
   projects: [],
   project: null,
+  templates: [],      // the person's own "what to make" rows (deleted ones too)
   artifacts: [],
   bin: [],             // inputs in the recycle bin
   binMode: false,
@@ -219,6 +230,7 @@ async function enterApp() {
   $('#who').title = S.session?.user?.email || '';
   wireAi();
   const seqAtBoot = _loadSeq;
+  S.templates = await db.listTemplates().catch(() => []);
   await loadProjects();
   const bring = localStorage.getItem('va.copy');
   if (bring) {
@@ -263,13 +275,13 @@ function renderRail() {
     /* in the bin a row has two doors and no pick: put it back, or end it */
     li.innerHTML = S.jobBin
       ? `<span class="pick bin-row-name">${esc(p.title || 'untitled job')}</span>`
-        + `<span class="tpl" title="${esc(tpl.label)}">${esc(tpl.id)}</span>`
+        + `<span class="tpl" title="${esc(templateName(tpl))}">${esc(tpl.id)}</span>`
         + '<span class="tools">'
         + '<button class="row-restore" type="button" data-back title="put it back">restore</button>'
         + '<button class="kill" type="button" data-purge title="delete it for good">✕</button>'
         + '</span>'
       : `<button class="pick" type="button">${esc(p.title || 'untitled job')}</button>`
-        + `<span class="tpl" title="${esc(tpl.label)}">${esc(tpl.id)}</span>`
+        + `<span class="tpl" title="${esc(templateName(tpl))}">${esc(tpl.id)}</span>`
         + (mine ? '' : '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>')
         /* the bin is the owner's decision, so a shared row gets no ✕ — but the
          * grant addressed to you is yours to give back, or it sits here for ever */
@@ -433,14 +445,31 @@ function paintSpec() {
   if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
   growBrief(brief);
 
+  /* "what to make": the four built-in templates and the person's own rows.
+   * The old line asked for `t.label`, which the templates never carried — every
+   * option came out empty. The list is rebuilt only when it really changed, so
+   * a repaint cannot close the picker under a cursor. */
   const sel = $('#template');
-  if (!sel.options.length || sel.dataset.for !== 'x') {
-    sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
-    sel.dataset.for = 'x';
+  const chosen = p.template || DEFAULT_TEMPLATE;
+  /* a template that was deleted while this job still uses it stays listed, so
+   * the picker never claims a different template than the one that will run */
+  const stale = S.templates.find((t) => t.id === chosen && t.deleted_at);
+  const choices = [...TEMPLATES, ...S.templates.filter((t) => !t.deleted_at), ...(stale ? [stale] : [])];
+  const sig = choices.map((t) => t.id + ':' + (t.name || '') + (t.deleted_at ? ':x' : '')).join('|');
+  if (sel.dataset.sig !== sig) {
+    sel.innerHTML = choices.map((t) => `<option value="${esc(t.id)}">${esc(templateName(t))}${t.deleted_at ? ' (deleted)' : ''}</option>`).join('');
+    sel.dataset.sig = sig;
   }
-  sel.value = p.template || DEFAULT_TEMPLATE;
-  const tpl = templateById(p.template);
-  $('#template-about').textContent = `— ${tpl.about}. expects: ${tpl.needs}.`;
+  sel.value = choices.some((t) => t.id === chosen) ? chosen : DEFAULT_TEMPLATE;
+  const tpl = templateById(chosen);
+  const about = [];
+  if (tpl.about) about.push(tpl.about);
+  if (tpl.needs) about.push('expects: ' + tpl.needs);
+  $('#template-about').textContent = about.length ? '— ' + about.join('. ') + '.' : '';
+  /* delete belongs to the rows you made; the four built-ins are code */
+  const ownRow = S.templates.some((t) => t.id === chosen && !t.deleted_at);
+  $('#tpl-del').hidden = !(S.role === 'owner' && ownRow);
+  $('#tpl-del').disabled = !(S.role === 'owner' && ownRow);
 
   const words = S.artifacts.reduce((n, a) => n + engine.countWords(a.text), 0);
   $('#proj-meta').textContent = [
@@ -496,6 +525,55 @@ $('#template').addEventListener('change', async () => {
     toast('the next answer follows the new template');
   } catch (err) { msg('#gen-msg', err.message, 'bad'); }
 });
+
+/* ── what to make: your own templates ───────────────────────────────
+ * A template is a name and a prompt (plus an optional shape and voice), so it
+ * is the person's to write and to remove. The four built-ins stay in code —
+ * they work for anybody, with no account. */
+$('#tpl-add').onclick = () => {
+  if (S.role !== 'owner') return;
+  for (const id of ['#tpl-name', '#tpl-about', '#tpl-task', '#tpl-shape', '#tpl-system']) $(id).value = '';
+  msg('#tpl-msg', '', '');
+  $('#tpl-dialog').showModal();
+  $('#tpl-name').focus();
+};
+$('#tpl-x').onclick = () => $('#tpl-dialog').close();
+$('#tpl-cancel').onclick = () => $('#tpl-dialog').close();
+$('#tpl-save').onclick = async () => {
+  const name = $('#tpl-name').value.trim();
+  const task = $('#tpl-task').value.trim();
+  if (!name) return msg('#tpl-msg', 'give it a name — the picker has to say something', 'bad');
+  if (task.length < 8) return msg('#tpl-msg', 'the task is the prompt: say what the model should do with the pile', 'bad');
+  try {
+    const row = await db.addTemplate({
+      name, about: $('#tpl-about').value, task,
+      shape: $('#tpl-shape').value, system: $('#tpl-system').value,
+    });
+    S.templates.push(row);
+    $('#tpl-dialog').close();
+    if (S.project) {
+      S.project = await db.updateProject(S.project.id, { template: row.id });
+      const r = S.projects.find((p) => p.id === S.project.id);
+      if (r) Object.assign(r, { template: row.id });
+    }
+    paintSpec(); renderRail();
+    toast('“' + name + '” is in the list, and this job uses it');
+  } catch (err) { msg('#tpl-msg', err.message, 'bad'); }
+};
+$('#tpl-del').onclick = async () => {
+  const id = S.project?.template;
+  const row = S.templates.find((t) => t.id === id && !t.deleted_at);
+  if (!row || S.role !== 'owner') return;
+  try {
+    await db.removeTemplate(row.id);
+    row.deleted_at = new Date().toISOString();
+    S.project = await db.updateProject(S.project.id, { template: DEFAULT_TEMPLATE });
+    const r = S.projects.find((p) => p.id === S.project.id);
+    if (r) Object.assign(r, { template: DEFAULT_TEMPLATE });
+    paintSpec(); renderRail();
+    toast('“' + row.name + '” is off the list; this job is back to ' + DEFAULT_TEMPLATE);
+  } catch (err) { msg('#gen-msg', err.message, 'bad'); }
+};
 
 /* ── the pile of inputs ───────────────────────────────────────────── */
 function renderArtifacts() {
@@ -1018,7 +1096,7 @@ function paintJobs() {
     li.className = 'job ' + j.status;
     const files = Array.isArray(j.files) ? j.files : [];
     li.innerHTML = `<div class="job-line">
-        <span class="job-what">${esc(templateById(j.template)?.label || j.template)}</span>
+        <span class="job-what">${esc(templateName(templateById(j.template)) || j.template)}</span>
         <span class="job-state"><i class="mark"></i>${esc(JOB_WORDS[j.status] || j.status)}</span>
         <span class="job-when muted">${esc(jobWhen(j))}</span>
       </div>`
@@ -1063,7 +1141,7 @@ async function listFromJob(j) {
 }
 
 async function keepJob(j) {
-  const title = (templateById(j.template)?.label || j.template) + ' — ' + jobWhen(j);
+  const title = (templateName(templateById(j.template)) || j.template) + ' — ' + jobWhen(j);
   try {
     const body = (j.report || '').trim() || '[the agent said nothing]';
     const out = await db.addOutput(S.project.id, { kind: 'report', title, body });

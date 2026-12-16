@@ -118,6 +118,15 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 }
 .pick-row select { width: auto; min-width: 13rem; }
 .pick-row .muted { font-size: 0.78rem; }
+/* add and remove beside the picker: small, quiet, and only the ones you made
+ * can be removed */
+.pick-row .tpl-btn { padding: 0.08rem 0.5rem; font-size: 0.95rem; line-height: 1.4; }
+.pick-row .tpl-btn[hidden] { display: none; }
+
+/* the dialog that writes one */
+#tpl-dialog input[type='text'], #tpl-dialog textarea { width: 100%; font-size: 0.84rem; }
+#tpl-dialog textarea { font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; resize: vertical; }
+#tpl-dialog .dialog-sep { margin: 0.7rem 0 0.25rem; }
 
 .spec-tools { display: flex; align-items: center; gap: 0.4rem; margin: 0.7rem 0 0; flex-wrap: wrap; }
 .proj-meta { margin: 0; font-size: 0.76rem; }

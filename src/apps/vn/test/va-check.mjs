@@ -173,6 +173,46 @@ ok(await until(async () => (await pg.inputValue('#template')) === 'overview', 20
 await pg.selectOption('#template', 'context');
 await pg.waitForTimeout(700);
 
+/* ── what to make: the list says something, and it is yours to edit ──
+ * The picker asked each template for `label`, which the four never carried —
+ * every option rendered empty. And the four were the only choices: a template
+ * is a name and a prompt, so a person writes their own and removes it. */
+const opts = await pg.$$eval('#template option', (els) => els.map((e) => e.textContent.trim()));
+ok(opts.length === 4 && opts.every((t) => t.length > 0) && opts.includes('context') && opts.includes('overview'),
+  'what to make lists the four templates in words, not empty rows', JSON.stringify(opts));
+ok(await pg.locator('#tpl-del').isHidden(), 'a built-in template carries no delete — it is code, not a row');
+
+await pg.click('#tpl-add');
+await pg.waitForSelector('#tpl-dialog[open]');
+await pg.fill('#tpl-name', 'risk list ' + STAMP);
+await pg.fill('#tpl-about', 'every risk in the inputs, one line each');
+await pg.fill('#tpl-task', 'List every risk you can find in the inputs, one per line, with who owns it.');
+await pg.fill('#tpl-shape', 'One bullet per risk: what, who, when it hurts.');
+await pg.click('#tpl-save');
+ok(await until(async () => (await pg.locator('#template option').count()) === 5
+  && (await pg.textContent('#template-about')).includes('every risk')),
+  'a template you write lands in the list and becomes this job\'s choice');
+const tplId = await pg.inputValue('#template');
+ok(await until(() => pg.evaluate(async ([id, name]) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listTemplates();
+  const r = rows.find((x) => x.id === id);
+  return !!r && r.name === name && /one per line/.test(r.task) && /one bullet/i.test(r.shape);
+}, [tplId, 'risk list ' + STAMP]), 20000), 'and the prompt, the shape and the name are a row on the account');
+ok(await pg.locator('#tpl-del').isVisible(), 'your own template carries the delete beside the picker');
+
+await pg.click('#tpl-del');
+ok(await until(async () => (await pg.locator('#template option').count()) === 4
+  && (await pg.inputValue('#template')) === 'context'),
+  'deleting it takes it off the list and puts the job back on context');
+ok(await pg.evaluate(async (id) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listTemplates();
+  const r = rows.find((x) => x.id === id);
+  return !r || !!r.deleted_at;
+}, tplId), 'the row is dated, not lost — a job that used it still has its name');
+await pg.waitForTimeout(500);
+
 /* ── generate, with the model mocked at the shared door ─────────── */
 await pg.click('#btn-generate');
 ok(await until(async () => (await pg.locator('#out-body').isVisible())), 'the document appears on the desk');
