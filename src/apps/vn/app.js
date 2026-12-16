@@ -754,9 +754,29 @@ async function loadTrash() {
 
 /* After anything that moves a note between the tree and the bin: the tree
  * always, the drawer too when the drawer is what is on screen. */
+/* One refresh at a time. Deleting quickly presses the database as many times as
+ * the finger: every delete asked for a full list (notes, shares, the bin count)
+ * and ten deletes meant ten of those in parallel, each one scanning the table
+ * behind the policy. Now a refresh that is already running is joined, and asks
+ * for one more pass when it finishes — so the last delete is always seen and
+ * the ten before it cost a single round trip. */
+let refreshInFlight = null;
+let refreshAgain = false;
+
 async function refreshLists() {
-  await loadNotes();
-  if (S.showingTrash) await loadTrash();
+  if (refreshInFlight) { refreshAgain = true; return refreshInFlight; }
+  refreshInFlight = (async () => {
+    try {
+      do {
+        refreshAgain = false;
+        await loadNotes();
+        if (S.showingTrash) await loadTrash();
+      } while (refreshAgain);
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
 }
 
 /* ── the tree ─────────────────────────────────────────────────────── */

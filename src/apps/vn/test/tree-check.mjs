@@ -267,6 +267,45 @@ check('the note stretches across the width', box.w > box.win * 0.6,
   await page.waitForTimeout(800);
 }
 
+/* ── deleting quickly ───────────────────────────────────────────────
+ * A person clearing out duplicates clicks delete on the next row before the
+ * first has settled. Each of those used to fire a full list refresh (notes,
+ * shares, bin count); the refresh is single-flight now, so the answer is one
+ * round trip — and the list must end up showing exactly what the database
+ * holds. */
+{
+  const titles = Array.from({ length: 6 }, (_, i) => 'RAPID-' + i);
+  await page.evaluate(async (ts) => {
+    const { createNote } = await import('/lib/supabase.js');
+    for (const t of ts) await createNote({ title: t, position: 500 });
+  }, titles);
+  await page.reload();
+  await page.waitForFunction((t) =>
+    [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent === t),
+    titles[0], { timeout: 15000 });
+
+  const t0 = Date.now();
+  for (const t of titles) {
+    await page.click(`#list-items button[data-id]:has-text("${t}")`, { timeout: 5000 });
+    await page.waitForFunction((x) => document.getElementById('title').value === x, t, { timeout: 8000 });
+    await page.click('#btn-del');
+  }
+  await page.waitForFunction((ts) =>
+    ![...document.querySelectorAll('#list-items .li-title')].some((e) => ts.includes(e.textContent)),
+    titles, { timeout: 15000 }).catch(() => {});
+  const elapsed = Date.now() - t0;
+  const shown = await page.evaluate(() => [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent));
+  check('six quick deletes leave none of them in the list',
+    !titles.some((t) => shown.includes(t)), JSON.stringify(shown));
+  const stillLive = await page.evaluate(async (ts) => {
+    const { listNotes } = await import('/lib/supabase.js');
+    const all = await listNotes();
+    return all.filter((n) => ts.includes(n.title)).map((n) => n.title);
+  }, titles);
+  check('and the database agrees a moment later',
+    stillLive.length === 0 && elapsed < 15000, `${elapsed} ms, db=${JSON.stringify(stillLive)}`);
+}
+
 /* ── no console errors ─────────────────────────────────────────── */
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 
