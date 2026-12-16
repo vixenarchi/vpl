@@ -202,13 +202,28 @@ async function until(fn, ms) {
 /* a note opens by clicking its row; a project by its .pick; the test only wants
  * to know that the guest is looking at the thing afterwards */
 async function openIt(pg, kind, title) {
-  try {
-    if (kind === 'note') {
-      await pg.locator('#list li', { hasText: title }).first().locator('button').first().click();
-    } else {
-      await pg.locator('#proj-list .proj-row', { hasText: title }).first().locator('.pick').first().click();
+  /* The rail repaints while the row is being found, and under four lanes a
+   * click that lands on a row being replaced does nothing at all — which read
+   * as "the guest cannot open what was shared". Wait for the row, click, and
+   * give a lost click a second chance. */
+  let clicked = false;
+  for (let attempt = 0; attempt < 3 && !clicked; attempt++) {
+    try {
+      if (kind === 'note') {
+        const row = pg.locator('#list li', { hasText: title }).first();
+        await row.waitFor({ state: 'visible', timeout: 15000 });
+        await row.locator('button').first().click({ timeout: 8000 });
+      } else {
+        const row = pg.locator('#proj-list .proj-row', { hasText: title }).first();
+        await row.waitFor({ state: 'visible', timeout: 15000 });
+        await row.locator('.pick').first().click({ timeout: 8000 });
+      }
+      clicked = true;
+    } catch {
+      await pg.waitForTimeout(400);
     }
-  } catch { return false; }
+  }
+  if (!clicked) return false;
   return until(async () => {
     if (kind === 'note') {
       const t = (await pg.textContent('#list li.on, #list [aria-current="true"]').catch(() => '')) || '';

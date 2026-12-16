@@ -97,6 +97,35 @@ ok(whoNow, 'and shows the person who is actually signed in', ((await a.textConte
 const title = await a.inputValue('#proj-title').catch(() => '');
 ok(!title.includes('owner-only'), 'the guest is not looking at the owner\'s job');
 
+/* ── a session with tokens but no `user` ─────────────────────────────
+ * A Google sign-in comes back with the tokens in the fragment (gotrue puts
+ * access_token/refresh_token there and the user is a separate call). A client
+ * that stores that session as it arrived leaves `session.user` null — and every
+ * app reads `session.user.email` to say who is signed in. The result was an app
+ * that looked like a brand-new account: empty in vn and vi, dead buttons, and
+ * vf back on the gate. Nothing in the database was wrong. */
+{
+  const d = await br.newPage();
+  await d.goto(B + '/?fresh=' + STAMP, { waitUntil: 'networkidle' });
+  await d.waitForTimeout(500);
+  if (await d.locator('#app:not([hidden])').count()) {
+    await d.click('#btn-out');
+    await d.waitForSelector('#gate:not([hidden])');
+  }
+  await login(d, OWNER);
+  await d.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => /-auth-token$/.test(x));
+    const s = JSON.parse(localStorage.getItem(k));
+    delete s.user;
+    localStorage.setItem(k, JSON.stringify(s));
+  });
+  await d.reload({ waitUntil: 'networkidle' });
+  await d.waitForTimeout(1200);
+  const named = await untilText(async () => ((await d.textContent('#who')) || '').trim().length > 0, 15000);
+  ok(named, 'a session with tokens but no user still says who is signed in', ((await d.textContent('#who')) || '').trim());
+  await d.close();
+}
+
 /* ── signing out leaves nothing behind ─────────────────────────── */
 await b.bringToFront();
 await b.click('#btn-out');

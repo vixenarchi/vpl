@@ -48,8 +48,15 @@ await pg.fill('#paste-text', [
 await pg.waitForTimeout(300);
 ok((await pg.textContent('#paste-msg')).includes('4 rows'), 'the preview counts four usable rows');
 await pg.click('#paste-do');
-await pg.waitForTimeout(1400);
-ok((await pg.locator('#rows tr[data-id]').count()) === 5, 'five rows: one typed, four pasted');
+/* the rows come back from the database; a fixed 1.4 s read four of them under
+ * the gate's load and reported a lost row */
+let pasted = 0;
+for (let i = 0; i < 60; i++) {
+  pasted = await pg.locator('#rows tr[data-id]').count();
+  if (pasted === 5) break;
+  await pg.waitForTimeout(250);
+}
+ok(pasted === 5, 'five rows: one typed, four pasted', String(pasted));
 
 const refs = await pg.locator('#rows tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.ref));
 ok(refs.join(',') === 'VR-001,VR-002,VR-003,VR-004,VR-005', 'names continue instead of restarting: ' + refs.join(' '));

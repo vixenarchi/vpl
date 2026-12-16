@@ -204,6 +204,17 @@ export async function updateNote(id, patch) {
   return data;
 }
 
+/* Several notes in one trip — binning or restoring a folder and everything
+ * underneath it. `updateNote` answers with one row; this answers with all of
+ * them, so the caller can keep the list it already had in step. */
+export async function updateNotes(ids, patch) {
+  if (!ids.length) return [];
+  const db = await client();
+  const { data, error } = await db.from('vn_notes').update(patch).in('id', ids).select(FIELDS);
+  if (error) throw error;
+  return data || [];
+}
+
 export async function deleteNote(id) {
   const db = await client();
   const { error } = await db.from('vn_notes').delete().eq('id', id);

@@ -161,6 +161,67 @@ check('the note starts at the left of the pane', box.x < 400, `x=${Math.round(bo
 check('the note stretches across the width', box.w > box.win * 0.6,
   `${Math.round(box.w)} of ${box.win}`);
 
+/* ── a folder takes what is inside it ──────────────────────────────
+ * Binning a parent used to leave its children alive with a parent_id pointing
+ * at something no longer in the tree — and the tree, finding no parent for a
+ * child, drew it at the top level. One deleted folder "promoted" everything
+ * inside it into the root, where it had to be dragged back one note at a time.
+ * Binning takes the subtree; restoring brings it back together. */
+{
+  const prev = await page.evaluate(() => location.hash);
+  await page.click('#btn-new');
+  await waitNew(prev);
+  await page.waitForTimeout(200);
+  await page.fill('#title', 'FOLDER');
+  await page.waitForTimeout(1000);
+
+  const h1 = await page.evaluate(() => location.hash);
+  await page.click('#btn-child');
+  await waitNew(h1);
+  await page.waitForTimeout(200);
+  await page.fill('#title', 'INNER');
+  await page.waitForTimeout(1000);
+
+  /* back onto the folder, then bin it */
+  await page.click('#list-items button[data-id]:has-text("FOLDER")');
+  await page.waitForFunction(() => document.getElementById('title').value === 'FOLDER', { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.click('#btn-del');
+  await page.waitForTimeout(1500);
+
+  const live = await page.evaluate(() =>
+    [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent));
+  check('binning a folder takes the notes inside it, not just the folder',
+    !live.includes('FOLDER') && !live.includes('INNER'),
+    JSON.stringify(live));
+
+  /* and the bin holds both, together */
+  await page.click('#btn-bin');
+  await page.waitForTimeout(1200);
+  const inBin = await page.evaluate(() =>
+    [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent));
+  check('and both are in the recycle bin', inBin.includes('FOLDER') && inBin.includes('INNER'),
+    JSON.stringify(inBin));
+
+  /* restoring the folder brings the child back with it, still inside */
+  await page.click('#list-items button[data-id]:has-text("FOLDER")');
+  await page.waitForFunction(() => document.getElementById('title').value === 'FOLDER', { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.click('#btn-del');
+  await page.waitForTimeout(1500);
+  await page.click('#btn-bin');  /* leave the bin */
+  await page.waitForTimeout(1200);
+
+  const back = await page.evaluate(async () => {
+    const { listNotes } = await import('/lib/supabase.js');
+    const all = await listNotes();
+    const byId = new Map(all.map((n) => [n.id, n]));
+    return all.map((n) => `${n.title} <- ${n.parent_id ? byId.get(n.parent_id)?.title : 'root'}`);
+  });
+  check('restoring the folder brings the child back under it',
+    back.includes('FOLDER <- root') && back.includes('INNER <- FOLDER'), JSON.stringify(back));
+}
+
 /* ── no console errors ─────────────────────────────────────────── */
 check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 

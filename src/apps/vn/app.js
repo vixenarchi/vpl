@@ -2021,20 +2021,47 @@ function updateStatus(err) {
  * One implementation each, shared by the button and by drag and drop, so the
  * two paths cannot drift apart. */
 
+/* A folder is a thing, not a header: binning it takes what is inside with it,
+ * and restoring it brings them back together.
+ *
+ * Before this, binning a parent left its children alive with a parent_id
+ * pointing at something that was no longer in the tree — and the tree, finding
+ * no parent for a child, drew it at the top level. So deleting one folder
+ * "promoted" everything inside it into the root, where it had to be dragged
+ * back one note at a time. */
+function subtreeIds(root) {
+  const out = [root.id];
+  const byParent = new Map();
+  for (const n of [...S.notes, ...S.trash]) {
+    const p = n.parent_id || null;
+    if (!byParent.has(p)) byParent.set(p, []);
+    byParent.get(p).push(n);
+  }
+  const walk = (id) => {
+    for (const k of byParent.get(id) || []) { out.push(k.id); walk(k.id); }
+  };
+  walk(root.id);
+  return out;
+}
+
 async function binNote(note) {
   if (S.dirty) await flush();
 
   try {
-    await db.updateNote(note.id, { deleted_at: new Date().toISOString() });
+    const ids = subtreeIds(note);
+    await db.updateNotes(ids, { deleted_at: new Date().toISOString() });
 
-    if (S.current?.id === note.id) {
+    /* the note on screen may be the folder or anything inside it */
+    if (S.current && ids.includes(S.current.id)) {
       S.current = null;
       S.dirty = false;
       location.hash = '#/';
     }
 
     await refreshLists();
-    toast('moved to the recycle bin.');
+    toast(ids.length > 1
+      ? 'moved to the recycle bin with the ' + (ids.length - 1) + (ids.length === 2 ? ' note inside.' : ' notes inside.')
+      : 'moved to the recycle bin.');
     return true;
   } catch (err) {
     toast(friendly(err));
@@ -2044,7 +2071,10 @@ async function binNote(note) {
 
 async function restoreNote(note) {
   try {
+    const ids = subtreeIds(note);
     const saved = await db.updateNote(note.id, { deleted_at: null });
+    /* what came out with it goes back with it */
+    if (ids.length > 1) await db.updateNotes(ids.filter((x) => x !== note.id), { deleted_at: null });
     const wasOpen = S.current?.id === note.id;
     if (wasOpen) S.current = saved;
 

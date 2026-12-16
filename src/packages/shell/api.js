@@ -167,6 +167,25 @@ function makeAuth(url, key, opts) {
   const auth = {
     getSession: async () => {
       if (store) session = read();
+      /* A session adopted from the OAuth fragment has tokens but no `user`:
+       * gotrue puts only access_token/refresh_token/expires_in there, and the
+       * user is a separate call. Every app reads `session.user.email` to say who
+       * is signed in, so a session without it made vn and vi look like a brand
+       * new account — empty, with dead buttons — until the page was reloaded by
+       * somebody who had signed in with a password. Fetch it once and keep it. */
+      if (session && !session.user) {
+        const t = await token();
+        if (t) {
+          const r = await fetch(url + '/auth/v1/user', {
+            headers: { apikey: key, authorization: 'Bearer ' + t },
+          });
+          const j = await r.json().catch(() => null);
+          if (r.ok && j) {
+            session = { ...session, user: j };
+            write(session);
+          }
+        }
+      }
       return { data: { session }, error: null };
     },
 
