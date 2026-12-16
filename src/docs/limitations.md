@@ -211,3 +211,37 @@ downloads and the bytes a returning one does.
 
   If a future deploy is ever invisible again, look here first: a zone setting can
   quietly undo a header the app sends, and nothing in the repo can see it.
+
+## Disk IO is a policy bill, not a size bill
+
+Supabase warned on 16 December 2026: *the project is depleting its Disk IO
+Budget*. The database was 49 MB and 36 GB of disk were free, so it was not
+space. The table stats said where the IO went:
+
+- `vn_shares` (75 rows) had been **seq scanned 25,199,190 times**, `vi_shares`
+  1.4 million, `vr_shares`, `vd_shares`, `vz_shares`, `vp_keys` hundreds of
+  thousands each.
+- The cause was the row level security policy on `vn_notes`:
+  `vn_notes_shared_read` called `vn_share_role(id, email)` **for every row the
+  query looked at** — a recursive walk up the tree and a join each time. Every
+  list query looked at every visible note; one page with 1,500 notes did it
+  ~1,300 times per load.
+- The covering indexes existed already (`@vl/…_shares` unique indexes on
+  `(project_id, lower(email))`); the planner was right to read an eighty-row
+  table from memory. The cost was the number of asks, not the answer.
+
+`20261231000000_the_policy_lookups_have_indexes.sql` added the missing
+`*_shares` / `vp_keys` indexes. `20261231000100_the_share_check_is_asked_once.sql`
+added **`vn_shared_note_ids(email)`** and rewrote the policy as
+`id in (select public.vn_shared_note_ids(...))` — evaluated once per query as a
+hashed subplan. Measured after the change: five 1000-row list queries added
+**0** seq scans on `vn_shares` (25,199,681 before and after), and a whole
+89-group gate run added 257.
+
+Two more things multiply the bill: the test suites sign in and list notes on
+every run (523k PostgREST requests in the 33-day window, ~540 throwaway auth
+accounts), and `vpl-agent@terg.hr` alone holds 2,238 notes. The purge function
+now removes the throwaway accounts (`@example.com`, `+digits@terg.hr`,
+`n…light/dark@terg.hr`, anonymous, `miki…@vpl.local`) — 563 users → 76 and
+3,573 notes → 2,970 at the time of writing. **Run the gate when you change
+something, not on a timer**; the free compute add-on's baseline is small.
