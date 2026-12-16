@@ -2108,9 +2108,14 @@ async function trashCurrent() {
 
 /* ── out of the bin, for good ───────────────────────────────────────
  * Binning is undoable and stays a single click. Leaving the bin is not: it
- * asks, it names what it will take, and it says what happens to the notes
- * underneath (they stay, and move up to the top level — the database sets
- * their parent_id to null rather than deleting them with the parent). */
+ * asks and it names what it will take.
+ *
+ * A folder is a thing, not a header, in both directions: deleting it for good
+ * takes the notes under it too, the way binning took them in. The database
+ * still sets `parent_id = null` on delete (a foreign key cannot bin or restore
+ * anything), so the subtree is gathered here, from what the bin already shows,
+ * and removed in one call — otherwise the children would be left alone and
+ * would climb to the top level, which is what "it promoted them" was. */
 let purgeTarget = null;
 
 function closeNote() {
@@ -2132,18 +2137,16 @@ function askPurge(what) {
     el.purgeTitle.textContent = 'do you really want to empty all?';
     el.purgeText.textContent = n + (n === 1 ? ' note leaves' : ' notes leave')
       + ' the recycle bin for good, with everything you wrote in ' + (n === 1 ? 'it' : 'them')
-      + '. there is no undo. notes that sit under something you delete '
-      + (n === 1 ? 'stays' : 'stay') + ', and move to the top level.';
+      + ', and everything that sits under them goes with them. there is no undo.';
     el.purgeGo.textContent = 'yes, empty it';
   } else {
     const note = S.trash.find((x) => x.id === what);
     if (!note) return;
-    const kids = S.trash.filter((x) => x.parent_id === what).length;
+    const kids = subtreeIds(note).length - 1;
     el.purgeTitle.textContent = 'delete “' + (note.title?.trim() || 'untitled') + '” for good?';
     el.purgeText.textContent = 'it leaves the recycle bin and is gone — no undo.'
       + (kids
-        ? ' the ' + kids + (kids === 1 ? ' note underneath stays' : ' notes underneath stay')
-          + (kids === 1 ? ', and it moves' : ', and they move') + ' to the top level.'
+        ? ' the ' + kids + (kids === 1 ? ' note under it goes' : ' notes under it go') + ' with it.'
         : '');
     el.purgeGo.textContent = 'delete for good';
   }
@@ -2169,12 +2172,17 @@ async function doPurge() {
       toast('the recycle bin is empty.');
     } else {
       const note = S.trash.find((n) => n.id === what);
-      await db.purgeNote(what);
-      for (const n of S.trash) if (n.parent_id === what) n.parent_id = null;
-      S.trash = S.trash.filter((n) => n.id !== what);
-      if (S.current?.id === what) closeNote();
-      else if (S.current?.parent_id === what) S.current.parent_id = null;
-      if (note) toast('“' + (note.title?.trim() || 'untitled') + '” is gone for good.');
+      const ids = subtreeIds(note);
+      const gone = new Set(ids);
+      await db.purgeNotes(ids);
+      /* anything whose parent is gone and which is NOT in this subtree (a note
+       * shared in from somewhere else) still climbs, as the database says */
+      for (const n of S.trash) if (n.parent_id && gone.has(n.parent_id) && !gone.has(n.id)) n.parent_id = null;
+      S.trash = S.trash.filter((n) => !gone.has(n.id));
+      if (S.current && gone.has(S.current.id)) closeNote();
+      else if (S.current?.parent_id && gone.has(S.current.parent_id)) S.current.parent_id = null;
+      if (note) toast('“' + (note.title?.trim() || 'untitled') + '” is gone for good'
+        + (ids.length > 1 ? ' with the ' + (ids.length - 1) + (ids.length === 2 ? ' note under it.' : ' notes under it.') : '.'));
     }
   } catch (err) {
     toast(friendly(err));

@@ -26,6 +26,14 @@ One table column, one block of CSS, seven apps.
   rows by id, and only for the owner. vn's per-note purge asks first and names
   what it will take; the others are one press on a row that has already left
   the page.
+- **A folder is a thing in both directions.** Binning a note in vn takes the
+  subtree under it (`subtreeIds`), restoring it brings the subtree back
+  together, and deleting it for good takes the subtree with it — the dialog
+  says how many notes under it go along. The database's `on delete set null`
+  used to leave the children alive with a dangling `parent_id`, which the tree
+  then drew at the top level: "deleting the folder promoted its contents".
+  `db.updateNotes(ids, patch)` and `db.purgeNotes(ids)` do the subtree in one
+  call, and the `tree-check` suite walks bin → restore → purge to keep it so.
 
 ## What it looks like
 

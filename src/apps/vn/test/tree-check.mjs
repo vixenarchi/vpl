@@ -209,8 +209,16 @@ check('the note stretches across the width', box.w > box.win * 0.6,
   await page.waitForTimeout(300);
   await page.click('#btn-del');
   await page.waitForTimeout(1500);
-  await page.click('#btn-bin');  /* leave the bin */
-  await page.waitForTimeout(1200);
+
+  /* restoring may or may not leave the bin — the tree is what we want to see */
+  const inTree = async () => page.evaluate(() =>
+    [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent === 'FOLDER'));
+  if (!(await inTree())) {
+    await page.click('#btn-bin');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent === 'FOLDER'),
+      { timeout: 8000 });
+  }
 
   const back = await page.evaluate(async () => {
     const { listNotes } = await import('/lib/supabase.js');
@@ -220,6 +228,43 @@ check('the note stretches across the width', box.w > box.win * 0.6,
   });
   check('restoring the folder brings the child back under it',
     back.includes('FOLDER <- root') && back.includes('INNER <- FOLDER'), JSON.stringify(back));
+
+  /* and deleting it for good takes the child too, instead of leaving it at the
+   * top level or alone in the bin */
+  if (!(await inTree())) {
+    await page.click('#btn-bin');
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent === 'FOLDER'),
+      { timeout: 8000 });
+  }
+  await page.click('#list-items button[data-id]:has-text("FOLDER")');
+  await page.waitForFunction(() => document.getElementById('title').value === 'FOLDER', { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.click('#btn-del');                       /* bin it again */
+  await page.waitForTimeout(1500);
+  await page.click('#btn-bin');                       /* and into the bin */
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent === 'FOLDER'),
+    { timeout: 8000 });
+  const rowPurge = page.locator('#list-items li', { hasText: 'FOLDER' }).locator('.row-purge').first();
+  await rowPurge.click();
+  await page.waitForSelector('#purge[open]', { timeout: 8000 });
+  const purgeSaid = (await page.textContent('#purge-text')) || '';
+  check('the dialog says the notes under it go with it', /1 note under it goes with it/i.test(purgeSaid), purgeSaid.trim());
+  await page.click('#purge-go');
+  await page.waitForTimeout(1500);
+  const left = await page.evaluate(async () => {
+    const { listNotes } = await import('/lib/supabase.js');
+    const all = await listNotes();
+    const bin = await listNotes({ bin: true });
+    return { live: all.map((n) => n.title), bin: bin.map((n) => n.title) };
+  });
+  check('deleting a folder for good takes its contents with it',
+    !left.live.includes('FOLDER') && !left.live.includes('INNER')
+    && !left.bin.includes('FOLDER') && !left.bin.includes('INNER'),
+    JSON.stringify(left));
+  await page.click('#btn-bin');
+  await page.waitForTimeout(800);
 }
 
 /* ── no console errors ─────────────────────────────────────────── */
