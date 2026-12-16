@@ -117,8 +117,13 @@ try {
   check(!!shown.title, 'the pane shows the note it asked for', JSON.stringify(shown).slice(0, 60));
 
   /* ── 6. and typing keeps the preview in step ────────────────────── */
+  /* Type at the start of the note, not wherever the click lands: the first row
+   * is whatever note another suite last touched (one run found "a chapter" with
+   * thirty Q's), and a word typed at the end of it falls past the 40 characters
+   * the hint shows — a failure about the fixture, not about the preview. */
   const typed = 'payloadcheck';
   await page.click('#editable');
+  await page.keyboard.press('Control+Home');
   await page.keyboard.type(typed);
   await page.waitForTimeout(1500);
   const hintAfter = await page.evaluate(() => {
