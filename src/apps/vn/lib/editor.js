@@ -60,7 +60,14 @@ function inline(s) {
  * placeholder block first so their contents are never touched by inline
  * rules, then restored. */
 export function mdToHtml(md) {
-  const lines = (md || '').split('\n');
+  /* A note pasted from Windows, or imported from a zip made there, carries
+   * \r\n. `split('\n')` left a \r at the end of every line, and a heading
+   * `# title\r` then failed its own regex (`.` does not match \r, and `$`
+   * only forgives a final \n) — so it fell through to the paragraph branch,
+   * whose loop excludes lines that start like a heading and never moved `i`.
+   * That is an infinite loop, and it allocated a paragraph a turn until the
+   * tab ran out of memory: the two-minute freeze on opening such a note. */
+  const lines = (md || '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   const fences = [];
 
@@ -177,6 +184,14 @@ export function mdToHtml(md) {
            !/^\s*(---|\*\*\*)\s*$/.test(lines[i])) {
       buf.push(lines[i]);
       i++;
+    }
+    /* Belt as well as braces: whatever a future block rule forgets to advance,
+     * the loop must still make progress. A line that no branch consumed is
+     * emitted as a plain paragraph and `i` moves on. */
+    if (!buf.length) {
+      out.push(`<p>${inline(line)}</p>`);
+      i++;
+      continue;
     }
     out.push(`<p>${buf.map(inline).join('<br>')}</p>`);
   }

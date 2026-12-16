@@ -322,6 +322,43 @@ await page.evaluate(async (id) => {
   await db.deleteNote(id);
 }, xssId).catch(() => {});
 
+/* ── a note written on Windows ──────────────────────────────────────
+ * Bytes from a zip or a paste made on Windows end every line with \r\n. A
+ * heading line `# title\r` failed its own regex (`.` does not match \r) and
+ * fell into the paragraph loop, whose condition excluded heading-like lines and
+ * never advanced `i` — an infinite loop that allocated a paragraph a turn until
+ * the tab ran out of memory. That was the two-minute freeze on opening
+ * HANDOVER, three copies of which sat in the account with Windows endings. */
+{
+  const crlfId = await page.evaluate(async () => {
+    const db = await import('/lib/supabase.js');
+    const body = '# one\r\n\r\nsome words\r\n\r\n## two\r\n\r\n- a\r\n- b\r\n';
+    const n = await db.createNote({ title: 'crlf probe', body, parent_id: null });
+    await db.updateNote(n.id, { body });
+    return n.id;
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector(`[data-id="${crlfId}"]`, { timeout: 20000 });
+  const t0 = Date.now();
+  await page.locator(`[data-id="${crlfId}"]`).click();
+  await page.waitForFunction(() =>
+    document.querySelector('#editable h1')?.textContent === 'one', null, { timeout: 20000 }).catch(() => {});
+  const ms = Date.now() - t0;
+  const ed = await page.evaluate(() => ({
+    h1: document.querySelector('#editable h1')?.textContent || '',
+    h2: document.querySelector('#editable h2')?.textContent || '',
+    lis: document.querySelectorAll('#editable li').length,
+    title: document.getElementById('title')?.value || '',
+  }));
+  check('a note with Windows line endings opens, headings and all',
+    ed.h1 === 'one' && ed.h2 === 'two' && ed.lis === 2 && ms < 10000,
+    `${ms} ms ${JSON.stringify(ed)}`);
+  await page.evaluate(async (id) => {
+    const db = await import('/lib/supabase.js');
+    await db.deleteNote(id);
+  }, crlfId).catch(() => {});
+}
+
 /* ── tidy ─────────────────────────────────────────────────────────── */
 await page.evaluate(async (probe) => {
   const db = await import('/lib/supabase.js');
