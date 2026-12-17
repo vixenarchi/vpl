@@ -454,6 +454,41 @@ else carries that block now). The top of the board is HTML: `vd/index.html`
 nine apps, the share dialog's tail and the app bar are shared by the three
 desk apps — then `api/functions/search.js` 26.4 % and `vi/lib/db.js` 25.3 %.
 
+### Twelfth cut: the door's replies and the project rail
+
+Two cuts in one commit each.
+
+`api/functions/_reply.js` holds `proxyHeaders`, `json`, `sse` and
+`optionsResponse`. `chat`, `search` and `vp` had each carried their own copy of
+the JSON shape and the CORS preflight — 29 lines in `search` alone. `vp` keeps
+what is its own as options: the tag `vp` and the key's meter (`X-Vpl-Credits`,
+`X-Vpl-Calls`). `fetch.js` keeps its own JSON helper on purpose (it answers
+without the `X-Vpl-Proxy` header). Live check after deploy: the three preflights
+answer 204 with the right tag and allow-headers, and a real call through the vp
+door answers 200 with the meter.
+
+`packages/shell/db.js` gains `projectsKit({ prefix, select, title })` — the
+list, bin, restore, create, update and delete that `vi`, `vz` and `vr` each
+carried for their own projects table. What stays app-side is the table, the
+columns and the word for an untitled row.
+
+| | cut 11 | cut 12 | cut 13 |
+| --- | --- | --- | --- |
+| ncloc | 27,888 | 27,784 | 27,758 |
+| duplicated lines | 2,327 (6.5 %) | 2,168 (6.1 %) | 2,142 (6.0 %) |
+| cyclomatic | 7,978 | 7,954 | 7,945 |
+| cognitive | 5,820 | 5,809 | 5,805 |
+| bugs | 98 | 98 | 98 |
+| vulnerabilities | 0 | 0 | 0 |
+
+Cut 13 is `deskKit` calling `projectsKit` for the five rail verbs it had
+repeated inside the same file — `db.js` 4.4 → 0 % — and keeping only what is
+the desk's: the template a job starts with, and emptying the bin.
+
+Now the top of the board has no JavaScript data layer left in it: `vd/app.js`
+70.2 %, `va/app.js` 32.0 %, and then HTML — `vd/index.html` 62.0 %,
+`va/index.html` 44.9 %, and the three `www` pages at ~25 %.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
