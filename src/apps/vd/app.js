@@ -58,7 +58,6 @@ const S = {
  * paints the rail and the bin. The job desk's functions are poured into one
  * holder, which the desk reads when it calls them. */
 const H = {
-  paintSpec,
   loadJob,
   aiHooks: { onSaved: () => paintSpec() },
 };
@@ -72,7 +71,7 @@ const D = deskScreen({
   shell,
   hooks: H,
 });
-const { boot, enterApp, renderRail, openJob, mountShell, openAi, start } = D;
+const { boot, enterApp, renderRail, openJob, mountShell, openAi, paintSpec, paintOutput, generate, start } = D;
 Object.assign(H, jobDesk({
   S, db,
   engine: () => engine,
@@ -101,39 +100,6 @@ async function loadJob(id, p) {
 /* ── window dressing ──────────────────────────────────────────────── */
 
 /* ── a job on the desk ────────────────────────────────────────────── */
-
-function paintSpec() {
-  const p = S.project;
-  if (!p) return renderWelcome();
-  /* never write into a field the person is typing in: a late repaint must not
-   * eat the words between two keystrokes */
-  const title = $('#proj-title');
-  if (document.activeElement !== title && title.value !== p.title) title.value = p.title;
-  title.readOnly = S.role !== 'owner';
-  const brief = $('#brief');
-  if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
-  growBrief(brief);
-
-  const sel = $('#template');
-  if (!sel.options.length || sel.dataset.for !== 'x') {
-    sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
-    sel.dataset.for = 'x';
-  }
-  sel.value = p.template || DEFAULT_TEMPLATE;
-  const tpl = templateById(p.template);
-  $('#template-about').textContent = `— ${tpl.about}. expects: ${tpl.needs}.`;
-
-  const words = S.artifacts.reduce((n, a) => n + engine.countWords(a.text), 0);
-  $('#proj-meta').textContent = [
-    `${S.artifacts.length} input${S.artifacts.length === 1 ? '' : 's'}`,
-    words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
-    engine.hasKey() ? engine.modelName() : 'no model key yet',
-  ].join(' · ');
-
-  renderArtifacts();
-  paintOutput();
-  $('#btn-first-generate').hidden = S.role === 'view';
-}
 
 /* title and brief save themselves; a job with no name is a job you lose */
 const saveProject = debounce(async () => {
@@ -292,34 +258,6 @@ $('#file-input').addEventListener('change', async (e) => {
 
 /* ── the output on the desk ───────────────────────────────────────── */
 
-function paintOutput() {
-  const o = currentOutput();
-  const body = $('#out-body');
-  const none = $('#out-none');
-  const versions = $('#out-versions');
-
-  if (!o) {
-    none.hidden = false;
-    body.hidden = true;
-    versions.hidden = true;
-    $('#out-meta').textContent = '';
-    body.value = '';
-    return;
-  }
-  none.hidden = true;
-  body.hidden = false;
-  if (body.value !== o.body) body.value = o.body;
-  body.readOnly = S.role === 'view';
-
-  versions.hidden = S.outputs.length < 2;
-  versions.innerHTML = S.outputs.map((x, i) => {
-    const label = i === 0 ? 'just now' : engine.when(x.created_at);
-    return `<option value="${x.id}">${esc(label)} · ${engine.countWords(x.body)} words</option>`;
-  }).join('');
-  versions.value = o.id;
-  $('#out-meta').textContent = `${engine.countWords(o.body).toLocaleString()} words · ${engine.when(o.created_at)}`;
-}
-
 $('#out-versions').addEventListener('change', () => {
   S.current = $('#out-versions').value;
   paintOutput();
@@ -371,63 +309,6 @@ $('#btn-first-generate').onclick = () => generate();
 $('#notes').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
 });
-
-async function generate() {
-  if (S.busy || !S.project) return;
-  if (S.role === 'view') return;
-  const tpl = templateById(S.project.template);
-  if (!S.artifacts.length) {
-    msg('#gen-msg', 'nothing to read yet — add an input first', 'bad');
-    return;
-  }
-  if (!engine.hasKey()) {
-    msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
-    openAi();
-    return;
-  }
-
-  const notes = $('#notes').value.trim();
-  const messages = engine.buildMessages({
-    template: tpl, project: S.project, artifacts: S.artifacts, notes,
-  });
-  const promptNote = [
-    `template: ${tpl.id}`,
-    `inputs: ${S.artifacts.map((a) => a.title || a.kind).join(' · ')}`,
-    notes ? `notes: ${notes}` : '',
-  ].filter(Boolean).join('\n').slice(0, 8000);
-
-  const t0 = Date.now();
-  paintBusy(true, t0);
-  let run = null;
-  try {
-    run = await db.startRun(S.project.id, {
-      template: tpl.id, model: engine.modelName(), notes, prompt: promptNote,
-    });
-    const answer = await engine.callModel(messages);
-    if (!answer || !answer.trim()) throw new Error('the model answered with nothing');
-    await db.finishRun(run.id, { status: 'done', took_ms: Date.now() - t0 });
-    const out = await db.addOutput(S.project.id, {
-      run_id: run.id, kind: tpl.kind, title: tpl.out, body: answer,
-    });
-    S.outputs.unshift(out);
-    S.current = out.id;
-    S.notes = '';
-    $('#notes').value = '';
-    paintOutput();
-    msg('#gen-msg', `written in ${Math.round((Date.now() - t0) / 1000)} s — read it, then change what is not true`, 'ok');
-  } catch (err) {
-    if (run) {
-      await db.finishRun(run.id, {
-        status: 'failed', error: String(err.message || err).slice(0, 300),
-        took_ms: Date.now() - t0,
-      }).catch(() => {});
-    }
-    if (err.code === engine.NO_KEY) openAi();
-    msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
-  } finally {
-    paintBusy(false);
-  }
-}
 
 /* ── the model's door and its key ────────────────────────────────── */
 let aiAccount = null;

@@ -219,7 +219,7 @@ export function deskScreen({
     $('#btn-own').hidden = S.role === 'owner' || !S.role;
     $('#guest-banner').hidden = true;
     renderRail();
-    hooks.paintSpec();
+    paintSpec();
     if (hooks.afterOpen) hooks.afterOpen();
   }
 
@@ -294,8 +294,155 @@ export function deskScreen({
     });
   }
 
+  /* ── the paper: what is on the desk, and the one button that writes it ──
+   * What is the app's own arrives as hooks: how the template picker is built
+   * (va's own rows), the meta line (vc counts rules and proofs), the pile the
+   * model reads (vc's rules and the proofs of the row on the desk), what a
+   * finished answer also writes (vc's verdict tally), and what repaints beside
+   * the paper (va's drawing, vc's findings). */
+  function paintSpec() {
+    const p = S.project;
+    if (!p) return hooks.renderWelcome();
+    /* never write into a field the person is typing in: a late repaint must not
+     * eat the words between two keystrokes */
+    const title = $('#proj-title');
+    if (document.activeElement !== title && title.value !== p.title) title.value = p.title;
+    title.readOnly = S.role !== 'owner';
+    const brief = $('#brief');
+    if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
+    hooks.growBrief(brief);
+
+    const sel = $('#template');
+    const chosen = p.template || DEFAULT_TEMPLATE;
+    if (hooks.fillTemplates) hooks.fillTemplates(sel, chosen);
+    else {
+      if (!sel.options.length || sel.dataset.for !== 'x') {
+        sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
+        sel.dataset.for = 'x';
+      }
+      sel.value = chosen;
+    }
+    const tpl = templateById(chosen);
+    const about = [];
+    if (tpl.about) about.push(tpl.about);
+    if (tpl.needs) about.push('expects: ' + tpl.needs);
+    $('#template-about').textContent = about.length ? '— ' + about.join('. ') + '.' : '';
+
+    if (hooks.meta) $('#proj-meta').textContent = hooks.meta(tpl);
+    else {
+      const words = S.artifacts.reduce((n, a) => n + shell.engine.countWords(a.text), 0);
+      $('#proj-meta').textContent = [
+        `${S.artifacts.length} input${S.artifacts.length === 1 ? '' : 's'}`,
+        words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
+        shell.engine.hasKey() ? shell.engine.modelName() : 'no model key yet',
+      ].join(' · ');
+    }
+
+    if (hooks.beforePiles) hooks.beforePiles(tpl);
+    hooks.renderArtifacts();
+    if (hooks.afterArtifacts) hooks.afterArtifacts(tpl);
+    paintOutput();
+    $('#btn-first-generate').hidden = S.role === 'view';
+    if (hooks.afterPaint) hooks.afterPaint(tpl);
+  }
+
+  function paintOutput() {
+    const o = hooks.currentOutput();
+    const body = $('#out-body');
+    const none = $('#out-none');
+    const versions = $('#out-versions');
+
+    if (!o) {
+      none.hidden = false;
+      body.hidden = true;
+      versions.hidden = true;
+      $('#out-meta').textContent = '';
+      body.value = '';
+      if (hooks.emptyOutput) hooks.emptyOutput();
+      return;
+    }
+    none.hidden = true;
+    body.hidden = hooks.bodyHidden ? hooks.bodyHidden() : false;
+    if (body.value !== o.body) body.value = o.body;
+    body.readOnly = S.role === 'view';
+
+    versions.hidden = S.outputs.length < 2;
+    versions.innerHTML = S.outputs.map((x, i) => {
+      const label = hooks.versionLabel
+        ? hooks.versionLabel(x, i)
+        : (i === 0 ? 'just now' : shell.engine.when(x.created_at));
+      return `<option value="${x.id}">${esc(label)} · ${shell.engine.countWords(x.body)} words</option>`;
+    }).join('');
+    versions.value = o.id;
+    $('#out-meta').textContent = `${shell.engine.countWords(o.body).toLocaleString()} words · ${shell.engine.when(o.created_at)}`;
+    if (hooks.afterOutput) hooks.afterOutput(o);
+  }
+
+  async function generate() {
+    if (S.busy || !S.project) return;
+    if (hooks.deny ? hooks.deny() : S.role === 'view') return;
+    const tpl = templateById(S.project.template);
+    const pile = hooks.pile ? hooks.pile() : S.artifacts;
+    if (!pile.length) {
+      msg('#gen-msg', 'nothing to read yet — add an input first', 'bad');
+      return;
+    }
+    if (!shell.engine.hasKey()) {
+      msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
+      openAi();
+      return;
+    }
+
+    const notes = $('#notes').value.trim();
+    const messages = shell.engine.buildMessages({
+      template: tpl, project: S.project, artifacts: pile, notes,
+    });
+    const promptNote = [
+      `template: ${tpl.id}`,
+      hooks.promptExtra ? hooks.promptExtra() : '',
+      `inputs: ${pile.map((a) => a.title || a.kind).join(' · ')}`,
+      notes ? `notes: ${notes}` : '',
+    ].filter(Boolean).join('\n').slice(0, 8000);
+
+    const t0 = Date.now();
+    hooks.paintBusy(true, t0);
+    let run = null;
+    try {
+      run = await db.startRun(S.project.id, {
+        template: tpl.id, model: shell.engine.modelName(), notes, prompt: promptNote,
+        ...(hooks.runExtra ? hooks.runExtra() : {}),
+      });
+      const answer = await shell.engine.callModel(messages);
+      if (!answer || !answer.trim()) throw new Error('the model answered with nothing');
+      await db.finishRun(run.id, { status: 'done', took_ms: Date.now() - t0 });
+      const out = await db.addOutput(S.project.id, {
+        run_id: run.id, kind: tpl.kind, title: tpl.out, body: answer,
+        ...(hooks.outExtra ? hooks.outExtra() : {}),
+      });
+      S.outputs.unshift(out);
+      S.current = out.id;
+      if (hooks.afterAnswer) await hooks.afterAnswer(answer);
+      S.notes = '';
+      $('#notes').value = '';
+      paintOutput();
+      msg('#gen-msg', `written in ${Math.round((Date.now() - t0) / 1000)} s — read it, then change what is not true`, 'ok');
+    } catch (err) {
+      if (run) {
+        await db.finishRun(run.id, {
+          status: 'failed', error: String(err.message || err).slice(0, 300),
+          took_ms: Date.now() - t0,
+        }).catch(() => {});
+      }
+      if (err.code === shell.engine.NO_KEY) openAi();
+      msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
+    } finally {
+      hooks.paintBusy(false);
+    }
+  }
+
   return {
     boot, enterApp, renderRail, wireRail, openJob, mountShell, openAi, wireScreen, start,
+    paintSpec, paintOutput, generate,
     lastField, putInto,
   };
 }

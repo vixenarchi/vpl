@@ -77,12 +77,23 @@ const S = {
  * dock's context come from the job desk with "check" wording and the batch of
  * targets switched on. */
 const H = {
-  paintSpec,
   loadJob,
   aiHooks: { onSaved: () => paintSpec() },
   /* the library drawer is small and private: it comes with the account, so an
    * input can always say which standard it was copied from */
   afterWireAi: () => { loadLibrary().catch(() => {}); },
+  /* the paper: two piles, a tally per row, and the findings strip */
+  meta: specMeta,
+  beforePiles: (tpl) => paintNouns(tpl),
+  afterArtifacts: () => paintTargets(),
+  afterPaint: () => { $('#btn-from-lib').hidden = S.role !== 'owner'; },
+  pile: () => [...S.artifacts.filter((a) => a.kind === 'standard'), ...evRows()],
+  promptExtra: () => (S.target ? `target: ${S.targets.find((t) => t.id === S.target)?.name || S.target}` : ''),
+  runExtra: () => ({ targetId: S.target }),
+  outExtra: () => ({ target_id: S.target }),
+  afterAnswer,
+  emptyOutput: () => { $('#findings').hidden = true; },
+  afterOutput: (o) => paintFindings(o.body),
 };
 const D = deskScreen({
   S, db,
@@ -95,7 +106,7 @@ const D = deskScreen({
   shell,
   hooks: H,
 });
-const { boot, enterApp, renderRail, openJob, mountShell, openAi, start } = D;
+const { boot, enterApp, renderRail, openJob, mountShell, openAi, paintSpec, paintOutput, generate, start } = D;
 Object.assign(H, jobDesk({
   S, db,
   engine: () => engine,
@@ -116,6 +127,40 @@ const {
   openGuest, useFromDock, dockContext, currentOutput, fillPrintDoc, renderWelcome,
   showGate, wireApp,
 } = H;
+
+/* ── the paper's own counts, and the tally a report leaves ─────────── */
+/* the meta line: how many rules, how many proofs of the row on the desk, and
+ * how many rows in the batch. Croatian counts the genitive plural after any
+ * number but one: 1 standard, 2 standards — the same noun cannot serve both,
+ * so the pack carries both. */
+function specMeta(tpl) {
+  const n = tpl.nouns;
+  const pile = evRows();
+  const words = [...S.artifacts, ...pile].reduce((k, a) => k + engine.countWords(a.text), 0);
+  const nStd = S.artifacts.filter((a) => a.kind === 'standard').length;
+  const nEv = pile.length;
+  return [
+    `${nStd} ${nStd === 1 ? n.rule : n.ruleCount}`,
+    `${nEv} ${nEv === 1 ? n.proof : n.proofCount}`,
+    S.targets.length ? `${S.targets.length} ${S.targets.length === 1 ? n.target : n.targetCount}` : '',
+    words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
+    engine.hasKey() ? engine.modelName() : 'no model key yet',
+  ].filter(Boolean).join(' · ');
+}
+
+/* a row that has a report has a tally: the list sorts by what was found */
+async function afterAnswer(answer) {
+  if (!S.target) return;
+  const c = countVerdicts(answer);
+  const row = S.targets.find((t) => t.id === S.target);
+  try {
+    const upd = await db.updateTarget(S.target, {
+      status: 'done', n_pass: c.pass, n_fail: c.fail, n_unknown: c.unknown, error: '',
+    });
+    if (row) Object.assign(row, upd);
+    paintTargets();
+  } catch { /* the report is written; a tally that failed is not a lost report */ }
+}
 
 /* what has to be fetched when a check opens: the rules, the batch, the proofs
  * of the row on the desk, the bin, the reports and whether this person may act */
@@ -143,51 +188,6 @@ async function loadJob(id, p) {
 /* ── window dressing ──────────────────────────────────────────────── */
 
 /* ── a job on the desk ────────────────────────────────────────────── */
-
-function paintSpec() {
-  const p = S.project;
-  if (!p) return renderWelcome();
-  /* never write into a field the person is typing in: a late repaint must not
-   * eat the words between two keystrokes */
-  const title = $('#proj-title');
-  if (document.activeElement !== title && title.value !== p.title) title.value = p.title;
-  title.readOnly = S.role !== 'owner';
-  const brief = $('#brief');
-  if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
-  growBrief(brief);
-
-  const sel = $('#template');
-  if (!sel.options.length || sel.dataset.for !== 'x') {
-    sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
-    sel.dataset.for = 'x';
-  }
-  sel.value = p.template || DEFAULT_TEMPLATE;
-  const tpl = templateById(p.template);
-  $('#template-about').textContent = `— ${tpl.about}. expects: ${tpl.needs}.`;
-
-  const n = tpl.nouns;
-  const pile = evRows();
-  /* Croatian counts the genitive plural after any number but one: 1 standard,
-   * 2 standards — the same noun cannot serve both, so the pack carries both */
-  const words = [...S.artifacts, ...pile].reduce((k, a) => k + engine.countWords(a.text), 0);
-  const nStd = S.artifacts.filter((a) => a.kind === 'standard').length;
-  const nEv = pile.length;
-  $('#proj-meta').textContent = [
-    `${nStd} ${nStd === 1 ? n.rule : n.ruleCount}`,
-    `${nEv} ${nEv === 1 ? n.proof : n.proofCount}`,
-    S.targets.length ? `${S.targets.length} ${S.targets.length === 1 ? n.target : n.targetCount}` : '',
-    words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
-    engine.hasKey() ? engine.modelName() : 'no model key yet',
-  ].filter(Boolean).join(' · ');
-
-  paintNouns(tpl);
-  renderArtifacts();
-  paintTargets();
-  paintOutput();
-  $('#btn-first-generate').hidden = S.role === 'view';
-  /* the library is the owner's drawer: a guest never sees the door */
-  $('#btn-from-lib').hidden = S.role !== 'owner';
-}
 
 /* Every noun on this screen comes from the template pack, so a job ad does not
  * read like an audit. One place, so the head, the button and the empty line
@@ -1123,36 +1123,6 @@ function paintFindings(body) {
     : 'no verdict line yet — a report says PASS, FAIL or UNKNOWN per line';
 }
 
-function paintOutput() {
-  const o = currentOutput();
-  const body = $('#out-body');
-  const none = $('#out-none');
-  const versions = $('#out-versions');
-
-  if (!o) {
-    none.hidden = false;
-    body.hidden = true;
-    versions.hidden = true;
-    $('#out-meta').textContent = '';
-    body.value = '';
-    $('#findings').hidden = true;
-    return;
-  }
-  none.hidden = true;
-  body.hidden = false;
-  if (body.value !== o.body) body.value = o.body;
-  body.readOnly = S.role === 'view';
-
-  versions.hidden = S.outputs.length < 2;
-  versions.innerHTML = S.outputs.map((x, i) => {
-    const label = i === 0 ? 'just now' : engine.when(x.created_at);
-    return `<option value="${x.id}">${esc(label)} · ${engine.countWords(x.body)} words</option>`;
-  }).join('');
-  versions.value = o.id;
-  $('#out-meta').textContent = `${engine.countWords(o.body).toLocaleString()} words · ${engine.when(o.created_at)}`;
-  paintFindings(o.body);
-}
-
 $('#out-versions').addEventListener('change', () => {
   S.current = $('#out-versions').value;
   paintOutput();
@@ -1258,79 +1228,6 @@ $('#ev-who').addEventListener('click', (e) => {
 $('#notes').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
 });
-
-async function generate() {
-  if (S.busy || !S.project) return;
-  if (S.role === 'view') return;
-  const tpl = templateById(S.project.template);
-  /* what the model reads: the rules, and the proofs of the row on the desk */
-  const pile = [...S.artifacts.filter((a) => a.kind === 'standard'), ...evRows()];
-  if (!pile.length) {
-    msg('#gen-msg', 'nothing to read yet — add an input first', 'bad');
-    return;
-  }
-  if (!engine.hasKey()) {
-    msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
-    openAi();
-    return;
-  }
-
-  const notes = $('#notes').value.trim();
-  const messages = engine.buildMessages({
-    template: tpl, project: S.project, artifacts: pile, notes,
-  });
-  const promptNote = [
-    `template: ${tpl.id}`,
-    S.target ? `target: ${S.targets.find((t) => t.id === S.target)?.name || S.target}` : '',
-    `inputs: ${pile.map((a) => a.title || a.kind).join(' · ')}`,
-    notes ? `notes: ${notes}` : '',
-  ].filter(Boolean).join('\n').slice(0, 8000);
-
-  const t0 = Date.now();
-  paintBusy(true, t0);
-  let run = null;
-  try {
-    run = await db.startRun(S.project.id, {
-      template: tpl.id, model: engine.modelName(), notes, prompt: promptNote,
-      targetId: S.target,
-    });
-    const answer = await engine.callModel(messages);
-    if (!answer || !answer.trim()) throw new Error('the model answered with nothing');
-    await db.finishRun(run.id, { status: 'done', took_ms: Date.now() - t0 });
-    const out = await db.addOutput(S.project.id, {
-      run_id: run.id, kind: tpl.kind, title: tpl.out, body: answer, target_id: S.target,
-    });
-    S.outputs.unshift(out);
-    S.current = out.id;
-    /* a row that has a report has a tally: the list sorts by what was found */
-    if (S.target) {
-      const c = countVerdicts(answer);
-      const row = S.targets.find((t) => t.id === S.target);
-      try {
-        const upd = await db.updateTarget(S.target, {
-          status: 'done', n_pass: c.pass, n_fail: c.fail, n_unknown: c.unknown, error: '',
-        });
-        if (row) Object.assign(row, upd);
-        paintTargets();
-      } catch { /* the report is written; a tally that failed is not a lost report */ }
-    }
-    S.notes = '';
-    $('#notes').value = '';
-    paintOutput();
-    msg('#gen-msg', `written in ${Math.round((Date.now() - t0) / 1000)} s — read it, then change what is not true`, 'ok');
-  } catch (err) {
-    if (run) {
-      await db.finishRun(run.id, {
-        status: 'failed', error: String(err.message || err).slice(0, 300),
-        took_ms: Date.now() - t0,
-      }).catch(() => {});
-    }
-    if (err.code === engine.NO_KEY) openAi();
-    msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
-  } finally {
-    paintBusy(false);
-  }
-}
 
 /* ── the model's door and its key ────────────────────────────────── */
 let aiAccount = null;

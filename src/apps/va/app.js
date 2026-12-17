@@ -76,13 +76,23 @@ const S = {
  * paints the rail and the bin. The job desk's functions are poured into one
  * holder, which the desk reads when it calls them. */
 const H = {
-  paintSpec,
   loadJob,
   /* this app's own "what to make" rows come with the person, and the hand-off
    * panel repaints with the desk */
   aiHooks: { onSaved: () => { paintSpec(); paintJobs(); }, onAdopted: () => paintSpec() },
   beforeProjects: async () => { S.templates = await db.listTemplates().catch(() => []); },
   afterOpen: () => paintJobs(),
+  /* the paper: the picker carries the person's own rows, a job runs on the
+   * owner's desk only, and the answer can be read as words or as shapes */
+  fillTemplates,
+  afterPaint: afterSpecPaint,
+  deny: denyGenerate,
+  bodyHidden: () => !!S.drawing,
+  emptyOutput: () => { S.drawing = false; paintDrawing(); },
+  /* an answer is a paper, and a paper has a name: two reports from two evenings
+   * should not be told apart by a word count alone */
+  versionLabel: (x, i) => x.title || (i === 0 ? 'just now' : engine.when(x.created_at)),
+  afterOutput: () => paintDrawing(),
 };
 const D = deskScreen({
   S, db,
@@ -93,7 +103,7 @@ const D = deskScreen({
   shell,
   hooks: H,
 });
-const { boot, enterApp, renderRail, openJob, mountShell, openAi, start } = D;
+const { boot, enterApp, renderRail, openJob, mountShell, openAi, paintSpec, paintOutput, generate, start } = D;
 Object.assign(H, jobDesk({
   S, db,
   engine: () => engine,
@@ -109,6 +119,47 @@ const {
   fillPrintDoc, renderWelcome, showGate, wireApp,
 } = H;
 
+/* ── what "what to make" offers, and who may press the button ───────
+ * "what to make": the four built-in templates and the person's own rows. The
+ * old line asked for `t.label`, which the templates never carried — every
+ * option came out empty. The list is rebuilt only when it really changed, so
+ * a repaint cannot close the picker under a cursor. */
+function fillTemplates(sel, chosen) {
+  /* a template that was deleted while this job still uses it stays listed, so
+   * the picker never claims a different template than the one that will run */
+  const stale = S.templates.find((t) => t.id === chosen && t.deleted_at);
+  const choices = [...TEMPLATES, ...S.templates.filter((t) => !t.deleted_at), ...(stale ? [stale] : [])];
+  const sig = choices.map((t) => t.id + ':' + (t.name || '') + (t.deleted_at ? ':x' : '')).join('|');
+  if (sel.dataset.sig !== sig) {
+    sel.innerHTML = choices.map((t) => `<option value="${esc(t.id)}">${esc(templateName(t))}${t.deleted_at ? ' (deleted)' : ''}</option>`).join('');
+    sel.dataset.sig = sig;
+  }
+  sel.value = choices.some((t) => t.id === chosen) ? chosen : DEFAULT_TEMPLATE;
+  /* delete belongs to the rows you made; the four built-ins are code */
+  const ownRow = S.templates.some((t) => t.id === chosen && !t.deleted_at);
+  $('#tpl-del').hidden = !(S.role === 'owner' && ownRow);
+  $('#tpl-del').disabled = !(S.role === 'owner' && ownRow);
+}
+
+/* a job runs code on the owner's desk, and the database refuses anybody else's
+ * job (VA-1, `va_jobs_add`). A button that cannot do what it says is worse than
+ * a button that is not there, so a guest does not get one — and the message
+ * says who does. */
+function afterSpecPaint() {
+  const runs = S.role === 'owner';
+  $('#btn-first-generate').hidden = !runs;
+  $('#btn-generate').hidden = !runs;
+  if (!runs && S.project) msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', '');
+  else if (runs) msg('#gen-msg', '', '');
+}
+
+function denyGenerate() {
+  if (S.role === 'owner') return false;
+  /* the sentence, not a silent return: a press that does nothing is a bug */
+  msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', 'bad');
+  return true;
+}
+
 /* what has to be fetched when a job opens: the pile, the bin, the answers, the
  * hand-offs and whether this person may act on it */
 async function loadJob(id, p) {
@@ -123,64 +174,6 @@ async function loadJob(id, p) {
 /* ── window dressing ──────────────────────────────────────────────── */
 
 /* ── a job on the desk ────────────────────────────────────────────── */
-
-function paintSpec() {
-  const p = S.project;
-  if (!p) return renderWelcome();
-  /* never write into a field the person is typing in: a late repaint must not
-   * eat the words between two keystrokes */
-  const title = $('#proj-title');
-  if (document.activeElement !== title && title.value !== p.title) title.value = p.title;
-  title.readOnly = S.role !== 'owner';
-  const brief = $('#brief');
-  if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
-  growBrief(brief);
-
-  /* "what to make": the four built-in templates and the person's own rows.
-   * The old line asked for `t.label`, which the templates never carried — every
-   * option came out empty. The list is rebuilt only when it really changed, so
-   * a repaint cannot close the picker under a cursor. */
-  const sel = $('#template');
-  const chosen = p.template || DEFAULT_TEMPLATE;
-  /* a template that was deleted while this job still uses it stays listed, so
-   * the picker never claims a different template than the one that will run */
-  const stale = S.templates.find((t) => t.id === chosen && t.deleted_at);
-  const choices = [...TEMPLATES, ...S.templates.filter((t) => !t.deleted_at), ...(stale ? [stale] : [])];
-  const sig = choices.map((t) => t.id + ':' + (t.name || '') + (t.deleted_at ? ':x' : '')).join('|');
-  if (sel.dataset.sig !== sig) {
-    sel.innerHTML = choices.map((t) => `<option value="${esc(t.id)}">${esc(templateName(t))}${t.deleted_at ? ' (deleted)' : ''}</option>`).join('');
-    sel.dataset.sig = sig;
-  }
-  sel.value = choices.some((t) => t.id === chosen) ? chosen : DEFAULT_TEMPLATE;
-  const tpl = templateById(chosen);
-  const about = [];
-  if (tpl.about) about.push(tpl.about);
-  if (tpl.needs) about.push('expects: ' + tpl.needs);
-  $('#template-about').textContent = about.length ? '— ' + about.join('. ') + '.' : '';
-  /* delete belongs to the rows you made; the four built-ins are code */
-  const ownRow = S.templates.some((t) => t.id === chosen && !t.deleted_at);
-  $('#tpl-del').hidden = !(S.role === 'owner' && ownRow);
-  $('#tpl-del').disabled = !(S.role === 'owner' && ownRow);
-
-  const words = S.artifacts.reduce((n, a) => n + engine.countWords(a.text), 0);
-  $('#proj-meta').textContent = [
-    `${S.artifacts.length} input${S.artifacts.length === 1 ? '' : 's'}`,
-    words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
-    engine.hasKey() ? engine.modelName() : 'no model key yet',
-  ].join(' · ');
-
-  renderArtifacts();
-  paintOutput();
-  /* a job runs code on the owner's desk, and the database refuses anybody
-   * else's job (VA-1, `va_jobs_add`). A button that cannot do what it says is
-   * worse than a button that is not there, so a guest does not get one — and
-   * the message says who does. */
-  const runs = S.role === 'owner';
-  $('#btn-first-generate').hidden = !runs;
-  $('#btn-generate').hidden = !runs;
-  if (!runs && S.project) msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', '');
-  else if (runs) msg('#gen-msg', '', '');
-}
 
 /* title and brief save themselves; a job with no name is a job you lose */
 const saveProject = debounce(async () => {
@@ -387,39 +380,6 @@ $('#file-input').addEventListener('change', async (e) => {
 });
 
 /* ── the output on the desk ───────────────────────────────────────── */
-
-function paintOutput() {
-  const o = currentOutput();
-  const body = $('#out-body');
-  const none = $('#out-none');
-  const versions = $('#out-versions');
-
-  if (!o) {
-    none.hidden = false;
-    body.hidden = true;
-    versions.hidden = true;
-    $('#out-meta').textContent = '';
-    body.value = '';
-    S.drawing = false;
-    paintDrawing();
-    return;
-  }
-  none.hidden = true;
-  body.hidden = !!S.drawing;            // read as words, or read as shapes
-  if (body.value !== o.body) body.value = o.body;
-  body.readOnly = S.role === 'view';
-
-  versions.hidden = S.outputs.length < 2;
-  /* an answer is a paper, and a paper has a name: two reports from two evenings
-   * should not be told apart by a word count alone */
-  versions.innerHTML = S.outputs.map((x, i) => {
-    const label = x.title || (i === 0 ? 'just now' : engine.when(x.created_at));
-    return `<option value="${x.id}">${esc(label)} · ${engine.countWords(x.body)} words</option>`;
-  }).join('');
-  versions.value = o.id;
-  $('#out-meta').textContent = `${engine.countWords(o.body).toLocaleString()} words · ${engine.when(o.created_at)}`;
-  paintDrawing();
-}
 
 $('#out-versions').addEventListener('change', () => {
   S.current = $('#out-versions').value;
@@ -748,67 +708,6 @@ $('#btn-first-generate').onclick = () => generate();
 $('#notes').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
 });
-
-async function generate() {
-  if (S.busy || !S.project) return;
-  if (S.role !== 'owner') {
-    /* the sentence, not a silent return: a press that does nothing is a bug */
-    msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', 'bad');
-    return;
-  }
-  const tpl = templateById(S.project.template);
-  if (!S.artifacts.length) {
-    msg('#gen-msg', 'nothing to read yet — add an input first', 'bad');
-    return;
-  }
-  if (!engine.hasKey()) {
-    msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
-    openAi();
-    return;
-  }
-
-  const notes = $('#notes').value.trim();
-  const messages = engine.buildMessages({
-    template: tpl, project: S.project, artifacts: S.artifacts, notes,
-  });
-  const promptNote = [
-    `template: ${tpl.id}`,
-    `inputs: ${S.artifacts.map((a) => a.title || a.kind).join(' · ')}`,
-    notes ? `notes: ${notes}` : '',
-  ].filter(Boolean).join('\n').slice(0, 8000);
-
-  const t0 = Date.now();
-  paintBusy(true, t0);
-  let run = null;
-  try {
-    run = await db.startRun(S.project.id, {
-      template: tpl.id, model: engine.modelName(), notes, prompt: promptNote,
-    });
-    const answer = await engine.callModel(messages);
-    if (!answer || !answer.trim()) throw new Error('the model answered with nothing');
-    await db.finishRun(run.id, { status: 'done', took_ms: Date.now() - t0 });
-    const out = await db.addOutput(S.project.id, {
-      run_id: run.id, kind: tpl.kind, title: tpl.out, body: answer,
-    });
-    S.outputs.unshift(out);
-    S.current = out.id;
-    S.notes = '';
-    $('#notes').value = '';
-    paintOutput();
-    msg('#gen-msg', `written in ${Math.round((Date.now() - t0) / 1000)} s — read it, then change what is not true`, 'ok');
-  } catch (err) {
-    if (run) {
-      await db.finishRun(run.id, {
-        status: 'failed', error: String(err.message || err).slice(0, 300),
-        took_ms: Date.now() - t0,
-      }).catch(() => {});
-    }
-    if (err.code === engine.NO_KEY) openAi();
-    msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
-  } finally {
-    paintBusy(false);
-  }
-}
 
 /* ── settings: one component, the same dialog in every app ──────────
  * The list of providers, the tabs, the test call and the theme all live in
