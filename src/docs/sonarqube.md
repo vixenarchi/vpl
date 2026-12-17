@@ -168,6 +168,33 @@ artifacts kit — the way `sharesKit` already is one. And `vn`, `vr`, `vf` and
 `vp` still carry their own copy of the auth block; that is why
 `packages/shell/db.js` itself reads as 29.4 % duplicated (against their copies).
 
+### Second cut: the desk, and vr
+
+`deskKit({ prefix, select, title, template, targets })` in the same file is
+the whole desk — job, inputs, runs, outputs, bucket, `copyToMe` — with `vc`'s
+`targets: true` on top; `vd`, `va` and `vc` are now a prefix and their column
+lists, and `vr` imports client, auth and shares from `vendor/db.js` like the
+five before it (commit `ebb767b`). Third scan:
+
+| | first pass | cut 1 | cut 2 |
+| --- | --- | --- | --- |
+| ncloc | 30,462 | 29,892 | 29,408 |
+| duplicated lines | 7,017 (18.0 %) | 5,876 (15.4 %) | 5,035 (13.4 %) |
+| cyclomatic complexity | 9,009 | 8,747 | 8,530 |
+| cognitive complexity | 6,404 | 6,265 | 6,184 |
+| bugs / vulnerabilities / smells | 120 / 4 / 56 | same | same |
+
+`vd/lib/db.js` 94.1 → 0 %, `vc/lib/db.js` 53.5 → 0 %, `va/lib/db.js`
+69.1 → 0 %, `vr/lib/db.js` 20.7 → 10.5 %, `packages/shell/db.js`
+29.4 → 9.2 % (its remaining matches are `vn`, `vf` and `vp`, which still
+carry their own auth block).
+
+The top of the list is now the screens, not the data: `vd/app.js` 95.9 %,
+`va/app.js` 65.9 %, `vd/index.html` 62.0 %, `vc/templates.js` 59.2 %,
+`va/index.html` 44.9 %, `vc/app.js` 44.5 %, the two `chat.js` copies (47.4 % and
+37.3 %). Those are the next cuts — `wireAuth`, `wireAi`, the share sheet and
+`renderArtifacts` in the shell's UI, the door's chat function in one place.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

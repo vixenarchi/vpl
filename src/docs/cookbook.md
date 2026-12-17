@@ -36,10 +36,11 @@ old look and every suite judges the old look and passes.
 ## Share a function between the apps instead of copying it
 
 The suite's data layer is `src/packages/shell/db.js` — `client`, `pages`, the
-whole auth block, `setAccount` and `sharesKit({ table, readRpc, roleRpc, empty })`.
-It is staged into `vendor/db.js` like the rest of the shell; an app's
-`lib/db.js` imports from `../vendor/db.js` and keeps only what is its own
-(table names, columns, buckets, `copyToMe`, its own sections).
+whole auth block, `setAccount`, `sharesKit({ table, readRpc, roleRpc, empty })`
+and `deskKit({ prefix, select, title, template, targets })` (the job, its
+inputs, runs, outputs, bucket and `copyToMe`). It is staged into `vendor/db.js`
+like the rest of the shell; an app's `lib/db.js` imports from `../vendor/db.js`
+and keeps only what is its own (column lists, prefix, its own sections).
 
 ```bash
 $EDITOR src/packages/shell/db.js
@@ -48,9 +49,9 @@ for a in vn vi vr vz vd vc vp va vf; do ./src/tools/stage.sh "$a"; done
 ```
 
 A new shared file has to be listed in `stage.sh`'s `--check` case too, or the
-copy can go stale without a red line. Checked today: `vd`, `vc`, `va`, `vz` and
-`vi` use it; `vn`, `vr`, `vf` and `vp` still carry their own copy of the auth
-block and shares.
+copy can go stale without a red line. Checked today: `vd`, `vc`, `va`, `vz`,
+`vi` and `vr` use it (`vd`, `vc`, `va` also use `deskKit`); `vn`, `vf` and `vp`
+still carry their own copy of the auth block and shares.
 
 ## Add a table to an app
 
