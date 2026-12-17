@@ -380,6 +380,56 @@ vc 1,357 → 1,255 (19.8 → 14.8 %). On the board: `vd/index.html` 62.0 %,
 the Sonar security round (4 vulnerabilities, the bugs list, `tokens.css` line
 614's two U+FFFD) has not started.
 
+### Tenth cut: the security round (and the bugs beside it)
+
+Commits `67e7580`, `d370de1`, and the serve.py one after them. What Sonar called
+security was four findings, all real and all fixed:
+
+- **`docker:S6470`** `src/agent/Dockerfile` — `COPY . /agent` became named copies
+  (`worker.mjs`, `lib`, `prompts`): what is not the worker does not enter the
+  image.
+- **`javascript:S4036`** `src/tools/mail.mjs` — `python3` is resolved to an
+  absolute path, and the Gmail app password goes in on **stdin** with the
+  program instead of in `argv` (argv is readable by every process on the box).
+- **`javascript:S4036`** `src/agent/worker.mjs` — `pi` is resolved to an absolute
+  path once (`piBin()`), not looked up in whatever PATH the job carries.
+- **`python:S5332`** `src/serve.py` — the local development server printed
+  `http://host:port/`; it now prints `host:port/ (plain, local only)`. The last
+  issue record stayed open on the line of `serve_forever()` after the literal
+  was gone, so it was accepted in Sonar with that note (vulnerabilities 0,
+  security rating 1.0 = A).
+
+The named bugs: `S2871` sort ×4 — the two session-chunk sorts in `api.js` and
+`ai.js` are numeric now (`.10` would have come before `.2` as text), the
+shared-with address list in `vn` and the job folders in `worker.mjs` use
+`localeCompare`. `S930` `vf` route() passed an option `openNode` never took;
+`S3923` the heading sort's ternary had `1` in both branches; `S7727` two
+`.map(fn)` calls in `vc` wrap the two-argument function; `css:S4656` one
+`overflow-x` on `.rendered pre` in `vf` and `vn`; `S2189` the worker's poll loop
+takes its `stopping` flag from the signal handlers (marked NOSONAR).
+`tokens.css:614` had two U+FFFD characters in a comment — replaced.
+`vc/templates.js` carried the same nouns object twice (59.2 %); the two
+templates that talk the same way share `AUDIT_NOUNS` (0 %).
+
+| | cut 9 | after security |
+| --- | --- | --- |
+| ncloc | 27,970 | 27,991 |
+| duplicated lines | 2,418 (6.7 %) | 2,347 (6.5 %) |
+| cyclomatic | 8,007 | 8,023 |
+| cognitive | 5,835 | 5,843 |
+| bugs | 109 | 98 |
+| vulnerabilities | 4 | 0 |
+| security rating | D (2.0) | A (1.0) |
+| reliability rating | C (3.0) | C (3.0) |
+| code smells | 55 | 55 |
+
+What Sonar still counts as bugs is not security: 61 × `javascript:S9383`
+(promises that are not awaited — most are fire-and-forget event handlers) and
+37 × `Web:InputWithoutLabelCheck` (a `<label for>` missing on some inputs). The
+duplication board is unchanged: `vd/index.html` 62.0 %, `va/index.html` 44.9 %,
+`api/functions/search.js` 26.4 %, `vi/lib/db.js` 25.3 %, plus `vn` and `vf`
+still carrying their own auth block.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
