@@ -11,104 +11,23 @@
  * `purgeNode` removes the object *before* the row.
  */
 
-/* The client is ours and local — vendor/api.js, staged from
- * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN. */
-import { createClient } from '../vendor/api.js';
+/* The client, pages() and the whole auth block are the suite's: vendor/db.js,
+ * staged from packages/shell/db.js. What is vf's is the tree and its files.
+ *
+ * pages(): PostgREST answers at most `api.max_rows` rows and says nothing when
+ * it stops, so every list here asks for one page at a time with a total order
+ * (position, created_at, id) — a page of a sort with ties repeats or skips
+ * rows, and an import creates exactly that. */
+import {
+  client, pages, session, signIn, signUp, signInWithGoogle, signOut, currentToken,
+} from '../vendor/db.js';
+export { pages, session, signIn, signUp, signInWithGoogle, signOut, currentToken };
 
 const cfg = () => window.__VPL_CONFIG__ || {};
-let _client = null;
-
-/* ── pages ──────────────────────────────────────────────────────────
- * PostgREST answers at most `api.max_rows` rows and says nothing when it stops.
- * An account that outgrows that ceiling loses the tail of every list in
- * silence — rows are in the database, the app simply never asks. vn found this
- * by importing a folder of documents: 1194 notes, a tree of a thousand, and no
- * error anywhere.
- *
- * `build()` must return a fresh query for one page (a Supabase builder is
- * consumed by the first await). `order` is applied inside, because a page of a
- * sort with ties repeats or skips rows — an import creates exactly that, and
- * `id` as the last tie-break makes the order total.
- */
-const PAGE = 1000;
-
-async function pages(build, order = []) {
-  const all = [];
-  for (let from = 0; ; from += PAGE) {
-    let q = build().range(from, from + PAGE - 1);
-    for (const [col, opts] of order) q = q.order(col, opts);
-    const { data, error } = await q;
-    if (error) throw error;
-    all.push(...(data || []));
-    if (!data || data.length < PAGE) return all;
-  }
-}
-
-async function client() {
-  if (_client) return _client;
-  const c = cfg();
-  if (!c.url || !c.anon) throw new Error('no configuration: copy config.example.js to config.local.js');
-  _client = createClient(c.url, c.anon, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
-  return _client;
-}
-
-/* ── who is signed in ─────────────────────────────────────────────────── */
-export async function session() {
-  const db = await client();
-  const { data } = await db.auth.getSession();
-  return data.session || null;
-}
 
 export async function currentUser() {
   const s = await session();
   return s?.user || null;
-}
-
-export async function signIn(email, password) {
-  const db = await client();
-  const { data, error } = await db.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return data.session;
-}
-
-export async function signUp(email, password) {
-  const db = await client();
-  const { data, error } = await db.auth.signUp({ email, password });
-  if (error) throw error;
-  return data.session;
-}
-
-export async function signInWithGoogle() {
-  const db = await client();
-  const { error } = await db.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: location.origin + location.pathname },
-  });
-  if (error) throw error;
-}
-
-/* Signing out must leave nothing that could sign anybody back in. supabase-js
- * writes sb-<ref>-auth-token plus .0/.1 for a large session; a leftover chunk is
- * what makes "log out" a suggestion rather than an event. */
-export async function signOut() {
-  const db = await client();
-  try { await db.auth.signOut({ scope: 'local' }); } catch { /* already gone */ }
-  const ref = String(cfg().url || '').replace(/^https?:\/\//, '').split('.')[0];
-  try {
-    for (const k of Object.keys(localStorage)) {
-      if (k === `sb-${ref}-auth-token` || k.startsWith(`sb-${ref}-auth-token.`)) localStorage.removeItem(k);
-    }
-  } catch { /* private mode */ }
-}
-
-/** The live token, from the client that owns the session. Storage can lag;
- *  this cannot, and it is what the account key and the settings test ask for. */
-export async function currentToken() {
-  const db = await client();
-  const { data } = await db.auth.getSession();
-  return data.session?.access_token || null;
 }
 
 /* ── the tree ─────────────────────────────────────────────────────────── */

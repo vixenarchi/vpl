@@ -5,45 +5,13 @@
  * update, remove. No query builder escapes this module.
  */
 
-const cfg = window.__VPL_CONFIG__;
-if (!cfg || !cfg.url || !cfg.anon) {
-  throw new Error('missing config.local.js — copy config.example.js and fill it in');
-}
-
-/* The client is ours and local: vendor/api.js, staged from
- * packages/shell/api.js. It used to be @supabase/supabase-js from a CDN — 48 KB
- * of realtime, edge functions and query-builder surface this suite never calls,
- * in eight apps, eight separate caches. The replacement is 7 KB and speaks the
- * same few things. See the top of that file for what it does and does not do. */
-import { createClient } from '../vendor/api.js';
-
-let _client = null;
-
-async function client() {
-  if (_client) return _client;
-  _client = createClient(cfg.url, cfg.anon, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
-  return _client;
-}
-
-/* ── auth ─────────────────────────────────────────────────────────── */
-
-export async function session() {
-  const db = await client();
-  const { data, error } = await db.auth.getSession();
-  if (error) throw error;
-  return data.session ?? null;
-}
-
-/** The session's token, for the parts of the shell that speak REST directly
- *  (the model settings' "keep the key on my account"). Null when nobody is
- *  signed in — the caller decides what that means. */
-export async function currentToken() {
-  const db = await client();
-  const { data } = await db.auth.getSession();
-  return data?.session?.access_token || null;
-}
+/* The client and the auth block are the suite's: vendor/db.js, staged from
+ * packages/shell/db.js. The client is ours and local (vendor/api.js, 7 KB,
+ * speaking the few calls this app makes). What is vn's is the notes. */
+import {
+  client, session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut,
+} from '../vendor/db.js';
+export { session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut };
 
 /* The stored session keeps the user object it was created with, so a name or a
  * password changed a minute ago is not in it. When a screen has just changed
@@ -56,19 +24,11 @@ export async function currentUser() {
   return data.user ?? null;
 }
 
-export async function onAuthChange(fn) {
-  const db = await client();
-  const { data } = db.auth.onAuthStateChange((_event, s) => fn(s));
-  return () => data.subscription.unsubscribe();
-}
-
-export async function signIn(email, password) {
-  const db = await client();
-  const { data, error } = await db.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return data.session;
-}
-
+/* Signing up here says whether the account still wants its mail confirmed: with
+ * confirmations on, signUp returns a user and no session, and the account is
+ * unusable until the link is clicked — the gate says so instead of failing at
+ * the next call. With them off there is a session already and the person is
+ * signed in. */
 export async function signUp(email, password) {
   const db = await client();
   const { data, error } = await db.auth.signUp({
@@ -78,29 +38,9 @@ export async function signUp(email, password) {
     options: { emailRedirectTo: location.origin + location.pathname },
   });
   if (error) throw error;
-
-  // With confirmations off, signUp already returns a session. With them on it
-  // returns a user and no session, and the account is unusable until the link
-  // in the mail is clicked — say so instead of failing at the next call.
   if (!data?.session) return { needsConfirm: true, user: data?.user || null };
-
   await signIn(email, password);
   return { needsConfirm: false, user: data.user };
-}
-
-export async function signInWithGoogle() {
-  const db = await client();
-  const { error } = await db.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: location.origin + location.pathname },
-  });
-  if (error) throw error;
-}
-
-export async function signOut() {
-  const db = await client();
-  const { error } = await db.auth.signOut();
-  if (error) throw error;
 }
 
 /* ── notes (§4.1, one table) ──────────────────────────────────────── */
