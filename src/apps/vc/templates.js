@@ -10,6 +10,23 @@
  * language afterwards if they want to.
  */
 
+/* A template carries its own nouns: a job ad does not read like an audit. The
+ * two templates that talk the same way share one object. */
+const AUDIT_NOUNS = {
+  rule: 'standard', rules: 'standards',
+  ruleCount: 'standards', proofCount: 'proofs',
+  proof: 'proof', proofs: 'proofs',
+  target: 'control', targets: 'controls', targetCount: 'controls',
+  batch: false,
+};
+const TENDER_NOUNS = {
+  rule: 'condition', rules: 'conditions',
+  ruleCount: 'conditions', proofCount: 'candidates',
+  proof: 'candidate', proofs: 'candidates',
+  target: 'candidate', targets: 'candidates', targetCount: 'candidates',
+  batch: true,
+};
+
 export const TEMPLATES = [
   {
     id: 'audit',
@@ -18,13 +35,7 @@ export const TEMPLATES = [
     needs: 'the standards (a rulebook, a policy, a list of controls) and the evidence (minutes, configs, screenshots)',
     out: 'Compliance report',
     kind: 'report',
-    nouns: {
-      rule: 'standard', rules: 'standards',
-      ruleCount: 'standards', proofCount: 'proofs',
-      proof: 'proof', proofs: 'proofs',
-      target: 'control', targets: 'controls', targetCount: 'controls',
-      batch: false,
-    },
+    nouns: AUDIT_NOUNS,
     system: 'You are an auditor who is paid to be boring. You never mark something as passing without a piece of evidence in front of you, and you say UNKNOWN rather than guess. A person will be asked about every FAIL.',
     task: `Check the evidence against the standards, control by control.
 Write one line per finding, and begin each line with exactly one of PASS, FAIL or UNKNOWN, then an em dash, the control, and an em dash, then the reason.
@@ -51,13 +62,7 @@ Verdict lines must be exactly "- PASS — ", "- FAIL — " or "- UNKNOWN — ".`
     needs: 'standards and evidence, or the standards alone',
     out: 'Compliance gaps',
     kind: 'report',
-    nouns: {
-      rule: 'standard', rules: 'standards',
-      ruleCount: 'standards', proofCount: 'proofs',
-      proof: 'proof', proofs: 'proofs',
-      target: 'control', targets: 'controls', targetCount: 'controls',
-      batch: false,
-    },
+    nouns: AUDIT_NOUNS,
     system: 'You write the short version for a person who has one meeting to prepare. You list only what is not proven, and for each one the question that would settle it.',
     task: `From the standards and whatever evidence exists, list only what is not proven.
 One line per gap: the control, then the question to ask. Do not write PASS lines at all.
@@ -77,13 +82,7 @@ Three questions, ordered by how much they unblock.`,
     needs: 'the conditions and the candidates — one candidate per row, each with their own documents',
     out: 'Candidate review',
     kind: 'report',
-    nouns: {
-      rule: 'condition', rules: 'conditions',
-      ruleCount: 'conditions', proofCount: 'candidates',
-      proof: 'candidate', proofs: 'candidates',
-      target: 'candidate', targets: 'candidates', targetCount: 'candidates',
-      batch: true,
-    },
+    nouns: TENDER_NOUNS,
     system: 'You are on a hiring panel that has to defend every line it writes. You never mark a condition as met without a quoted piece of the candidate\'s own application, and you say UNKNOWN rather than assume.',
     task: `Read the conditions of the job ad, then the candidate's documents.
 Write one line per condition, and begin each line with exactly one of PASS, FAIL or UNKNOWN, then an em dash, the condition, and an em dash, then the reason.
