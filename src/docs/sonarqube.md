@@ -217,6 +217,17 @@ The largest remaining copies are the desk screen itself in `vd` and `va`:
 `loadProjects`, `useFromDock`, `copyFromCode`; then the two `chat.js` copies and
 the HTML shells (`vd/index.html` 62.0 %, `va/index.html` 44.9 %).
 
+### Fourth cut: one chat door
+
+`src/apps/vn/functions/api/chat.js` is gone — it was a second copy of the
+shared door with its own allowlist, its own CORS and no `_door.js` refusal
+limit (commit `c686f70`). `api.terg.hr/chat` is the one relay;
+`relay-check` now asserts vn ships no door of its own. Fifth scan: ncloc
+28,921, duplicated lines 4,255 (11.5 %), complexity 8,361, cognitive 6,067,
+code smells 55; `api/functions/chat.js` 47.4 → 13.0 %, `vn/functions/api/chat.js`
+0 % (deleted). Apps stay independent: each is a folder and a deploy that
+reaches the shared door over HTTP with `proxy` in `config.local.js`.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
