@@ -135,13 +135,18 @@ await pg.click('#art-x2');
 
 /* ── the template is a decision and it persists ─────────────────── */
 await pg.selectOption('#template', 'summary');
-await pg.waitForTimeout(800);
-ok((await pg.textContent('#template-about')).includes('one page'), 'the template explains itself in words');
+/* the change is a row written first and the pane repainted after it: wait for
+ * the pane, not for a guess at how long a round trip takes */
+const sumAbout = await until(async () => (await pg.textContent('#template-about')).includes('one page'), 15000);
+ok(sumAbout, 'the template explains itself in words');
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1500);
+await pg.waitForFunction(() => {
+  const s = document.getElementById('template');
+  return s && s.value === 'summary' && !document.getElementById('spec').hidden;
+}, null, { timeout: 20000 }).catch(() => {});
 ok((await pg.inputValue('#template')) === 'summary', 'the template survives a reload');
 await pg.selectOption('#template', 'offer');
-await pg.waitForTimeout(700);
+await until(async () => (await pg.textContent('#template-about')).includes('tender papers'), 15000);
 
 /* ── generate, with the model mocked at the shared door ─────────── */
 await pg.click('#btn-generate');
@@ -201,7 +206,8 @@ gp.on('dialog', (d) => d.accept());
 gp.on('console', (m) => console.log('  gp[' + m.type() + ']', m.text()));
 await mockModel(gp);
 await gp.goto(link, { waitUntil: 'networkidle' });
-await gp.waitForTimeout(1200);
+/* the reader's page is drawn when the share comes back from the database */
+await until(async () => (await gp.inputValue('#proj-title')).trim() !== '', 20000);
 const gtitle = await gp.inputValue('#proj-title');
 const gbody = await gp.inputValue('#out-body');
 if (!gtitle.includes('vd-check') || !gbody.includes(STAMP)) console.log('  guest saw:', JSON.stringify(gtitle), JSON.stringify(gbody.slice(0, 60)));
@@ -218,9 +224,8 @@ await gp.fill('#email', GUEST.email);
 await gp.fill('#pass', GUEST.pass);
 await gp.click('#btn-login');
 await gp.waitForSelector('#app:not([hidden])');
-ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)')), 'signing in makes the copy on the way');
-await gp.waitForTimeout(900);
-ok((await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 'the copy carries the document');
+ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)'), 25000), 'signing in makes the copy on the way');
+ok(await until(async () => (await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 15000), 'the copy carries the document');
 
 /* The copy opens as soon as it exists, and the rail is repainted after that.
  * Two things to get right: wait for the row we mean, and mean *this run's* row —
