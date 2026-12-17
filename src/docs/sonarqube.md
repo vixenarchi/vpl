@@ -319,6 +319,41 @@ under other work. Two of them were fixed waits in the suites and are now polls
 The apps this cut touched were then run one suite at a time, all green: vd 49,
 va 58, vc 41, vc batch 53, vc library 47, va hand-off 21, va drawing 21.
 
+### Eighth cut: the desk screen
+
+`packages/shell/desk.js` took what vd, va and vc still each carried: `boot`,
+`enterApp`, `renderRail`, the rail's click handlers and the new-job buttons,
+`openJob`, `mountShell`, `openAi`, the guest's copy-to-mine handler, the
+keyboard shortcuts and the `boot()` call (commit `430e4e6`). The app's own
+arrives in options — `thing` ("job" / "check"), the empty-list sentence, the
+purge question's extra clause, `tplLabel` (va's own template rows), and
+`hooks.loadJob`, `hooks.aiHooks`, `hooks.beforeProjects`, `hooks.afterWireAi`,
+`hooks.afterOpen`. The shell modules that arrive after sign-in stay the app's
+variables; the desk reads and sets them through an accessor object, so app code
+keeps saying `engine.countWords(...)`. `_loadSeq` is the desk's own.
+
+Two bugs fell out of writing it once: va's gate theme button called
+`settings.cycleTheme()` while `settings` was still null on the sign-in screen
+(now the suite's `applyTheme`, the same toggle vd and vc use), and vc stored its
+guest copy-handoff under `vd.copy`, so the copy only happened if vd had been
+visited — it is `vc.copy` now, from the shared `key()`.
+
+Line counts: vd 675 → 454, va 1,059 → 826, vc 1,571 → 1,357 (the commit message
+says 455 / 827 / 1112; these are the right ones). Ninth scan:
+
+| | cut 7 | cut 8 |
+| --- | --- | --- |
+| ncloc | 28,436 | 28,138 |
+| duplicated lines | 3,396 (9.3 %) | 2,728 (7.6 %) |
+| cyclomatic complexity | 8,148 | 8,039 |
+| cognitive complexity | 5,943 | 5,855 |
+| code smells | 55 | 55 |
+| bugs | 121 | 113 |
+
+`vd/app.js` 87.6 → 81.3 %, `va/app.js` 52.0 → 39.3 %, `vc/app.js` 31.1 → 19.8 %;
+`desk.js` itself is 233 ncloc with no duplicated block. What is left there is the
+paper: `paintSpec`, `generate`, `paintOutput`.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
