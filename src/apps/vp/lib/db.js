@@ -3,83 +3,24 @@
  * vp_codes  slips an owner makes (hashed at rest; the plaintext came back once)
  * vp_keys   what a slip becomes after redeeming (hashed at rest)
  * vp_charges one row per call made through the door — metadata only
+ *
+ * The client and the auth block are the suite's (vendor/db.js, staged from
+ * packages/shell/db.js); what is vp's is the slips, the keys and the charges.
  */
 
-let _client = null;
-
-/* The client is ours and local — vendor/api.js, staged from
- * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN. */
-import { createClient, storedId } from '../vendor/api.js';
-export { storedId };
-
-function cfg() {
-  const c = window.__VPL_CONFIG__;
-  if (!c) throw new Error('missing config.local.js');
-  return c;
-}
-
-async function client() {
-  if (_client) return _client;
-  const c = cfg();
-  _client = createClient(c.url, c.anon, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-  });
-  return _client;
-}
-
+import {
+  client, session, signIn, signUp, signInWithGoogle, signOut,
+  currentToken, onAuthChange, setAccount, storedId,
+} from '../vendor/db.js';
+export {
+  storedId, session, signIn, signUp, signInWithGoogle, signOut,
+  currentToken, onAuthChange, setAccount,
+};
 
 const C = 'id,owner_id,label,credits,valid_until,revoked,redeemed_by,redeemed_at,created_at';
 /* no owner_id: the person paying is not the holder's business (VP-2) */
 const K = 'id,code_id,holder_id,label,credits_left,valid_until,calls,revoked,created_at,last_used_at';
 const H = 'id,key_id,app,model,in_tokens,out_tokens,ms,status,created_at';
-
-/* ── auth ─────────────────────────────────────────────────────────── */
-/** The session's token, for the shell's direct REST calls (the model key that
- *  can live on the account). Null when nobody is signed in. */
-export async function currentToken() {
-  const db = await client();
-  const { data } = await db.auth.getSession();
-  return data?.session?.access_token || null;
-}
-
-export async function session() {
-  const db = await client();
-  const { data } = await db.auth.getSession();
-  return data.session ?? null;
-}
-
-export async function signIn(email, password) {
-  const db = await client();
-  const { error } = await db.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-}
-
-export async function signUp(email, password) {
-  const db = await client();
-  const { data, error } = await db.auth.signUp({
-    email, password, options: { emailRedirectTo: location.origin + location.pathname },
-  });
-  if (error) throw error;
-  if (!data.session) throw new Error('confirm your address first');
-}
-
-export async function signInWithGoogle() {
-  const db = await client();
-  const { error } = await db.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: location.origin + location.pathname },
-  });
-  if (error) throw error;
-}
-
-export async function signOut() {
-  const db = await client();
-  await db.auth.signOut();
-}
-
-export function onAuthChange(fn) {
-  client().then((db) => db.auth.onAuthStateChange((_e, s) => fn(s)));
-}
 
 /* ── slips ────────────────────────────────────────────────────────── */
 export async function makeCodes({ count, credits, until, label }) {
@@ -135,17 +76,4 @@ export async function charges() {
     .order('created_at', { ascending: false }).limit(50);
   if (error) throw error;
   return data;
-}
-
-/* ── the account itself ──────────────────────────────────────────────
- * The person is the suite's, not this app's: a name and a password are auth
- * calls against the same user, so they work from any app that is signed in. */
-export async function setAccount(patch) {
-  const db = await client();
-  const body = {};
-  if (patch.name !== undefined) body.data = { full_name: patch.name };
-  if (patch.password !== undefined) body.password = patch.password;
-  const { data, error } = await db.auth.updateUser(body);
-  if (error) throw error;
-  return data.user;
 }
