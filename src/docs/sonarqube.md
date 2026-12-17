@@ -430,6 +430,30 @@ duplication board is unchanged: `vd/index.html` 62.0 %, `va/index.html` 44.9 %,
 `api/functions/search.js` 26.4 %, `vi/lib/db.js` 25.3 %, plus `vn` and `vf`
 still carrying their own auth block.
 
+### Eleventh cut: vn and vf onto the shared auth block
+
+`vf/lib/db.js` loses its copy of client, pages and the auth calls; what stayed
+is `currentUser` and the tree with its files. `vn/lib/supabase.js` keeps what is
+vn's — `currentUser`, `signUp` (which says whether the account still wants its
+mail confirmed and returns `needsConfirm` instead of trying to sign in) and the
+notes — and imports `session`, `currentToken`, `onAuthChange`, `signIn`,
+`signInWithGoogle` and `signOut` from `vendor/db.js`. Twelfth scan:
+
+| | after security | cut 11 |
+| --- | --- | --- |
+| ncloc | 27,991 | 27,888 |
+| duplicated lines | 2,347 (6.5 %) | 2,327 (6.5 %) |
+| cyclomatic | 8,023 | 7,978 |
+| cognitive | 5,843 | 5,820 |
+| bugs | 98 | 98 |
+| vulnerabilities | 0 | 0 |
+
+`vf/lib/db.js` 2.3 → 0 % duplicated; `packages/shell/db.js` 1.9 → 0 % (nothing
+else carries that block now). The top of the board is HTML: `vd/index.html`
+62.0 %, `va/index.html` 44.9 % — the sign-in gate is the same 28 lines in all
+nine apps, the share dialog's tail and the app bar are shared by the three
+desk apps — then `api/functions/search.js` 26.4 % and `vi/lib/db.js` 25.3 %.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
