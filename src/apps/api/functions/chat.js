@@ -20,6 +20,7 @@
 
 import { corsFor } from './_origins.js';
 import { refusal } from './_door.js';
+import { json, optionsResponse } from './_reply.js';
 
 const ALLOWED = [
   'api.openai.com',
@@ -117,38 +118,7 @@ async function ownIdToken(host, env) {
 /* Who may call this door. The key is the caller's own, so a wrong origin can
  * only spend its own quota — but an open relay is still an open relay, and a
  * list is cheaper than an incident. Local development is allowed on purpose. */
-const json = (body, status, request) => {
-  const headers = {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-    'X-Vpl-Proxy': '1',
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    /* Without this the page cannot read X-Vpl-Proxy, and the app would think
-     * the proxy never answered — the header is the app's only proof that the
-     * call left from our own origin. */
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-    headers['Vary'] = 'Origin';
-  }
-  return new Response(JSON.stringify(body), { status, headers });
-};
-
-export async function onRequestOptions({ request }) {
-  const headers = {
-    'X-Vpl-Proxy': '1',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Max-Age': '86400',
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-  }
-  return new Response(null, { status: 204, headers });
-}
+export const onRequestOptions = ({ request }) => optionsResponse(request);
 
 export async function onRequestPost({ request, env }) {
   /* the four things every door refuses, and then the bound: see _door.js and

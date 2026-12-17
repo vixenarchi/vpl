@@ -250,6 +250,62 @@ export function sharesKit({ table, readRpc, roleRpc, empty = null }) {
   return { listShares, makeLink, revokeShare, shareWith, readShare, roleOn, leaveShare };
 }
 
+/* ── a rail of containers ──────────────────────────────────────────── */
+/* vi, vz and vr each open with a list of things to work on — a funnel, a
+ * dictionary, a spec — and each carried its own list, bin, restore, create,
+ * update and delete. The shape is the same; what differs is the table, the
+ * columns and the word for an untitled row.
+ *
+ * A row in the bin is still a row: same words, `deleted_at` set. The rail asks
+ * for the live ones, the bin asks for the other side. */
+export function projectsKit({ prefix, select, title = 'untitled' }) {
+  const T = `${prefix}_projects`;
+
+  async function listProjects({ bin = false } = {}) {
+    const db = await client();
+    return pages(
+      () => {
+        const q = db.from(T).select(select);
+        return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+      },
+      [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
+    );
+  }
+
+  async function binProject(id) {
+    return updateProject(id, { deleted_at: new Date().toISOString() });
+  }
+
+  async function restoreProject(id) {
+    return updateProject(id, { deleted_at: null });
+  }
+
+  async function createProject(name = title) {
+    const db = await client();
+    const s = await session();
+    const { data, error } = await db.from(T)
+      .insert({ user_id: s.user.id, title: name }).select(select).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateProject(id, patch) {
+    const db = await client();
+    const { data, error } = await db.from(T)
+      .update(patch).eq('id', id).select(select).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteProject(id) {
+    const db = await client();
+    const { error } = await db.from(T).delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  return { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject };
+}
+
 /* ── the desk: a job, its inputs, its runs, its outputs ───────────── */
 /* vd, vc and va are the same desk with different table names: a job in a
  * rail, inputs under it, a run that reads them, an output per version, a

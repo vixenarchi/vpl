@@ -5,7 +5,7 @@
 
 import {
   client, pages, session, signIn, signUp, signInWithGoogle, signOut,
-  currentToken, watchAuth, onAuthChange, setAccount, sharesKit, storedId,
+  currentToken, watchAuth, onAuthChange, setAccount, sharesKit, storedId, projectsKit,
 } from '../vendor/db.js';
 export {
   storedId, session, signIn, signUp, signInWithGoogle, signOut,
@@ -16,49 +16,10 @@ const P = 'id,user_id,title,context,exploration,simulation,chosen_id,created_at,
 const I = 'id,project_id,text,stage,color,reason,exploration,explored_at,position,created_at,updated_at,deleted_at';
 
 /* ── projects: one row is one funnel ──────────────────────────────── */
-export async function listProjects({ bin = false } = {}) {
-  const db = await client();
-  return pages(
-    () => {
-      const q = db.from('vi_projects').select(P);
-      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-    },
-    [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
-  );
-}
-
 /* a funnel is the biggest thing a person can lose here: ✕ bins it, and the
  * rail keeps the way back until somebody says "for good" */
-export async function binProject(id) {
-  return updateProject(id, { deleted_at: new Date().toISOString() });
-}
-
-export async function restoreProject(id) {
-  return updateProject(id, { deleted_at: null });
-}
-
-export async function createProject(title = 'untitled funnel') {
-  const db = await client();
-  const s = await session();
-  const { data, error } = await db.from('vi_projects')
-    .insert({ user_id: s.user.id, title }).select(P).single();
-  if (error) throw error;
-  return data;
-}
-
-export async function updateProject(id, patch) {
-  const db = await client();
-  const { data, error } = await db.from('vi_projects')
-    .update(patch).eq('id', id).select(P).single();
-  if (error) throw error;
-  return data;
-}
-
-export async function deleteProject(id) {
-  const db = await client();
-  const { error } = await db.from('vi_projects').delete().eq('id', id);
-  if (error) throw error;
-}
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+  projectsKit({ prefix: 'vi', select: P, title: 'untitled funnel' });
 
 /* ── ideas: one row is one sticky note ────────────────────────────── */
 /* A note that was deleted is not gone: it is in the bin, with its words, and it

@@ -4,7 +4,7 @@
 
 import {
   client, pages, session, signIn, signUp, signInWithGoogle, signOut,
-  currentToken, onAuthChange, setAccount, sharesKit, storedId, newCode,
+  currentToken, onAuthChange, setAccount, sharesKit, storedId, newCode, projectsKit,
 } from '../vendor/db.js';
 export {
   storedId, session, signIn, signUp, signInWithGoogle, signOut,
@@ -15,50 +15,9 @@ const P = 'id,user_id,title,note,hide_values,published,publish_code,created_at,u
 const K = 'id,project_id,key,value,deleted_at,created_at,updated_at';
 
 /* ── projects ─────────────────────────────────────────────────────── */
-export async function listProjects({ bin = false } = {}) {
-  const db = await client();
-  return pages(
-    () => {
-      const q = db.from('vz_projects').select(P);
-      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-    },
-    [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
-  );
-}
-
-/* a dictionary is the container; ✕ bins it. Publishing is separate: a binned
- * project stops answering at its public address, because the read function only
- * serves live rows. */
-export async function binProject(id) {
-  return updateProject(id, { deleted_at: new Date().toISOString() });
-}
-
-export async function restoreProject(id) {
-  return updateProject(id, { deleted_at: null });
-}
-
-export async function createProject(title = 'untitled') {
-  const db = await client();
-  const s = await session();
-  const { data, error } = await db.from('vz_projects')
-    .insert({ user_id: s.user.id, title }).select(P).single();
-  if (error) throw error;
-  return data;
-}
-
-export async function updateProject(id, patch) {
-  const db = await client();
-  const { data, error } = await db.from('vz_projects')
-    .update(patch).eq('id', id).select(P).single();
-  if (error) throw error;
-  return data;
-}
-
-export async function deleteProject(id) {
-  const db = await client();
-  const { error } = await db.from('vz_projects').delete().eq('id', id);
-  if (error) throw error;
-}
+/* a dictionary is the container; ✕ bins it. */
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+  projectsKit({ prefix: 'vz', select: P });
 
 /* Publishing is a promise, not a share: the project answers at /p/<code> and
  * anybody may read it. The code is made once, so a URL that was handed out

@@ -17,6 +17,7 @@
 
 import { corsFor } from './_origins.js';
 import { refusal } from './_door.js';
+import { json, sse, optionsResponse } from './_reply.js';
 
 const SUPABASE = 'https://ebhrjstllsazywbxnbqt.supabase.co';
 
@@ -42,27 +43,9 @@ const ALLOWED = [
   '.openai.azure.com',
 ];
 
-const headersFor = (request, extra, contentType) => {
-  const headers = {
-    'Content-Type': contentType,
-    'Cache-Control': 'no-store',
-    'X-Vpl-Proxy': 'vp',
-    ...extra,
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-    headers['Vary'] = 'Origin';
-  }
-  return headers;
-};
-
-const json = (body, status, request, extra = {}) =>
-  new Response(JSON.stringify(body), { status, headers: headersFor(request, extra, 'application/json') });
-
-const sse = (text, status, request, extra = {}) =>
-  new Response(text, { status, headers: headersFor(request, extra, 'text/event-stream') });
+/* this door's replies carry its own tag and, when a key was spent, its meter */
+const VP = { tag: 'vp' };
+const meteredReply = (extra) => ({ ...VP, extra });
 
 /* The door relays, it does not rewrite: an agent's tool calls must survive the
  * trip. `usage` is the only thing read out of the stream, because that is what
@@ -82,20 +65,8 @@ function usageFromSse(text) {
   return usage;
 }
 
-export async function onRequestOptions({ request }) {
-  const headers = {
-    'X-Vpl-Proxy': 'vp',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Max-Age': '86400',
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-  }
-  return new Response(null, { status: 204, headers });
-}
+export const onRequestOptions = ({ request }) =>
+  optionsResponse(request, { tag: 'vp', allowHeaders: 'Content-Type, Authorization' });
 
 async function sha256hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -131,28 +102,28 @@ export async function onRequestPost({ request, env }) {
   if (early) return early;
   const origin = request.headers.get('Origin');
   if (origin && !corsFor(request)) {
-    return json({ error: 'this origin may not use the door' }, 403, request);
+    return json({ error: 'this origin may not use the door' }, 403, request, VP);
   }
 
   const auth = request.headers.get('Authorization') || '';
   const token = auth.replace(/^Bearer\s+/i, '').trim();
   if (!token.startsWith('vp_')) {
-    return json({ error: 'use a vp key here, not a provider key' }, 401, request);
+    return json({ error: 'use a vp key here, not a provider key' }, 401, request, VP);
   }
 
   /* A credit is spent before the provider is called, so a request that is too
    * big to forward must be refused BEFORE the spend — otherwise the holder pays
    * for a request the door drops. The numbers are the door's, not the model's. */
   const tooBig = Number(request.headers.get('content-length') || 0) > 1_000_000;
-  if (tooBig) return json({ error: 'that request is too big for this door (1 MB)' }, 413, request);
+  if (tooBig) return json({ error: 'that request is too big for this door (1 MB)' }, 413, request, VP);
 
   let body;
-  try { body = await request.json(); } catch { return json({ error: 'send json' }, 400, request); }
+  try { body = await request.json(); } catch { return json({ error: 'send json' }, 400, request, VP); }
   if (!Array.isArray(body?.messages) || !body.messages.length) {
-    return json({ error: 'no messages' }, 400, request);
+    return json({ error: 'no messages' }, 400, request, VP);
   }
   if (body.messages.length > 200) {
-    return json({ error: 'too many messages in one call (200 is the ceiling)' }, 413, request);
+    return json({ error: 'too many messages in one call (200 is the ceiling)' }, 413, request, VP);
   }
 
   const hash = await sha256hex(token);
@@ -160,11 +131,11 @@ export async function onRequestPost({ request, env }) {
 
   const spent = await rpc(env, 'vp_spend', { p_hash: hash, p_app: '', p_model: model });
   if (!spent.ok) {
-    return json({ error: (spent.body && spent.body.message) || 'the door could not answer' }, spent.status, request);
+    return json({ error: (spent.body && spent.body.message) || 'the door could not answer' }, spent.status, request, VP);
   }
   const row = Array.isArray(spent.body) ? spent.body[0] : spent.body;
   if (!row || row.ok !== true) {
-    return json({ error: row?.reason || 'that key cannot be used' }, 403, request);
+    return json({ error: row?.reason || 'that key cannot be used' }, 403, request, VP);
   }
 
   const url = completionsUrl(row.provider_url);
@@ -175,7 +146,7 @@ export async function onRequestPost({ request, env }) {
     await rpc(env, 'vp_settle', {
       p_hash: hash, p_status: 403, p_app: '', p_model: model, p_in: 0, p_out: 0, p_ms: 0,
     });
-    return json({ error: `the issuer's address ${host || '(none)'} is not one this door forwards to` }, 403, request);
+    return json({ error: `the issuer's address ${host || '(none)'} is not one this door forwards to` }, 403, request, VP);
   }
 
   /* An allowlist, not a pass-through: the caller's body may carry anything
@@ -220,7 +191,7 @@ export async function onRequestPost({ request, env }) {
       p_hash: hash, p_status: 502, p_app: '', p_model: model,
       p_in: 0, p_out: 0, p_ms: Date.now() - started,
     });
-    return json({ error: `could not reach ${host}: ${err.message}` }, 502, request);
+    return json({ error: `could not reach ${host}: ${err.message}` }, 502, request, VP);
   }
 
   const settle = (status, usage) =>
@@ -244,7 +215,7 @@ export async function onRequestPost({ request, env }) {
    * looking, slower to arrive — the honest trade for this suite. */
   if (wantsStream && upstream.ok && text.trimStart().startsWith('data:')) {
     await settle(upstream.status, usageFromSse(text));
-    return sse(text, upstream.status, request, metered);
+    return sse(text, upstream.status, request, meteredReply(metered));
   }
 
   let parsed = null;
@@ -252,5 +223,5 @@ export async function onRequestPost({ request, env }) {
 
   await settle(upstream.status, parsed && parsed.usage);
 
-  return json(parsed || { raw: text.slice(0, 4000) }, upstream.status, request, metered);
+  return json(parsed || { raw: text.slice(0, 4000) }, upstream.status, request, meteredReply(metered));
 }

@@ -5,6 +5,7 @@
 import {
   client, pages, session, signIn, signUp, signInWithGoogle, signOut,
   currentToken, watchAuth, onAuthChange, setAccount, sharesKit, storedId,
+  projectsKit,
 } from '../vendor/db.js';
 export {
   storedId, session, signIn, signUp, signInWithGoogle, signOut,
@@ -18,43 +19,10 @@ const R = 'id,project_id,user_id,ref,kind,strength,theme,theme_id,category,title
 const T = 'id,project_id,term,meaning,created_at';
 
 /* ── documents ────────────────────────────────────────────────────── */
-export async function listProjects({ bin = false } = {}) {
-  const db = await client();
-  return pages(
-    () => {
-      const q = db.from('vr_projects').select(P);
-      return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-    },
-    [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
-  );
-}
-
 /* a document is the container: the rows inside it are only readable through it,
  * so losing the document is the biggest loss this app can cause. ✕ bins it. */
-export async function binProject(id) {
-  return updateProject(id, { deleted_at: new Date().toISOString() });
-}
-
-export async function restoreProject(id) {
-  return updateProject(id, { deleted_at: null });
-}
-
-export async function createProject(title = 'untitled spec') {
-  const db = await client();
-  const s = await session();
-  const { data, error } = await db.from('vr_projects')
-    .insert({ user_id: s.user.id, title }).select(P).single();
-  if (error) throw error;
-  return data;
-}
-
-export async function updateProject(id, patch) {
-  const db = await client();
-  const { data, error } = await db.from('vr_projects')
-    .update(patch).eq('id', id).select(P).single();
-  if (error) throw error;
-  return data;
-}
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+  projectsKit({ prefix: 'vr', select: P, title: 'untitled spec' });
 
 /* A shared document can become yours. Reading is allowed by the share, writing
  * is allowed because the copy is inserted under your own id — the original's
@@ -172,12 +140,6 @@ export async function copyToMe(src, rows = [], terms = [], themes = [], vocab = 
     if (e3) throw e3;
   }
   return p;
-}
-
-export async function deleteProject(id) {
-  const db = await client();
-  const { error } = await db.from('vr_projects').delete().eq('id', id);
-  if (error) throw error;
 }
 
 /* ── the tree: a theme, and a subtheme under it ───────────────────── */

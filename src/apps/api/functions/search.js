@@ -14,6 +14,7 @@
 
 import { corsFor } from './_origins.js';
 import { refusal } from './_door.js';
+import { json, optionsResponse } from './_reply.js';
 
 const PROVIDERS = {
   tavily: {
@@ -37,35 +38,7 @@ const PROVIDERS = {
 /* Who may call this door — same list as chat.js, on purpose. Two lists that
  * must agree should live in one file; they live in two because each function is
  * deployed alone. Keep them identical. */
-const json = (body, status, request) => {
-  const headers = {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-    'X-Vpl-Proxy': '1',
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-    headers['Vary'] = 'Origin';
-  }
-  return new Response(JSON.stringify(body), { status, headers });
-};
-
-export async function onRequestOptions({ request }) {
-  const headers = {
-    'X-Vpl-Proxy': '1',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Max-Age': '86400',
-  };
-  const allow = corsFor(request);
-  if (allow) {
-    headers['Access-Control-Allow-Origin'] = allow;
-    headers['Access-Control-Expose-Headers'] = 'X-Vpl-Proxy';
-  }
-  return new Response(null, { status: 204, headers });
-}
+export const onRequestOptions = ({ request }) => optionsResponse(request);
 
 export async function onRequestPost({ request }) {
   /* the four things every door refuses, and then the bound: see _door.js and
