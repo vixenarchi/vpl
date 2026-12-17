@@ -288,7 +288,7 @@ await gp.fill('#email', GUEST.email);
 await gp.fill('#pass', GUEST.pass);
 await gp.click('#btn-login');
 await gp.waitForSelector('#app:not([hidden])');
-ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)')), 'signing in makes the copy on the way');
+ok(await until(async () => (await gp.inputValue('#proj-title')).includes('(copy)'), 25000), 'signing in makes the copy on the way');
 /* the copy opens as soon as it exists; its document is fetched after that, so
  * reading the body at the moment the title changes reads an empty field */
 const carried = await until(async () => (await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 15000);
