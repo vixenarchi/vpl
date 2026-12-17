@@ -256,6 +256,32 @@ wording and `targets` as options), the HTML shells (`vd/index.html` 62.0 %,
 functions (52.8 % / 50.7 %), and `vn`, `vf`, `vp` still carrying their own auth
 block.
 
+### Sixth cut: vp's auth block and vz's two pages
+
+`vp/lib/db.js` keeps only the slips, keys and charges; client, session,
+`signIn`/`signUp`/`signInWithGoogle`/`signOut`, `currentToken`, `onAuthChange`
+and `setAccount` come from `vendor/db.js` (22.4 → 0 % duplicated, 111 → 56
+ncloc). `vz/functions/p/_lib.js` carries `config`, `NOT_CONFIGURED`, `CORS` and
+`rpc` for `/p/<code>` and `/p/<code>/<key>`; both pages went 50.7 / 52.8 →
+0 %. Seventh scan (commit `3ecf0f4`):
+
+| | cut 5 | cut 6 |
+| --- | --- | --- |
+| ncloc | 28,699 | 28,620 |
+| duplicated lines | 3,609 (9.8 %) | 3,460 (9.4 %) |
+| cyclomatic complexity | 8,255 | 8,226 |
+| cognitive complexity | 5,993 | 5,983 |
+| code smells | 55 | 55 |
+
+`packages/shell/db.js` itself is down to 1.9 % duplicated. `vn` and `vf` still
+carry their own auth block, and they are not the same block: `vf.signIn`
+returns the session, `vf.onAuthChange` passes `(event, session)`, `vn.signUp`
+returns `{ needsConfirm }` and `vn.onAuthChange` hands back an unsubscribe —
+each is a real difference, to be folded in one at a time. Left on the board:
+`vd/app.js` 87.0 %, `vd/index.html` 62.0 %, `vc/templates.js` 59.2 %,
+`va/app.js` 52.0 %, `va/index.html` 44.9 %, `vc/app.js` 27.8 %,
+`api/functions/search.js` 26.4 %, `vi/lib/db.js` 25.3 %.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
