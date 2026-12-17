@@ -325,25 +325,11 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
   const MAX_FILE = 10 * 1024 * 1024;
 
   /* A job in the bin is still a job: same row, same words, deleted_at set. The
-   * rail asks for the live ones, the bin asks for the other side. */
-  async function listProjects({ bin = false } = {}) {
-    const db = await client();
-    return pages(
-      () => {
-        const q = db.from(T.projects).select(select.P);
-        return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-      },
-      [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
-    );
-  }
-
-  async function binProject(id) {
-    return updateProject(id, { deleted_at: new Date().toISOString() });
-  }
-
-  async function restoreProject(id) {
-    return updateProject(id, { deleted_at: null });
-  }
+   * rail asks for the live ones, the bin asks for the other side. The rail's
+   * own verbs are the ones every app with a project table has (projectsKit);
+   * what is the desk's is the template a job starts with. */
+  const rail = projectsKit({ prefix, select: select.P, title });
+  const { listProjects, binProject, restoreProject, updateProject, deleteProject } = rail;
 
   /* "empty the bin" is the only call that removes a job without a name being
    * read out loud, and it is behind a question that says how many jobs it
@@ -361,20 +347,6 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
       .insert({ user_id: s.user.id, title: name, template: tpl }).select(select.P).single();
     if (error) throw error;
     return data;
-  }
-
-  async function updateProject(id, patch) {
-    const db = await client();
-    const { data, error } = await db.from(T.projects)
-      .update(patch).eq('id', id).select(select.P).single();
-    if (error) throw error;
-    return data;
-  }
-
-  async function deleteProject(id) {
-    const db = await client();
-    const { error } = await db.from(T.projects).delete().eq('id', id);
-    if (error) throw error;
   }
 
   /* An input that was removed is in the bin, with its text — and a file's path
