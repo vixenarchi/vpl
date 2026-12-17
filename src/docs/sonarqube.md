@@ -140,6 +140,34 @@ Top files by issue count: `vn/app.js` 29, `vr/app.js` 12, `vc/app.js` 9,
 `vi/app.js` 9, `va/index.html` 8, `vf/app.js` 7, `www/lib/md.js` 7,
 `vc/index.html` 7, `va/lib/boxes.js` 7.
 
+## After the first deduplication cut
+
+`src/packages/shell/db.js` now holds the client, `pages()`, the auth block,
+`setAccount` and `sharesKit`; `vd`, `vc`, `va`, `vz` and `vi` import it from
+`vendor/` (commit `46b1b1a`). Second scan, same configuration:
+
+| | first pass | after |
+| --- | --- | --- |
+| ncloc | 30,462 | 29,892 |
+| files | 113 | 114 (`packages/shell/db.js`) |
+| duplicated lines | 7,017 (18.0 %) | 5,876 (15.4 %) |
+| cyclomatic complexity | 9,009 | 8,747 |
+| cognitive complexity | 6,404 | 6,265 |
+| bugs / vulnerabilities / smells | 120 / 4 / 56 | the same |
+
+Per file: `vi/lib/db.js` 66.7 → 25.3 %, `vz/lib/db.js` 66.7 → 24.9 %,
+`vc/lib/db.js` 70.5 → 53.5 %, `va/lib/db.js` 82.4 → 69.1 %,
+`vd/lib/db.js` 98.3 → 94.1 %, `vr/lib/db.js` 46.8 → 20.7 % (its matches were
+the blocks that moved).
+
+What is left is the next cut: `vd`, `va` and `vc` still duplicate each other
+line for line in the projects, artifacts, runs and outputs functions — the same
+code with a different table prefix, which the duplication detector scores as
+identical. Sharing those takes a factory per shape — a project kit, an
+artifacts kit — the way `sharesKit` already is one. And `vn`, `vr`, `vf` and
+`vp` still carry their own copy of the auth block; that is why
+`packages/shell/db.js` itself reads as 29.4 % duplicated (against their copies).
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
