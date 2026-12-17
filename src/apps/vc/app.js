@@ -8,6 +8,10 @@
  */
 
 import * as db from './lib/db.js';
+import {
+  $, esc, toast, msg, applyTheme, debounce, lowerField, toAuthEmail, displayName,
+  wireGate, wireAuth, wireAi, mountShareDialog,
+} from '../vendor/ui.js';
 import * as who from './vendor/who.js';
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
@@ -26,10 +30,6 @@ import { plainAuthError, guestLine } from './vendor/words.js';
 /* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
 /* settings dialog and the engine are not needed to show a sign-in screen. */
 let ai = null, engine = null, settings = null;
-
-const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const S = {
   session: null,
@@ -65,65 +65,14 @@ const S = {
 };
 
 /* ── window dressing ──────────────────────────────────────────────── */
-function toast(text) {
-  const t = $('#toast');
-  t.textContent = text;
-  t.classList.add('on');
-  clearTimeout(t._h);
-  t._h = setTimeout(() => t.classList.remove('on'), 2400);
-}
-
-function msg(el, text, state = '') {
-  const node = typeof el === 'string' ? $(el) : el;
-  if (!node) return;
-  node.textContent = text;
-  if (state) node.dataset.state = state; else delete node.dataset.state;
-}
-
-function applyTheme() {
-  const now = document.documentElement.dataset.theme;
-  const next = now === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('vpl.theme', next); } catch { /* private mode */ }
-}
-
-function debounce(fn, ms = 750) {
-  let t = null;
-  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
-}
-
-/* Names and addresses ignore case; passwords never do. A bare name is an
- * account at @vpl.local, exactly as in vn, vi, vr and vz. */
-function lowerField(el) {
-  el.addEventListener('input', () => {
-    const low = el.value.toLowerCase();
-    if (low === el.value) return;
-    const at = el.selectionStart;
-    el.value = low;
-    try { el.setSelectionRange(at, at); } catch { /* not focusable yet */ }
-  });
-}
-
-function toAuthEmail(v) {
-  const t = v.trim();
-  return t.includes('@')
-    ? t.toLowerCase()
-    : t.toLowerCase().replace(/\s+/g, '') + '@vpl.local';
-}
-
-/* The name in the corner is the suite's, not this app's (vendor/who.js):
- * the name Google gave us, else the address tidied, else a letter. */
-function displayName(session) {
-  return who.whoLabel(session);
-}
 
 /* ── boot ─────────────────────────────────────────────────────────── */
 async function boot() {
   $('#gate-theme').onclick = applyTheme;
   lowerField($('#email'));
-  wireGate();
+  wireGate({ db, state: S, enter: enterApp });
   wireApp();
-  wireAuth();
+  wireAuth({ db, session: () => S.session, ai });
 
   const params = new URLSearchParams(location.search);
   const code = params.get('s');
@@ -140,38 +89,6 @@ function showGate() {
   $('#email').focus();
 }
 
-function wireGate() {
-  $('#gate-form').onsubmit = async (e) => {
-    e.preventDefault();
-    msg('#gate-msg', 'signing in…', 'busy');
-    try {
-      await db.signIn(toAuthEmail($('#email').value), $('#pass').value);
-      $('#gate-msg').textContent = '';
-      S.session = await db.session();
-      await enterApp();
-    } catch (err) {
-      msg('#gate-msg', plainAuthError(err), 'bad');
-    }
-  };
-  $('#btn-register').onclick = async () => {
-    const email = toAuthEmail($('#email').value);
-    const pass = $('#pass').value;
-    if (!email || pass.length < 6) {
-      return msg('#gate-msg', 'a name or an address, and a password of six characters or more', 'bad');
-    }
-    try {
-      await db.signUp(email, pass);
-      S.session = await db.session();
-      await enterApp();
-    } catch (err) {
-      msg('#gate-msg', plainAuthError(err), 'bad');
-    }
-  };
-  $('#btn-google').onclick = async () => {
-    try { await db.signInWithGoogle(); } catch (err) { msg('#gate-msg', err.message, 'bad'); }
-  };
-}
-
 async function enterApp() {
   await mountShell();   /* the dock, the notices, the model and the settings */
   /* the account's model key arrives with the person, once (see vn) */
@@ -181,7 +98,7 @@ async function enterApp() {
   $('#who').textContent = displayName(S.session);
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
-  wireAi();
+  AI = wireAi({ db, settings, engine, ai, onSaved: () => paintSpec() });
   /* the drawer is small and private: it comes with the account, so an input can
    * always say which standard it was copied from */
   loadLibrary().catch(() => {});
@@ -538,7 +455,6 @@ function binRowHTML(a) {
       </span>
     </li>`;
 }
-
 
 /* ── the batch ─────────────────────────────────────────────────────── */
 /* Fifty offers, or one job ad and a pile of CVs. One row is one check: its own
@@ -1708,133 +1624,17 @@ let aiAccount = null;
  * whenever it becomes visible, and reloads when the answer is not the person
  * whose rows are on screen. Reloading is the honest fix — guessing which row
  * belongs to whom is how one account's data ends up under another's name. */
-function wireAuth() {
-  /* `ai` loads with the dock (see mountShell), which sets this too */
-  if (ai) ai.setTokenSource(db.currentToken);
-  /* The very first event arrives before a session is read, and reloading on it
-   * would be a loop. Only a page that is already showing somebody can be
-   * showing the wrong somebody. */
-  db.watchAuth((event, id) => {
-    const mine = S.session?.user?.id;
-    if (!mine) return;
-    if (!id || event === 'SIGNED_OUT') { location.reload(); return; }
-    if (id !== mine) location.reload();
-  }).catch(() => {});
-  /* Three ways to notice, because one is not enough: coming back into view, the
-   * storage event another tab's sign-in fires, and the client's own state. The
-   * first two ask storage — the client in this tab still believes it is the
-   * person who loaded the page. */
-  const check = () => {
-    /* `ai` is loaded with the dock; before that there is only the gate */
-    /* read from storage, not from the model module: this runs on the gate too */
-    const now = db.storedId() || null;
-    /* sitting on the gate while another tab signs in is the same question in
-     * reverse: if a session exists and this page has nobody, take it */
-    if (!S.session) {
-      if (now) location.reload();
-      return;
-    }
-    if (now !== S.session.user?.id) location.reload();
-  };
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') check();
-  });
-  window.addEventListener('focus', check);
-  window.addEventListener('storage', (e) => {
-    if (e.key && e.key.includes('-auth-token')) check();
-  });
-}
 
 /* ── settings: one component, the same dialog in every app ──────────
  * The provider list, the tabs, the test call and the theme all live in
  * vendor/settings.js, so two apps cannot drift into two settings dialogs. */
-let SET = null;
+let AI = null;
 
-function wireAi() {
-  SET = settings.mountSettings({
-    dialog: $('#ai-dialog'),
-    proxy: engine.PROXY,
-    onSaved: () => paintSpec(),
-    /* the same account in every app: a name and a password are auth calls */
-    account: {
-      who: async () => {
-        const s = await db.session();
-        const u = s?.user;
-        if (!u) return null;
-        return {
-          name: u.user_metadata?.full_name || u.user_metadata?.name || '',
-          email: u.email || '',
-          google: u.app_metadata?.provider === 'google',
-        };
-      },
-      rename: (name) => db.setAccount({ name }),
-      password: (pw) => db.setAccount({ password: pw }),
-    },
-  });
-  $('#btn-ai').onclick = () => openAi();
-}
-
-async function openAi() {
-  if (await ai.adoptAccountAi()) paintSpec();
-  SET.open();
-}
+async function openAi() { await AI?.open(); }
 
 /* ── sharing ──────────────────────────────────────────────────────── */
-$('#btn-share').onclick = async () => {
-  if (!S.project) return;
-  msg('#share-msg', '');
-  $('#share-email').value = '';
-  await paintShares();
-  $('#share-dialog').showModal();
-};
-
-async function paintShares() {
-  const rows = await db.listShares(S.project.id);
-  const link = rows.find((r) => r.code);
-  $('#share-link').value = link ? `${location.origin}/?s=${link.code}` : '';
-  const list = $('#share-list');
-  list.innerHTML = '';
-  for (const r of rows.filter((x) => !x.code)) {
-    const li = document.createElement('li');
-    li.innerHTML = `<span class="who">${esc(r.email)}</span>`
-      + `<span class="role">${r.role === 'edit' ? 'can write' : 'can read'}</span>`
-      + `<button class="ghost" type="button" data-off="${r.id}">remove</button>`;
-    list.append(li);
-  }
-}
-
-$('#share-dialog').addEventListener('click', async (e) => {
-  const off = e.target.closest('[data-off]');
-  if (!off) return;
-  await db.revokeShare(off.dataset.off);
-  await paintShares();
-});
-
-$('#share-x').onclick = () => $('#share-dialog').close();
-$('#share-make').onclick = async () => {
-  try {
-    const row = await db.makeLink(S.project.id);
-    $('#share-link').value = `${location.origin}/?s=${row.code}`;
-    msg('#share-msg', 'a link that reads; it never writes', 'ok');
-  } catch (err) { msg('#share-msg', err.message, 'bad'); }
-};
-$('#share-copy').onclick = async () => {
-  const v = $('#share-link').value;
-  if (!v) return msg('#share-msg', 'make the link first', 'bad');
-  try { await navigator.clipboard.writeText(v); msg('#share-msg', 'copied', 'ok'); }
-  catch { msg('#share-msg', 'the browser refused the clipboard', 'bad'); }
-};
-$('#share-add').onclick = async () => {
-  const email = $('#share-email').value.trim();
-  const role = $('#share-role').value;
-  if (!email) return msg('#share-msg', 'an address or a username', 'bad');
-  try {
-    await db.shareWith(S.project.id, email, role);
-    $('#share-email').value = '';
-    await paintShares();
-    msg('#share-msg', `${email} sees it as ${role === 'edit' ? 'a writer' : 'a reader'}`, 'ok');
-  } catch (err) { msg('#share-msg', err.message, 'bad'); }
-};
+/* the dialog is the suite's (vendor/ui.js), wired to this app's shares table */
+mountShareDialog({ db, project: () => S.project });
 
 /* ── a guest reads ────────────────────────────────────────────────── */
 async function openGuest(code) {
@@ -1968,7 +1768,7 @@ async function mountShell() {
   dockMod = dock;
   dock.mountDock({
     app: 'vc',
-    openSettings: () => SET && SET.open(),
+    openSettings: () => AI && AI.set.open(),
     context: dockContext,
     onUse: useFromDock,
   });
