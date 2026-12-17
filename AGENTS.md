@@ -79,6 +79,13 @@ the rest of the repo is gone. Apps do not import each other, do not write each
 other's tables, and **never link to a sibling**. Advertising stays a copy you
 paste, never a pointer.
 
+**One facade faces outward.** The suite will offer one thing as an agent to the
+outside (the hackathon's front door — the shared `api.terg.hr` or a main app),
+and the apps stay independent: they reach it over HTTP with `proxy` / `door` in
+`config.local.js`, never by importing it or linking to it. A shared door is a
+service, not a parent — `src/apps/api` is the one that exists today
+(`api.terg.hr/chat` is the only model relay since vn's own `/api/chat` went).
+
 ## Thirteen rules that bite
 
 Each of these has been broken in this repository, and each is enforced by a test.

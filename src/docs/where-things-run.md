@@ -55,8 +55,9 @@ empty) — so this list is the whole of it:
   itself), `fetch.js` (the search proxy), `vp.js` and `vp/[[path]].js` (redeeming a
   key or a code), and four that are not routes — `_door.js` (who may call),
   `_limit.js` (how often), `_middleware.js`, `_origins.js`.
-- `src/apps/vn/functions/api/chat.js` — on `vpl`: the assistant inside notes, so
-  the model key never reaches the page.
+- The assistant inside `vn` uses the same `vpl-api` door (`api.terg.hr/chat`);
+  vn used to ship a second copy at `vn.terg.hr/api/chat` and no longer does —
+  one allowlist, one refusal limit, one relay.
 - `src/apps/vz/functions/p/[code].js` and `p/[code]/[key].js` — on `vpl-vz`: a
   published dictionary answers on its own address, and a code that opens nothing
   says so as JSON.
@@ -123,9 +124,9 @@ one — it is signed by Google and lives an hour. So the door holds the credenti
 
 - service account **`vpl-granite@project-fb679d0c-…`**, granted
   `roles/run.invoker` on the service;
-- its key is in the Cloudflare environment of the two doors that can reach it —
-  `GRANITE_SA` on **`vpl-api`** (the shared `/chat`) and on **`vpl`** (`vn`'s own
-  `/api/chat`, because `vn` can be published alone);
+- its key is in the Cloudflare environment of the one door that can reach it —
+  `GRANITE_SA` on **`vpl-api`** (the shared `/chat`, used by every app; an old
+  copy of the secret on `vpl` is left over from vn's removed `/api/chat`);
 - on a call to a `run.app` host the door signs an RS256 JWT
   (`iss` = the service account, `target_audience` = the service origin), swaps it
   at `https://oauth2.googleapis.com/token` for an ID token, caches it per

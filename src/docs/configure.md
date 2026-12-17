@@ -17,9 +17,11 @@ Optional values, all with the same meaning in every app:
 
 - **`lib`** — where `supabase-js` comes from. Defaults to jsDelivr. If you would
   rather not use a CDN, point it at a copy you host.
-- **`proxy`** — your own `/chat` proxy, e.g. `https://api.example.com/chat`. With
-  no value the app uses its own `/api/chat` and gives up if the host has none.
-  Nothing points at anybody else's server by default.
+- **`proxy`** — your own `/chat` proxy, e.g. `https://api.example.com/chat`.
+  That is the suite's `api.terg.hr/chat` in the deployed configs. With no value
+  the app tries its own `/api/chat` (directly under `./src/serve` locally) and
+  gives up if the host has none. Nothing points at anybody else's server by
+  default.
 - **`search`** — your `/search` proxy, used by `vi`. Same rule.
 - **`door`** — your `/vp` door, used by `vp`.
 
@@ -76,15 +78,16 @@ Pages → project → *Settings → Variables and Secrets*. These never go in th
   dictionary service at `/p/<code>`. The anon key is the same public key as in
   `config.local.js`; it lives in a secret so a fork does not answer for your
   project.
-- **`vpl-api` and `vpl`** — `GRANITE_SA`, the JSON key of the service account
-  `vpl-granite@…` that may invoke our own `eva-granite` Cloud Run service. Both
-  doors need it: `vpl-api` is the shared `/chat`, and `vpl` is `vn`'s own
-  `/api/chat`, because `vn` can be published alone. With it the door mints a
-  Google identity token and caches it for 50 minutes; without it the model
-  answers `502 our model: no service account on this door`. The key is put in
-  with `cat key.json | npx wrangler pages secret put GRANITE_SA --project-name vpl-api`
-  (and `--project-name vpl`). Nothing on the page holds it — that is the point
-  of the provider being keyless.
+- **`vpl-api`** — `GRANITE_SA`, the JSON key of the service account
+  `vpl-granite@…` that may invoke our own `eva-granite` Cloud Run service. The
+  shared `/chat` door is the only one that needs it now (`vpl`, vn's project,
+  carried a copy when vn had its own `/api/chat`; that function is gone). With it
+  the door mints a Google identity token and caches it for 50 minutes; without
+  it the model answers `502 our model: no service account on this door`. The key
+  is put in with
+  `cat key.json | npx wrangler pages secret put GRANITE_SA --project-name vpl-api`.
+  Nothing on the page holds it — that is the point of the provider being
+  keyless.
 
 Both are read at request time. A deployment without them answers `500` with a
 sentence saying which two values are missing, rather than pretending.

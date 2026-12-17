@@ -6,14 +6,15 @@
  * calling and the relay between the page and it dropped the header. The page
  * was a page; it was the middle that stopped saying so.
  *
- * Both relays are checked — `api/functions/chat.js` and vn's own
- * `vn/functions/api/chat.js` — because only one of them had the fix, and the
- * difference showed up as one app working and another not.
+ * There is one relay now: `src/apps/api/functions/chat.js` (api.terg.hr/chat).
+ * It used to have a sibling — vn's own `vn/functions/api/chat.js` — and only one
+ * of them had the fix, which showed up as one app working and another not. The
+ * copy is gone; the last check here is that it stays gone.
  *
  *   node relay-check.mjs
  */
+import { existsSync } from 'node:fs';
 import { onRequestPost as apiChat } from '../../api/functions/chat.js';
-import { onRequestPost as vnChat } from '../../vn/functions/api/chat.js';
 
 let pass = 0;
 let fail = 0;
@@ -75,13 +76,12 @@ ok(bare.status !== 200 || (seen && !seen.headers.origin),
   'a caller with no Origin does not get one invented for it',
   seen ? String(seen.headers.origin) : 'no request');
 
-/* ── vn's own relay ───────────────────────────────────────────────── */
-seen = null;
-const v = await vnChat({ request: ask('https://vn.terg.hr'), env: {} });
-ok(v.status === 200, 'vn/functions/api/chat.js answers', String(v.status));
-ok(seen && seen.headers.origin === 'https://vn.terg.hr',
-  'and it carries the Origin too — this is the app that was broken',
-  seen ? String(seen.headers.origin) : 'no request');
+/* ── one door, not two ────────────────────────────────────────────────
+   vn used to carry its own copy of the relay, without the door's refusal
+   limit; the shared door is the one. A second copy is how the Origin fix
+   reached one app and not another. */
+ok(!existsSync(new URL('../../vn/functions/api/chat.js', import.meta.url)),
+  'vn ships no relay of its own — api.terg.hr/chat is the only door');
 
 globalThis.fetch = realFetch;
 console.log(`\nrelay: ${pass} passed, ${fail} failed`);

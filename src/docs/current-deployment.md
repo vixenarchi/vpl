@@ -71,8 +71,8 @@ owns them, shipped with that app's deployment. Four projects carry them:
   may call at all), the limit (how often, per person and per window), the boundary
   around both, and the list of origins allowed to call.
 
-**`vn.terg.hr` (project `vpl`)** — `functions/api/chat.js`, the same door for the
-assistant inside notes, so the key is never in the page.
+**`vn.terg.hr` (project `vpl`)** — no functions of its own: the assistant inside
+notes goes through the shared `api.terg.hr/chat` like every other app.
 
 **`vz.terg.hr` (project `vpl-vz`)** — `functions/p/[code].js` and
 `functions/p/[code]/[key].js`: a published dictionary answers on its own address

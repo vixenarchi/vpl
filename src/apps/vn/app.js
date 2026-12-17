@@ -2965,24 +2965,26 @@ function aiConfig() {
 
 
 /* Model APIs do not send CORS headers, so the browser throws their answer
- * away — the same key that works in curl fails on a page. Where the app is
- * served over http(s) it asks its own /api/chat (a Pages Function in
- * production, src/serve.py locally), which goes server to server where CORS does
- * not exist. If that door is not there, it tries the endpoint directly. */
+ * away — the same key that works in curl fails on a page. The request goes
+ * through a door on our own side (the shared proxy, or /api/chat locally),
+ * server to server, where CORS does not exist. If no door is there, it tries
+ * the endpoint directly. */
 /* Model endpoints do not send CORS headers, so a browser cannot call them
- * directly: the request has to leave from our own origin. There are two doors.
+ * directly: the request has to leave from our own origin. There is one door in
+ * production:
  *
- *   /api/chat              this app's own Pages Function (and src/serve.py locally)
- *   https://api.terg.hr/chat   the suite's shared proxy, for apps that ship no
- *                              function of their own
+ *   https://api.terg.hr/chat   the suite's shared proxy (vpl-api)
  *
- * Same origin first, because it is the nearest door; the shared one second, so
- * a published app still works if its own function is missing. `proxyMode`
+ * and `/api/chat` is what answers locally (src/serve.py) and what a fork that
+ * ships its own function would answer under. vn had its own Pages Function
+ * once; it was a second allowlist and a second refusal surface, and it is gone.
+ *
+ * Same origin first while it answers, the shared one second. `proxyMode`
  * remembers which one answered, so the test button can say so out loud and a
  * CORS wall is never mistaken for a bad key. */
-/* The shared door, if this deployment has one. `proxy` in config.local.js names
- * it; with no value the app uses its own /api/chat and stops there. Nothing
- * here has a default that points at somebody else's server. */
+/* The shared door. `proxy` in config.local.js names it; with no value the app
+ * uses /api/chat and stops there. Nothing here has a default that points at
+ * somebody else's server. */
 const SHARED_PROXY = ((window.__VPL_CONFIG__ || {}).proxy || '').replace(/\/$/, '');
 let proxyMode = null;   /* 'same' | 'shared' | 'direct' */
 
