@@ -113,7 +113,10 @@ check('the owner is offered no "copy to mine" of their own funnel', await op.loc
 await op.click('#btn-share');
 await op.waitForTimeout(500);
 await op.click('#share-make');
-await op.waitForTimeout(1500);
+await op.waitForFunction(
+  () => /^http.*\?s=\w{10,}$/.test(document.getElementById('share-link')?.value || ''),
+  { timeout: 15000 },
+).catch(() => {});
 const link = await op.inputValue('#share-link');
 check('a public link was minted', /^http.*\?s=\w{10,}$/.test(link), link.slice(0, 50));
 await op.click('#share-x');
@@ -150,7 +153,7 @@ check('the context came with it', (await rp.inputValue('#ctx-text')).includes('t
 /* the copy is a copy: deleting it must leave the original alone */
 await rp.locator('.proj-row', { hasText: TITLE }).first().hover();
 await rp.locator('.proj-row', { hasText: TITLE }).first().locator('.kill').click();
-await rp.waitForTimeout(1500);
+await until(async () => !(await rp.locator('.proj-row', { hasText: TITLE }).count()), 12000);
 check('the reader deleted their own copy', !(await rp.locator('.proj-row', { hasText: TITLE }).count()));
 
 await gp.reload({ waitUntil: 'networkidle' });
