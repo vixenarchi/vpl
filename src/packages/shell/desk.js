@@ -20,7 +20,7 @@ import * as who from './who.js';
 import { mountRail } from './rail.js';
 
 export function deskScreen({
-  S, db, app, thing = 'job', emptyLine = '', purgeExtra = '',
+  S, db, app, thing = 'job', emptyLine = '', purgeExtra = '', shareIntro = '',
   TEMPLATES, DEFAULT_TEMPLATE, templateById, tplLabel = (t) => t.label,
   /* what the shell brings after sign-in, read and set through the app's own
    * variables: ai, engine, settings, AI, dock, mounted */
@@ -248,7 +248,7 @@ export function deskScreen({
   /* ── what the page does once, when it opens ───────────────────────── */
   function wireScreen() {
     /* the dialog is the suite's (vendor/ui.js), wired to this app's shares table */
-    mountShareDialog({ db, project: () => S.project });
+    mountShareDialog({ db, project: () => S.project, thing, intro: shareIntro });
 
     /* a guest copies a shared thing into their own list; a signed-out one is
      * sent to the gate first, and the copy is made on the way in, so nobody has

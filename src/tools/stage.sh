@@ -33,7 +33,7 @@ check_one() {                 # check_one <app>; prints nothing, exits non-zero
     name=$(basename "$f")
     # only what the shell owns is judged; an app may keep its own files in there
     case "$name" in
-      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js|db.js|ui.js|jobdesk.js|desk.js) ;;
+      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js|db.js|ui.js|jobdesk.js|desk.js|gate.js) ;;
       *) continue ;;
     esac
     if [ ! -f "$dst/$name" ]; then
@@ -76,7 +76,7 @@ mkdir -p "$DST"
 # the repo is gone; rm first so a file deleted upstream does not linger
 rm -f "$DST"/*.css "$DST"/ai.js "$DST"/engine.js "$DST"/settings.js \
       "$DST"/who.js "$DST"/dock.js "$DST"/notices.js "$DST"/words.js \
-      "$DST"/db.js "$DST"/ui.js "$DST"/jobdesk.js "$DST"/desk.js 2>/dev/null || true
+      "$DST"/db.js "$DST"/ui.js "$DST"/jobdesk.js "$DST"/desk.js "$DST"/gate.js 2>/dev/null || true
 for f in "$SRC"/*; do
   [ -f "$f" ] || continue
   cp "$f" "$DST/"

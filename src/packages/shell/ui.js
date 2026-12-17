@@ -181,8 +181,47 @@ export function wireAi({ db, settings, engine, ai, onSaved, onAdopted = onSaved 
 /* ── sharing: a link or a person ────────────────────────────────────
  * The dialog is the same in every job app: one link, a list of people, and a
  * form that adds an address with a role. `project` is a getter because the
- * open job is the app's state, not this module's. */
-export function mountShareDialog({ db, project }) {
+ * open job is the app's state, not this module's.
+ *
+ * The markup is the shell's too — the desk apps carried the same thirty lines.
+ * What is the app's is the noun in the heading ("job", "check") and, where the
+ * rules differ, the sentence that says what a reader and a writer may do. */
+const SHARE_INTRO = 'A guest who is <b>view</b> reads the inputs and outputs.'
+  + ' <b>edit</b> may add inputs, write outputs and generate. The name, the'
+  + ' template and the sharing stay with you.';
+
+export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
+  if (!$('#share-dialog')) {
+    const dlg = document.createElement('dialog');
+    dlg.id = 'share-dialog';
+    dlg.className = 'dialog';
+    dlg.innerHTML = `<button id="share-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2>share this ${esc(thing)}</h2>
+  <p>${intro || SHARE_INTRO}</p>
+
+  <p class="dialog-sep">a public link — anyone with it can read</p>
+  <div class="share-link-row">
+    <input id="share-link" type="text" readonly placeholder="no link yet">
+    <button id="share-make" class="ghost" type="button">make link</button>
+  </div>
+  <button id="share-copy" class="ghost" type="button">copy the link</button>
+
+  <p class="dialog-sep">one person</p>
+  <div class="share-person-row">
+    <input id="share-email" type="text" spellcheck="false" autocapitalize="none"
+           placeholder="name@example.com or a username">
+    <select id="share-role">
+      <option value="view">can read</option>
+      <option value="edit">can write</option>
+    </select>
+    <button id="share-add" class="primary" type="button">share</button>
+  </div>
+
+  <ul id="share-list" class="share-list"></ul>
+  <p id="share-msg" class="share-msg" aria-live="polite"></p>`;
+    document.body.append(dlg);
+  }
+
   async function paintShares() {
     const rows = await db.listShares(project().id);
     const link = rows.find((r) => r.code);

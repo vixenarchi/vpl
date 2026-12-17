@@ -16,37 +16,7 @@
 <body>
 
 <!-- ── gate ──────────────────────────────────────────────────────── -->
-<section id="gate" class="gate" hidden>
-  <button id="gate-theme" class="corner-theme icon" type="button" aria-label="light or dark">◐</button>
-  <form id="gate-form" class="gate-form">
-    <div class="gate-brand">
-      <span class="gate-mark" aria-hidden="true">v</span>
-      <h1>vc</h1>
-      <span class="gate-sub">vixen compliance</span>
-    </div>
-    <label for="email">e-mail or username</label>
-    <input id="email" type="text" autocomplete="username" spellcheck="false"
-           autocapitalize="none" autocorrect="off"
-           placeholder="you@example.com or username">
-    <label for="pass">password</label>
-    <input id="pass" type="password" autocomplete="current-password">
-    <p id="gate-msg" class="gate-msg" aria-live="polite"></p>
-    <div class="confirm-row">
-      <button id="btn-register" class="ghost" type="button">create account</button>
-      <button id="btn-login" class="primary" type="submit">sign in</button>
-    </div>
-    <button id="btn-google" type="button" class="google">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path fill="#4285F4" d="M23 12.2c0-.8-.1-1.6-.2-2.3H12v4.4h6.2c-.3 1.4-1.1 2.6-2.4 3.4v2.8h3.9c2.3-2.1 3.3-5.2 3.3-8.3z"/>
-        <path fill="#34A853" d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-2.8c-1.1.7-2.5 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3C3.4 21.5 7.4 24 12 24z"/>
-        <path fill="#FBBC05" d="M5.4 14.6c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2v-3H1.4C.5 8.9 0 10.4 0 12s.5 3.1 1.4 4.4l4-2.6z"/>
-        <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.4 0 3.4 2.5 1.4 6.2l4 3C6.3 6.4 8.9 4.8 12 4.8z"/>
-      </svg>
-      continue with Google
-    </button>
-    <p class="gate-fine">one account for the whole suite</p>
-  </form>
-</section>
+<section id="gate" class="gate" hidden></section>
 
 <!-- ── the app ───────────────────────────────────────────────────── -->
 <div id="app" class="app" hidden>
@@ -293,35 +263,6 @@
   </div>
 </dialog>
 
-<!-- ── sharing: a link or a person ────────────────────────────────── -->
-<dialog id="share-dialog" class="dialog">
-  <button id="share-x" class="dialog-x" type="button" aria-label="close">✕</button>
-  <h2>share this job</h2>
-  <p>A guest who is <b>view</b> reads the standards, the evidence and the report.
-    <b>edit</b> may add to all three and generate. The name, the template and the
-    sharing stay with you.</p>
-
-  <p class="dialog-sep">a public link — anyone with it can read</p>
-  <div class="share-link-row">
-    <input id="share-link" type="text" readonly placeholder="no link yet">
-    <button id="share-make" class="ghost" type="button">make link</button>
-  </div>
-  <button id="share-copy" class="ghost" type="button">copy the link</button>
-
-  <p class="dialog-sep">one person</p>
-  <div class="share-person-row">
-    <input id="share-email" type="text" spellcheck="false" autocapitalize="none"
-           placeholder="name@example.com or a username">
-    <select id="share-role">
-      <option value="view">can read</option>
-      <option value="edit">can write</option>
-    </select>
-    <button id="share-add" class="primary" type="button">share</button>
-  </div>
-
-  <ul id="share-list" class="share-list"></ul>
-  <p id="share-msg" class="share-msg" aria-live="polite"></p>
-</dialog>
 
 <!-- ── the model's door and its key ───────────────────────────────── -->
 <!-- settings: one component, the same in every app (vendor/settings.js) -->
@@ -331,6 +272,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="config.local.js"></script>
+<script type="module" src="vendor/gate.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
