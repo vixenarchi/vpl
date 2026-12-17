@@ -489,6 +489,42 @@ Now the top of the board has no JavaScript data layer left in it: `vd/app.js`
 70.2 %, `va/app.js` 32.0 %, and then HTML — `vd/index.html` 62.0 %,
 `va/index.html` 44.9 %, and the three `www` pages at ~25 %.
 
+### Fourteenth cut: the gate and the share dialog are the shell's markup
+
+Nine `index.html` files carried the same thirty lines of sign-in form, byte for
+byte apart from the name in the heading and the two words under it — and those
+are already in the page's `<title>`. `packages/shell/gate.js` writes the form
+from the title, loaded as a module before `app.js` (module scripts run in
+order), so the elements exist before any app code looks them up. Each page now
+keeps `<section id="gate" class="gate" hidden></section>` and one script tag.
+`stage.sh` learned `gate.js` in both the `--check` case and the `rm -f` list.
+
+The share dialog's markup moved into `mountShareDialog`
+(`packages/shell/ui.js`): what is the app's is the noun in the heading (`job`,
+or vc's `check`) and, where the rules differ, the sentence about what a guest
+may do — vc passes its own. `vd`, `va` and `vc` lost the dialog from their
+`index.html`; a probe confirmed all ten ids appear and the heading is right.
+
+| | cut 13 | cut 14 |
+| --- | --- | --- |
+| ncloc | 27,758 | 27,494 |
+| duplicated lines | 2,142 (6.0 %) | 1,779 (5.0 %) |
+| cyclomatic | 7,945 | 7,951 |
+| cognitive | 5,805 | 5,818 |
+| bugs | 98 | 89 |
+| vulnerabilities | 0 | 0 |
+
+HTML duplication fell everywhere: `vp/index.html` 17.4 → 0 %, `vc/index.html`
+24.0 → 7.2 %, `vd/index.html` 62.0 → 42.5 %, `va/index.html` 44.9 → 30.9 %,
+`vi/index.html` 14.8 → 6.8 %, `vz/index.html` 20.4 → 9.2 %. The ten fewer
+bugs are the unlabelled/label-less input findings that went with the copied
+markup.
+
+Left at the top: `vd/app.js` 70.2 % (its artifact/bin/versions wiring, which
+differs from va's and vc's), `vd/index.html` 42.5 % and `va/index.html` 30.9 %
+(the desk's body markup), then the three `www` pages at ~25 % (their shared
+header and footer).
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

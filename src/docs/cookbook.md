@@ -36,12 +36,18 @@ old look and every suite judges the old look and passes.
 ## Share a function between the apps instead of copying it
 
 The suite's data layer is `src/packages/shell/db.js` — `client`, `pages`, the
-whole auth block, `setAccount`, `sharesKit({ table, readRpc, roleRpc, empty })`
-and `deskKit({ prefix, select, title, template, targets })` (the job, its
-inputs, runs, outputs, bucket and `copyToMe`). The screen side is
+whole auth block, `setAccount`, `sharesKit({ table, readRpc, roleRpc, empty })`,
+`projectsKit({ prefix, select, title })` (the list, bin, restore, create,
+update and delete of a `*_projects` table) and
+`deskKit({ prefix, select, title, template, targets })` (the job, its inputs,
+runs, outputs, bucket and `copyToMe`). The screen side is
 `src/packages/shell/ui.js` — `$`, `esc`, `toast`, `msg`, `applyTheme`,
 `debounce`, `lowerField`, `toAuthEmail`, `displayName`, `wireGate`, `wireAuth`,
-`wireAi`, `mountShareDialog`. The job-desk screen is
+`wireAi`, `mountShareDialog` (which writes the share dialog's own markup).
+`src/packages/shell/gate.js` is the sign-in form's markup: every page keeps an
+empty `<section id="gate">` and a `<script type="module" src="vendor/gate.js">`
+before `app.js`; the name and the word come from the page's title. The job-desk
+screen is
 `src/packages/shell/jobdesk.js` — `jobDesk({ S, db, engine: () => engine, hooks })`
 returns the inputs pile, the bin, the guest page and the dock's context. It is staged into `vendor/db.js`
 like the rest of the shell; an app's `lib/db.js` imports from `../vendor/db.js`
@@ -54,9 +60,11 @@ for a in vn vi vr vz vd vc vp va vf; do ./src/tools/stage.sh "$a"; done
 ```
 
 A new shared file has to be listed in `stage.sh`'s `--check` case too, or the
-copy can go stale without a red line. Checked today: `vd`, `vc`, `va`, `vz`,
-`vi` and `vr` use it (`vd`, `vc`, `va` also use `deskKit`); `vn`, `vf` and `vp`
-still carry their own copy of the auth block and shares.
+copy can go stale without a red line (`gate.js` is there now). Checked today:
+all nine apps take client, pages and the auth block from `vendor/db.js`; `vd`,
+`vc` and `va` also use `deskKit`/`desk.js`; `vi`, `vz` and `vr` use
+`projectsKit`; `vi`, `vr` and `vz` still carry their own sharing wiring and
+their share dialog's markup.
 
 ## Add a table to an app
 
