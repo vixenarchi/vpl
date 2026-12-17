@@ -249,3 +249,281 @@ export function sharesKit({ table, readRpc, roleRpc, empty = null }) {
 
   return { listShares, makeLink, revokeShare, shareWith, readShare, roleOn, leaveShare };
 }
+
+/* ── the desk: a job, its inputs, its runs, its outputs ───────────── */
+/* vd, vc and va are the same desk with different table names: a job in a
+ * rail, inputs under it, a run that reads them, an output per version, a
+ * private bucket for files. `prefix` names the four tables and the bucket
+ * (`<prefix>_projects`, `<prefix>_artifacts`, `<prefix>_runs`,
+ * `<prefix>_outputs`, `<prefix>-files`); `select` carries the column lists;
+ * `targets` is vc's: every input, run and output belongs to one target, and
+ * null is "the check itself". */
+export function deskKit({ prefix, select, title = 'untitled job', template = 'offer', targets = false }) {
+  const T = {
+    projects: `${prefix}_projects`,
+    artifacts: `${prefix}_artifacts`,
+    runs: `${prefix}_runs`,
+    outputs: `${prefix}_outputs`,
+  };
+  const BUCKET = `${prefix}-files`;
+  const MAX_FILE = 10 * 1024 * 1024;
+
+  /* A job in the bin is still a job: same row, same words, deleted_at set. The
+   * rail asks for the live ones, the bin asks for the other side. */
+  async function listProjects({ bin = false } = {}) {
+    const db = await client();
+    return pages(
+      () => {
+        const q = db.from(T.projects).select(select.P);
+        return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+      },
+      [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
+    );
+  }
+
+  async function binProject(id) {
+    return updateProject(id, { deleted_at: new Date().toISOString() });
+  }
+
+  async function restoreProject(id) {
+    return updateProject(id, { deleted_at: null });
+  }
+
+  /* "empty the bin" is the only call that removes a job without a name being
+   * read out loud, and it is behind a question that says how many jobs it
+   * takes. */
+  async function emptyProjectBin() {
+    const db = await client();
+    const { error } = await db.from(T.projects).delete().not('deleted_at', 'is', null);
+    if (error) throw error;
+  }
+
+  async function createProject(name = title, tpl = template) {
+    const db = await client();
+    const s = await session();
+    const { data, error } = await db.from(T.projects)
+      .insert({ user_id: s.user.id, title: name, template: tpl }).select(select.P).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateProject(id, patch) {
+    const db = await client();
+    const { data, error } = await db.from(T.projects)
+      .update(patch).eq('id', id).select(select.P).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteProject(id) {
+    const db = await client();
+    const { error } = await db.from(T.projects).delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  /* An input that was removed is in the bin, with its text — and a file's path
+   * stays valid, so a restore does not need the bucket again. */
+  async function listArtifacts(projectId, { bin = false, targetId = null } = {}) {
+    const db = await client();
+    return pages(
+      () => {
+        const q = db.from(T.artifacts).select(select.A).eq('project_id', projectId);
+        const b = bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+        /* null is the check itself: the rules, and the evidence of a check
+         * without targets. A target id is that candidate's own pile. */
+        if (!targets) return b;
+        return targetId ? b.eq('target_id', targetId) : b.is('target_id', null);
+      },
+      [['pos', { ascending: true }], ['created_at', { ascending: true }], ['id', { ascending: true }]],
+    );
+  }
+
+  async function addArtifact(projectId, row) {
+    const db = await client();
+    const s = await session();
+    const { data, error } = await db.from(T.artifacts).insert({
+      user_id: s.user.id, project_id: projectId,
+      kind: row.kind || 'text',
+      title: String(row.title || '').slice(0, 200),
+      text: row.text || '',
+      file_path: row.file_path || null,
+      file_name: row.file_name || null,
+      file_size: row.file_size ?? null,
+      file_mime: row.file_mime || null,
+      ...(targets ? { from_standard: row.from_standard || null, target_id: row.target_id || null } : {}),
+      pos: row.pos ?? Date.now() % 1000000,
+    }).select(select.A).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateArtifact(id, patch) {
+    const db = await client();
+    const { data, error } = await db.from(T.artifacts)
+      .update(patch).eq('id', id).select(select.A).single();
+    if (error) throw error;
+    return data;
+  }
+
+  /* ✕ removes it from the job, not from the world: the text and the file stay. */
+  async function binArtifact(id) {
+    return updateArtifact(id, { deleted_at: new Date().toISOString() });
+  }
+
+  async function restoreArtifact(id) {
+    return updateArtifact(id, { deleted_at: null });
+  }
+
+  async function deleteArtifact(id) {
+    const db = await client();
+    const { error } = await db.from(T.artifacts).delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  async function emptyBin(projectId) {
+    const db = await client();
+    const { error } = await db.from(T.artifacts).delete()
+      .eq('project_id', projectId).not('deleted_at', 'is', null);
+    if (error) throw error;
+  }
+
+  /* Files live in a private bucket and the path begins with the job's id, which
+   * is what the storage policy asks about. A download is a short signed URL. */
+  function fileLimit() { return MAX_FILE; }
+
+  async function uploadFile(projectId, file) {
+    const db = await client();
+    if (file.size > MAX_FILE) throw new Error('larger than 10 MB — that one has to live somewhere else');
+    const safe = String(file.name || 'file').replace(/[^\w.\-]+/g, '-').slice(-80);
+    const path = `${projectId}/${crypto.randomUUID()}-${safe}`;
+    const { error } = await db.storage.from(BUCKET).upload(path, file, {
+      cacheControl: '3600', upsert: false, contentType: file.type || 'application/octet-stream',
+    });
+    if (error) throw error;
+    return { path, name: file.name, size: file.size, mime: file.type };
+  }
+
+  async function fileUrl(path) {
+    const db = await client();
+    const { data, error } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  }
+
+  async function startRun(projectId, { template: tpl, model, notes, prompt, targetId }) {
+    const db = await client();
+    const s = await session();
+    const { data, error } = await db.from(T.runs).insert({
+      user_id: s.user.id, project_id: projectId,
+      ...(targets ? { target_id: targetId || null } : {}),
+      template: tpl, model, notes, prompt, status: 'running',
+    }).select(select.R).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function finishRun(id, patch) {
+    const db = await client();
+    const { data, error } = await db.from(T.runs)
+      .update(patch).eq('id', id).select(select.R).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function listRuns(projectId, limit = 12) {
+    const db = await client();
+    const { data, error } = await db.from(T.runs).select(select.R)
+      .eq('project_id', projectId).order('created_at', { ascending: false }).limit(limit);
+    if (error) throw error;
+    return data;
+  }
+
+  async function listOutputs(projectId, { targetId = null } = {}) {
+    const db = await client();
+    return pages(
+      () => {
+        const q = db.from(T.outputs).select(select.O).eq('project_id', projectId);
+        if (!targets) return q;
+        return targetId ? q.eq('target_id', targetId) : q.is('target_id', null);
+      },
+      [['created_at', { ascending: false }], ['id', { ascending: true }]],
+    );
+  }
+
+  async function addOutput(projectId, { run_id, kind, title: outTitle, body, target_id }) {
+    const db = await client();
+    const s = await session();
+    const { data, error } = await db.from(T.outputs).insert({
+      user_id: s.user.id, project_id: projectId, run_id: run_id || null,
+      kind: kind || 'doc', title: String(outTitle || '').slice(0, 200), body: body || '',
+      ...(targets ? { target_id: target_id || null } : {}),
+      pos: 0,
+    }).select(select.O).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateOutput(id, patch) {
+    const db = await client();
+    const { data, error } = await db.from(T.outputs)
+      .update(patch).eq('id', id).select(select.O).single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteOutput(id) {
+    const db = await client();
+    const { error } = await db.from(T.outputs).delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  /* A shared job can become yours: the same inputs and outputs, new ids, no
+   * files (a path belongs to the job it was uploaded into), no shares. */
+  async function copyToMe(src, artifacts, outputs) {
+    const db = await client();
+    const s = await session();
+    const { data: p, error } = await db.from(T.projects).insert({
+      user_id: s.user.id,
+      title: `${src.title} (copy)`.slice(0, 120),
+      brief: src.brief || '',
+      template: src.template || template,
+    }).select(select.P).single();
+    if (error) throw error;
+
+    const arts = (artifacts || []).map((a, i) => ({
+      user_id: s.user.id, project_id: p.id, kind: a.kind, title: a.title,
+      text: a.text,
+      file_name: a.file_name || null,
+      file_size: a.file_size ?? null,
+      file_mime: a.file_mime || null,
+      pos: a.pos ?? i,
+    }));
+    for (let i = 0; i < arts.length; i += 25) {
+      const { error: e } = await db.from(T.artifacts).insert(arts.slice(i, i + 25));
+      if (e) throw e;
+    }
+
+    /* A copy keeps each version's own timestamp. Without it every row of the copy
+     * is created in the same statement, all with the same now(), and "the newest
+     * document" stops being a fact — the desk would open whichever came back
+     * first. */
+    const outs = (outputs || []).map((o) => ({
+      user_id: s.user.id, project_id: p.id, kind: o.kind, title: o.title, body: o.body,
+      ...(o.created_at ? { created_at: o.created_at } : {}),
+    }));
+    for (let i = 0; i < outs.length; i += 25) {
+      const { error: e } = await db.from(T.outputs).insert(outs.slice(i, i + 25));
+      if (e) throw e;
+    }
+    return p;
+  }
+
+  return {
+    listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject,
+    listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
+    fileLimit, uploadFile, fileUrl,
+    startRun, finishRun, listRuns,
+    listOutputs, addOutput, updateOutput, deleteOutput,
+    copyToMe,
+  };
+}
