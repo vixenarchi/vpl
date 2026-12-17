@@ -351,8 +351,34 @@ says 455 / 827 / 1112; these are the right ones). Ninth scan:
 | bugs | 121 | 113 |
 
 `vd/app.js` 87.6 → 81.3 %, `va/app.js` 52.0 → 39.3 %, `vc/app.js` 31.1 → 19.8 %;
-`desk.js` itself is 233 ncloc with no duplicated block. What is left there is the
+`desk.js` itself is 233 ncloc with no duplicated block. What was left there was the
 paper: `paintSpec`, `generate`, `paintOutput`.
+
+### Ninth cut: the paper
+
+Those three moved into `desk.js` as well (commit `0f324e5`). What is the app's
+own arrives as hooks: how the template picker is built (va's own rows, and a
+deleted row kept listed while a job still uses it), the meta line and the pile
+the model reads (vc counts rules and the proofs of the row on the desk), what a
+finished answer also writes (vc's verdict tally), who may press the button (va
+refuses anybody but the owner with a sentence), and what repaints beside the
+paper (va's drawing, vc's findings strip). Tenth scan:
+
+| | cut 8 | cut 9 |
+| --- | --- | --- |
+| ncloc | 28,138 | 27,970 |
+| duplicated lines | 2,728 (7.6 %) | 2,418 (6.7 %) |
+| cyclomatic complexity | 8,039 | 8,007 |
+| cognitive complexity | 5,855 | 5,835 |
+| bugs | 113 | 109 |
+| code smells | 55 | 55 |
+
+vd/app.js 454 → 336 lines (81.3 → 70.2 %), va 826 → 726 (39.3 → 32.0 %),
+vc 1,357 → 1,255 (19.8 → 14.8 %). On the board: `vd/index.html` 62.0 %,
+`vc/templates.js` 59.2 %, `va/index.html` 44.9 %, `api/functions/search.js`
+26.4 %, `vi/lib/db.js` 25.3 %; `vn` and `vf` still carry their own auth block;
+the Sonar security round (4 vulnerabilities, the bugs list, `tokens.css` line
+614's two U+FFFD) has not started.
 
 ## What to do next
 
