@@ -228,6 +228,34 @@ code smells 55; `api/functions/chat.js` 47.4 → 13.0 %, `vn/functions/api/chat.
 0 % (deleted). Apps stay independent: each is a folder and a deploy that
 reaches the shared door over HTTP with `proxy` in `config.local.js`.
 
+### Fifth cut: the job desk
+
+`packages/shell/jobdesk.js` now holds what `vd` and `va` copied from each
+other: `fmtSize`, `growBrief`, `binRowHTML`, `paintBin`, `paintJobBin`,
+`renderArtifacts`, `openArtifact`, `paintBusy`, `toggleBin`, `restoreInput`,
+`purgeInput`, `emptyBin`, `scrollBinIntoView`, `loadProjects`, `copyFromCode`,
+`openGuest`, `useFromDock`, `dockContext`, `currentOutput`, `fillPrintDoc`,
+`renderWelcome`, `showGate`, `wireApp` (commit `46c2375`). It keeps no state:
+`S`, `db`, the engine as a getter and the app's own hooks (`paintSpec`,
+`renderRail`, `openJob`, `mountShell`, `lastField`, `putInto`). Sixth scan:
+
+| | first pass | cut 3 | cut 4 | cut 5 |
+| --- | --- | --- | --- | --- |
+| ncloc | 30,462 | 29,079 | 28,921 | 28,699 |
+| duplicated lines | 7,017 (18.0 %) | 4,419 (11.9 %) | 4,255 (11.5 %) | 3,609 (9.8 %) |
+| cyclomatic complexity | 9,009 | 8,395 | 8,361 | 8,255 |
+| cognitive complexity | 6,404 | 6,092 | 6,067 | 5,993 |
+| code smells | 56 | 56 | 55 | 55 |
+
+`vd/app.js` 765 → 521 ncloc (92.7 → 87.0 % duplicated), `va/app.js` 1,069 →
+825 (62.1 → 52.0 %), `vc/app.js` 37.1 → 27.8 %. `jobdesk.js` itself reads
+22.4 % duplicated — against `vc`, which still has its own copy of the same
+functions with "check" wording and targets. Next: `vc` onto the desk (with the
+wording and `targets` as options), the HTML shells (`vd/index.html` 62.0 %,
+`va/index.html` 44.9 %), `vc/templates.js` 59.2 %, the two `vz` public-page
+functions (52.8 % / 50.7 %), and `vn`, `vf`, `vp` still carrying their own auth
+block.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

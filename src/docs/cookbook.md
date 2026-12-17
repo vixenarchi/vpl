@@ -41,7 +41,9 @@ and `deskKit({ prefix, select, title, template, targets })` (the job, its
 inputs, runs, outputs, bucket and `copyToMe`). The screen side is
 `src/packages/shell/ui.js` — `$`, `esc`, `toast`, `msg`, `applyTheme`,
 `debounce`, `lowerField`, `toAuthEmail`, `displayName`, `wireGate`, `wireAuth`,
-`wireAi`, `mountShareDialog`. It is staged into `vendor/db.js`
+`wireAi`, `mountShareDialog`. The job-desk screen is
+`src/packages/shell/jobdesk.js` — `jobDesk({ S, db, engine: () => engine, hooks })`
+returns the inputs pile, the bin, the guest page and the dock's context. It is staged into `vendor/db.js`
 like the rest of the shell; an app's `lib/db.js` imports from `../vendor/db.js`
 and keeps only what is its own (column lists, prefix, its own sections).
 
