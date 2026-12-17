@@ -30,7 +30,13 @@ await pg.fill('#proj-title', 'check funnel');
 await pg.press('#proj-title', 'Enter');
 await pg.waitForTimeout(500);
 
-const add = async (t) => { await pg.fill('#note-input', t); await pg.press('#note-input', 'Enter'); await pg.waitForTimeout(750); };
+let added = 0;
+const add = async (t) => {
+  await pg.fill('#note-input', t);
+  await pg.press('#note-input', 'Enter');
+  added++;
+  await pg.waitForFunction((k) => document.querySelectorAll('.note').length === k, added, { timeout: 10000 }).catch(() => {});
+};
 await add('alpha idea');
 await add('beta idea');
 await add('gamma idea');
@@ -85,7 +91,14 @@ await pg.waitForTimeout(500);
 
 // reload: does it all come back?
 await pg.reload({ waitUntil: 'networkidle' });
-await pg.waitForTimeout(1400);
+await pg.waitForFunction(
+  () => document.getElementById('proj-title')?.value === 'check funnel',
+  { timeout: 12000 },
+).catch(() => {});
+await pg.waitForFunction(
+  () => document.querySelectorAll('.note').length === 1,
+  { timeout: 8000 },
+).catch(() => {});
 ok((await pg.inputValue('#proj-title')) === 'check funnel', 'title survives reload');
 ok((await pg.locator('.note').count()) === 1, 'wall shows the chosen idea after reload: ' + await pg.locator('.note').count());
 ok((await pg.textContent('#band-exploration')) === '2', 'explored count survives reload');

@@ -109,7 +109,13 @@ const padBefore = await page.evaluate(() =>
     .querySelector('.tree-row').style.paddingLeft.replace(/[^0-9.]/g, '')));
 
 await page.keyboard.press('Alt+ArrowLeft');
-await page.waitForTimeout(1200);
+await page.waitForFunction((b) => {
+  const li = [...document.querySelectorAll('#list-items li')]
+    .find((l) => l.querySelector('.li-title')?.textContent === 'GRAND');
+  if (!li) return false;
+  const p = parseFloat((li.querySelector('.tree-row').style.paddingLeft || '').replace(/[^0-9.]/g, '') || '0');
+  return p < b;
+}, padBefore, { timeout: 10000 }).catch(() => {});
 const padAfter = await page.evaluate(() =>
   parseFloat([...document.querySelectorAll('#list-items li')]
     .find((li) => li.querySelector('.li-title').textContent === 'GRAND')
@@ -187,7 +193,10 @@ check('the note stretches across the width', box.w > box.win * 0.6,
   await page.waitForFunction(() => document.getElementById('title').value === 'FOLDER', { timeout: 10000 });
   await page.waitForTimeout(300);
   await page.click('#btn-del');
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => {
+    const t = [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent);
+    return !t.includes('FOLDER') && !t.includes('INNER');
+  }, { timeout: 10000 }).catch(() => {});
 
   const live = await page.evaluate(() =>
     [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent));
@@ -197,7 +206,10 @@ check('the note stretches across the width', box.w > box.win * 0.6,
 
   /* and the bin holds both, together */
   await page.click('#btn-bin');
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => {
+    const t = [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent);
+    return t.includes('FOLDER') && t.includes('INNER');
+  }, { timeout: 10000 }).catch(() => {});
   const inBin = await page.evaluate(() =>
     [...document.querySelectorAll('#list-items .li-title')].map((e) => e.textContent));
   check('and both are in the recycle bin', inBin.includes('FOLDER') && inBin.includes('INNER'),

@@ -214,7 +214,10 @@ try {
   const countBefore = await page.locator('#list-items li').count();
 
   await page.click('#btn-del');          // one click, no confirmation
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(
+    (n) => document.querySelectorAll('#list-items li').length === n - 1,
+    countBefore, { timeout: 10000 },
+  ).catch(() => {});
 
   const countAfter = await page.locator('#list-items li').count();
   check('delete removes the note from the list at once',
@@ -228,6 +231,10 @@ try {
       .length);
   check('no delete confirmation dialog', confirmDialogs === 0, `${confirmDialogs} confirm dialog(s)`);
 
+  await page.waitForFunction(
+    () => (document.getElementById('bin-count')?.textContent || '').trim() !== '',
+    { timeout: 10000 },
+  ).catch(() => {});
   const binCount = await page.textContent('#bin-count');
   check('the recycle bin shows a count', (binCount || '').trim() !== '',
     JSON.stringify(binCount));
@@ -252,13 +259,20 @@ try {
 
   /* open it from the bin and restore it */
   await page.locator('#list-items button').first().click();
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(
+    () => document.getElementById('title')?.readOnly === true,
+    { timeout: 10000 },
+  ).catch(() => {});
   check('a binned note is read-only', await page.evaluate(() =>
     [...document.querySelectorAll('.tab')].every((t) => t.disabled)
     && document.getElementById('title').readOnly));
 
   await page.click('#btn-del');          // in the bin, this means restore
-  await page.waitForTimeout(1600);
+  await page.waitForFunction(
+    (t) => (document.getElementById('bin-count')?.textContent || '').trim() === ''
+      && [...document.querySelectorAll('#list-items .li-title')].some((e) => e.textContent.trim() === t),
+    (titleBefore || '').trim(), { timeout: 10000 },
+  ).catch(() => {});
 
   /* Restoring leaves the bin and returns to the live list. */
   const liveAgain = await page.locator('#list-items .li-title').allTextContents();

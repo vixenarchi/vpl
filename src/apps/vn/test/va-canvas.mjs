@@ -176,7 +176,7 @@ ok(/x:\s*-?\d+/.test(afterReload.split('id: api')[1]?.slice(0, 240) || ''), 'and
 /* ── a document with no box list is not an error ──────────────────── */
 answer = BROKEN;
 await pg.click('#btn-generate');
-await pg.waitForTimeout(1800);
+await until(async () => (await pg.evaluate(() => document.querySelector('#out-body')?.value || '')) === BROKEN, 15000);
 ok(await pg.locator('#btn-draw').isHidden(), 'a document with no box list has no drawing button');
 ok(await pg.locator('#draw').isHidden(), 'and the canvas stays out of the way');
 

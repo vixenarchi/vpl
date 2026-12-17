@@ -142,15 +142,23 @@ await sp.fill('#pass', GUEST.pass);
 await sp.click('#btn-login');
 await sp.waitForSelector('#app:not([hidden])');
 await sp.waitForTimeout(1600);
-const rows = sp.locator('.proj-row .pick');
 let found = false;
-for (let i = 0; i < await rows.count(); i++) {
-  if ((await rows.nth(i).textContent()).includes(TITLE)) { await rows.nth(i).click(); found = true; break; }
-}
+await until(async () => {
+  const rows = sp.locator('.proj-row .pick');
+  for (let i = 0; i < await rows.count(); i++) {
+    if ((await rows.nth(i).textContent()).includes(TITLE)) {
+      await rows.nth(i).click();
+      found = true;
+      return true;
+    }
+  }
+  return false;
+}, 20000);
 ok(found, 'the shared document is in the guest rail');
-await sp.waitForTimeout(1200);
-ok((await sp.evaluate(() => document.body.dataset.role)) === 'edit', 'the grant says: may write');
-ok((await sp.textContent('#proj-meta')).includes('you may write, not decide'), 'the sheet says what that means');
+ok(await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 15000),
+  'the grant says: may write');
+ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 15000),
+  'the sheet says what that means');
 
 // text is theirs
 await sp.fill('#req-add', 'The guest shall be allowed to add a sentence.');
