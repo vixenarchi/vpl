@@ -38,7 +38,10 @@ old look and every suite judges the old look and passes.
 The suite's data layer is `src/packages/shell/db.js` — `client`, `pages`, the
 whole auth block, `setAccount`, `sharesKit({ table, readRpc, roleRpc, empty })`
 and `deskKit({ prefix, select, title, template, targets })` (the job, its
-inputs, runs, outputs, bucket and `copyToMe`). It is staged into `vendor/db.js`
+inputs, runs, outputs, bucket and `copyToMe`). The screen side is
+`src/packages/shell/ui.js` — `$`, `esc`, `toast`, `msg`, `applyTheme`,
+`debounce`, `lowerField`, `toAuthEmail`, `displayName`, `wireGate`, `wireAuth`,
+`wireAi`, `mountShareDialog`. It is staged into `vendor/db.js`
 like the rest of the shell; an app's `lib/db.js` imports from `../vendor/db.js`
 and keeps only what is its own (column lists, prefix, its own sections).
 

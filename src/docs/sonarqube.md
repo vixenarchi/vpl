@@ -195,6 +195,28 @@ The top of the list is now the screens, not the data: `vd/app.js` 95.9 %,
 37.3 %). Those are the next cuts — `wireAuth`, `wireAi`, the share sheet and
 `renderArtifacts` in the shell's UI, the door's chat function in one place.
 
+### Third cut: the screen helpers
+
+`packages/shell/ui.js` now holds `$`, `esc`, `toast`, `msg`, `applyTheme`,
+`debounce`, `lowerField`, `toAuthEmail`, `displayName`, `wireGate`, `wireAuth`,
+`wireAi` and `mountShareDialog` — the parts `vd`, `vc` and `va` each copied
+(commit `18c472d`). Fourth scan:
+
+| | first pass | cut 1 | cut 2 | cut 3 |
+| --- | --- | --- | --- | --- |
+| ncloc | 30,462 | 29,892 | 29,408 | 29,079 |
+| duplicated lines | 7,017 (18.0 %) | 5,876 (15.4 %) | 5,035 (13.4 %) | 4,419 (11.9 %) |
+| cyclomatic complexity | 9,009 | 8,747 | 8,530 | 8,395 |
+| cognitive complexity | 6,404 | 6,265 | 6,184 | 6,092 |
+| bugs / vulnerabilities / smells | 120 / 4 / 56 | same | same | same |
+
+`vd/app.js` 95.9 → 92.7 %, `va/app.js` 65.9 → 62.1 %, `vc/app.js` 44.5 → 37.1 %.
+The largest remaining copies are the desk screen itself in `vd` and `va`:
+`renderArtifacts` (281 lines in the report), `openGuest`, `paintBin`,
+`openArtifact`, `dockContext`, `paintJobBin`, `binRowHTML` (vd/vc/va),
+`loadProjects`, `useFromDock`, `copyFromCode`; then the two `chat.js` copies and
+the HTML shells (`vd/index.html` 62.0 %, `va/index.html` 44.9 %).
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
