@@ -1,0 +1,155 @@
+# SonarQube: the first pass
+
+Run on 17 December 2026 against SonarQube Server 26.12.0.136340 on the other
+laptop (`http://192.168.178.23:9000`), project key **`vpl`** (private; the
+existing `eva-g` project was not touched). Scanner:
+`sonar-scanner-cli 7.1.0.4889` in `~/tools/`; the analysis token lives in
+`~/.config/vpl/sonar-token`, outside the repo.
+
+```
+~/tools/sonar-scanner-7.1.0.4889-linux-x64/bin/sonar-scanner \
+  -Dsonar.projectKey=vpl -Dsonar.projectName=vpl \
+  -Dsonar.host.url=http://192.168.178.23:9000 \
+  -Dsonar.token="$(cat ~/.config/vpl/sonar-token)" \
+  -Dsonar.sources=src -Dsonar.tests=src/apps/vn/test,src/agent/test \
+  -Dsonar.exclusions="**/node_modules/**,**/vendor/**,**/.temp/**,**/var/**,**/test/**" \
+  -Dsonar.test.exclusions="**/node_modules/**" \
+  -Dsonar.sourceEncoding=UTF-8
+```
+
+Analysis took 34 s and indexed 386 files; **113** were measured as source
+(the rest are test suites, SQL, markdown, shell and staged copies). The
+default profiles on that server are "Sonar way core" (js, css, web, py,
+docker, xml) and "Sonar way comprehensive" (json).
+
+## What it measured
+
+| metric | value |
+| --- | --- |
+| ncloc | 30,462 |
+| files | 113 |
+| functions | 2,983 |
+| cyclomatic complexity | 9,009 |
+| cognitive complexity | 6,404 |
+| bugs | 120 (1 blocker, 5 critical, 114 major) |
+| vulnerabilities | 4 (1 critical, 3 minor) |
+| code smells | 56 (53 major, 3 minor) |
+| security hotspots | 0 |
+| duplicated lines | 18.0 % |
+| technical debt | 991 min (16 h 31 min) |
+| maintainability | A (1.0) |
+| reliability | E (5.0) |
+| security | D (4.0) |
+| coverage | none — no lcov is produced; the tests are Playwright end-to-end |
+
+**The quality gate says OK and that is not a verdict.** The project uses
+"Sonar way", whose conditions are all on *new code* (`new_violations > 0`,
+`new_coverage < 80`, `new_duplication > 3`, …). On a first analysis there is no
+new-code baseline, so `project_status` returns no conditions at all. Starting
+with the second scan the gate will compare against this one.
+
+## The four vulnerabilities
+
+| severity | rule | where | what it says | reading |
+| --- | --- | --- | --- | --- |
+| CRITICAL | docker:S6470 | `src/agent/Dockerfile:27` | `COPY --chown=node:node . /agent` — a recursive copy can carry secrets into the image | `.dockerignore` already excludes `jobs`, `var`, `*.env`, `node_modules`, `test`, `.git`; either accept this in SonarQube with that reason or replace the copy with an explicit file list |
+| MINOR | javascript:S4036 | `src/tools/mail.mjs:115` | `spawnSync('python3', …)` inherits the caller's `PATH` | give the child a fixed `env`; more important, the same call puts `ACCOUNT` and `PASS` into the `python3 -c` argument string, which is visible in `ps` — send them on stdin |
+| MINOR | javascript:S4036 | `src/agent/worker.mjs:234` | `spawn('pi', …)` — `PATH` comes from `process.env` | `childEnv()` already allow-lists with `ENV_KEEP`; set `PATH` to fixed directories there |
+| MINOR | python:S5332 | `src/serve.py:345` | prints `http://…` | it is the development server on localhost, plain HTTP by design; ignore or accept |
+
+## Bugs worth reading
+
+| severity | rule | where | what |
+| --- | --- | --- | --- |
+| CRITICAL | javascript:S2871 ×4 | `src/packages/shell/api.js:42`, `src/apps/vn/app.js:2301`, `src/agent/worker.mjs:496`, `src/packages/shell/ai.js:247` | `sort()` without a comparator sorts by code unit, not for people; use `localeCompare` |
+| CRITICAL | javascript:S930 | `src/apps/vf/app.js:305` | `openNode(id, { fromRoute: true })` while `openNode(id)` takes one parameter — and `fromRoute` is read nowhere. A dead option, not a crash: use it or drop it |
+| BLOCKER | javascript:S2189 | `src/agent/worker.mjs:531` | `while (!stopping)`; `stopping` is only set from SIGINT/SIGTERM handlers. The callbacks are invisible to the rule — a false positive; say so in a comment |
+| MAJOR | javascript:S3923 | `src/apps/vr/app.js:1774` | `field === 'pos' \|\| field === 'ref' ? 1 : 1` — both branches are 1; the condition does nothing |
+| MAJOR | javascript:S7727 | `src/apps/vc/app.js:601` | `S.targets.map(targetRow)` passes index and array as extra arguments to the callback; wrap it |
+| MAJOR | css:S4656 ×2 | `src/apps/vf/style.css:363`, `src/apps/vn/style.css:340` | `overflow-x: auto` written twice in one rule |
+
+## The bulk: three rules are most of the list
+
+**73 × javascript:S9383 — a promise neither awaited nor caught.** `vn/app.js`
+25, `vr/app.js` 9, `vc/app.js` 8, `vi/app.js` 8, `vf/app.js` 6, `va/app.js` 4,
+`vd/app.js` 4, `vz/app.js` 2, `settings.js` 2, and singles. They are
+fire-and-forget calls such as `loadTrash()`, `paintList()`'s async siblings and
+event handlers. Nothing crashes today, but a rejection becomes an unhandled
+promise instead of the message the person should see. A decision per call site:
+`await`, `.catch`, or `void`.
+
+**47 × javascript:S8786 — a regular expression with super-linear
+backtracking.** `va/lib/boxes.js` 7, `www/lib/md.js` 6, `vn/lib/editor.js` 4,
+`skills/*` 5, `agent/lib/boxes.mjs` 3, `tools/bundle.mjs` 2, `vpl-app.mjs` 2,
+`api/functions/fetch.js` 2, `vr/app.js` 2, `ai.js` 2, `vn/app.js` 2,
+`markdown.js` 2, and singles. These parse text people paste. A backtracking
+expression is a hang, and this suite has already hung once in the markdown
+parser (CRLF). The ones that touch notes, shared notes, articles or fetched
+pages are worth rewriting; the rest can be marked.
+
+**37 × Web:InputWithoutLabelCheck — an input with no label.** `va/index.html`
+8, `vc/index.html` 7, `vi/index.html` 6, `vd/index.html` 5, `vr/index.html` 5,
+`vz/index.html` 4, `vf/index.html` 1, `vn/index.html` 1. Accessibility; some
+carry a placeholder or an `aria-label`, which is not a label for this rule.
+
+The rest: 3 × empty headings that JavaScript fills later (`vf`, `vn`,
+`www/read.html`), 3 × `isNaN`/`parseFloat` instead of `Number.isNaN` /
+`Number.parseFloat`, 2 × assignment to a loop counter in the markdown parsers
+(`www/lib/md.js:81`, `vn/lib/markdown.js:46`), 1 × python S8786
+(`src/serve.py:64`, the HTML-to-text regexes).
+
+## Duplication: the family is a copy
+
+18 % of the measured lines are duplicates, and it is the same five libraries
+and apps almost line for line:
+
+| file | duplicated |
+| --- | --- |
+| `src/apps/vd/lib/db.js` | 98.3 % |
+| `src/apps/vd/app.js` | 95.9 % |
+| `src/apps/va/lib/db.js` | 82.4 % |
+| `src/apps/vc/lib/db.js` | 70.5 % |
+| `src/apps/vz/lib/db.js` | 66.7 % |
+| `src/apps/vi/lib/db.js` | 66.7 % |
+| `src/apps/va/app.js` | 65.9 % |
+| `src/apps/vd/index.html` | 62.0 % |
+| `src/apps/vc/templates.js` | 59.2 % |
+| `src/apps/vz/functions/p/[code].js` | 47–53 % |
+
+That is the shape of the suite: each app is one folder that ships alone, and
+only the shell is shared (`src/packages/shell`, staged into `vendor/` by
+`./stage`). The price is that a fix in `vd/lib/db.js` has to be made in five
+files.
+
+## What SonarQube did not see
+
+- **The 98 SQL migrations** and the 28 shell scripts: there is no SQL
+  language plugin for PostgreSQL here, so the RLS policies — the part that
+  actually guards the data — are not in this report. The 89-group gate is what
+  holds those.
+- The staged `vendor/` copies, `node_modules`, `src/supabase/.temp` and
+  `src/agent/var` (exclusions above).
+- Test suites were indexed as tests (`src/apps/vn/test`, `src/agent/test`)
+  and reported no issues.
+
+One thing in passing: `src/packages/shell/tokens.css` line 614 has two U+FFFD
+replacement characters where a box-drawing run should be, and the scanner
+warned about that file. A one-line fix.
+
+Top files by issue count: `vn/app.js` 29, `vr/app.js` 12, `vc/app.js` 9,
+`vi/app.js` 9, `va/index.html` 8, `vf/app.js` 7, `www/lib/md.js` 7,
+`vc/index.html` 7, `va/lib/boxes.js` 7.
+
+## What to do next
+
+1. The Dockerfile copy: narrow it or accept it in SonarQube with the
+   `.dockerignore` reason written down.
+2. `PATH` for the two `spawn` calls; and move the mail account and password
+   out of the `python3 -c` argument string into stdin.
+3. The backtracking expressions that parse other people's text
+   (`editor.js`, `md.js`, `boxes.js`, `fetch.js`) — a hang is a denial of
+   service in a tab.
+4. `openNode`'s dead `fromRoute` argument, the always-1 ternary in `vr`, and
+   the duplicate CSS property.
+5. Not fixable by SonarQube: SQL and RLS stay with the gate. The next scan
+   will judge *new code* only, which is the point of the gate.
