@@ -12,6 +12,7 @@ import {
   $, esc, toast, msg, applyTheme, debounce, lowerField, toAuthEmail, displayName,
   wireGate, wireAuth, wireAi, mountShareDialog,
 } from '../vendor/ui.js';
+import { jobDesk } from '../vendor/jobdesk.js';
 import * as who from './vendor/who.js';
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
@@ -25,7 +26,6 @@ const lastField = (...a) => dockMod?.lastField(...a) ?? null;
 const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 import { mountRail } from './vendor/rail.js';
 import { TEMPLATES, DEFAULT_TEMPLATE, templateById, nounsFor } from './templates.js';
-import { plainAuthError, guestLine } from './vendor/words.js';
 
 /* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
 /* settings dialog and the engine are not needed to show a sign-in screen. */
@@ -64,6 +64,28 @@ const S = {
   lastMs: 0,
 };
 
+/* ── the desk: inputs, the bin, the guest page (vendor/jobdesk.js) ───
+ * vc is the same desk with two piles: how the piles are drawn (renderArtifacts,
+ * openArtifact) stays here; the bin, the jobs list, the guest page and the
+ * dock's context come from the shell module, with "check" wording and the
+ * batch of targets switched on. */
+const {
+  fmtSize, growBrief, binRowHTML, paintBin, paintJobBin, paintBusy, toggleBin,
+  restoreInput, purgeInput, emptyBin, scrollBinIntoView, loadProjects, copyFromCode,
+  openGuest, useFromDock, dockContext, currentOutput, fillPrintDoc, renderWelcome,
+  showGate, wireApp,
+} = jobDesk({
+  S, db,
+  engine: () => engine,
+  thing: 'check',
+  targets: true,
+  inputWord: 'thing',
+  intro: 'vpl · vc, a compliance desk: standards and evidence in, a report '
+    + 'out that says PASS, FAIL or UNKNOWN for each line.',
+  noJob: 'No job is open.',
+  hooks: { paintSpec, renderRail, openJob, mountShell, lastField, putInto, renderArtifacts, openArtifact },
+});
+
 /* ── window dressing ──────────────────────────────────────────────── */
 
 /* ── boot ─────────────────────────────────────────────────────────── */
@@ -81,12 +103,6 @@ async function boot() {
   S.session = await db.session().catch(() => null);
   if (!S.session) { showGate(); return; }
   await enterApp();
-}
-
-function showGate() {
-  $('#gate').hidden = false;
-  $('#app').hidden = true;
-  $('#email').focus();
 }
 
 async function enterApp() {
@@ -119,16 +135,6 @@ async function enterApp() {
 }
 
 /* ── the rail ─────────────────────────────────────────────────────── */
-async function loadProjects() {
-  S.projects = await db.listProjects({ bin: S.jobBin });
-  /* the count on the switch is how a person knows there is a way back, so it is
-   * read whether the bin is open or not — one small query, and only when shut */
-  S.jobsBinned = S.jobBin
-    ? S.projects.length
-    : await db.listProjects({ bin: true }).then((r) => r.length).catch(() => S.jobsBinned || 0);
-  renderRail();
-  paintJobBin();
-}
 
 function renderRail() {
   const list = $('#proj-list');
@@ -217,21 +223,6 @@ $('#proj-list').addEventListener('click', async (e) => {
 });
 
 /* The bin in the rail: a switch, a count, a sentence. */
-function paintJobBin() {
-  const btn = $('#btn-job-bin');
-  if (!btn) return;
-  const n = S.jobsBinned || 0;
-  btn.setAttribute('aria-pressed', String(S.jobBin));
-  btn.classList.toggle('on', S.jobBin);
-  btn.title = S.jobBin ? 'back to the checks' : 'the recycle bin of checks (' + n + ')';
-  $('#job-bin-count').textContent = n ? String(n) : '';
-  $('#job-bin-banner').hidden = !S.jobBin;
-  $('#job-bin-note').textContent = S.jobBin
-    ? (n ? `${n} check${n === 1 ? '' : 's'} binned — restore one, or delete it for good`
-         : 'nothing in it — a deleted check waits here')
-    : '';
-  $('#proj-list').classList.toggle('bin-mode', S.jobBin);
-}
 
 $('#btn-job-bin').onclick = async () => {
   S.jobBin = !S.jobBin;
@@ -254,10 +245,6 @@ $('#btn-projects').onclick = () => {
 };
 
 /* ── a job on the desk ────────────────────────────────────────────── */
-function renderWelcome() {
-  $('#spec').hidden = true;
-  $('#welcome').hidden = false;
-}
 
 let _loadSeq = 0;
 
@@ -382,11 +369,6 @@ function evRows() {
   return S.target ? S.tArtifacts : S.artifacts.filter((a) => a.kind !== 'standard');
 }
 
-function growBrief(el) {
-  el.style.height = 'auto';
-  el.style.height = Math.max(24, el.scrollHeight) + 'px';
-}
-
 /* title and brief save themselves; a job with no name is a job you lose */
 const saveProject = debounce(async () => {
   if (!S.project || S.role !== 'owner') return;
@@ -420,41 +402,6 @@ $('#template').addEventListener('change', async () => {
  * Four signals, none of them colour alone: the banner names the place and
  * counts it, each list is tinted with a mark strip, the button under the lists
  * is filled, and every row says *restore* instead of the usual tools. */
-function paintBin() {
-  const n = S.bin.length + S.targetBin.length;
-  const btn = $('#btn-bin');
-  /* the switch is a chip in the rail now, so it has no room for a sentence: the
-   * number and the filled state carry it, the title says the words, and the
-   * banner inside the list names the place once you are in it */
-  btn.hidden = !S.project;
-  btn.classList.toggle('on', S.binMode);
-  btn.setAttribute('aria-pressed', String(S.binMode));
-  btn.title = S.binMode ? 'close the recycle bin and go back to the inputs'
-    : n ? `the recycle bin of inputs (${n})` : 'the recycle bin of inputs is empty';
-  btn.setAttribute('aria-label', btn.title);
-  $('#bin-count').textContent = n ? String(n) : '';
-  $('#bin-banner').hidden = !S.binMode;
-  $('#bin-banner-note').textContent = n
-    ? `${n} thing${n === 1 ? '' : 's'} in the bin — restore one, or delete it for good`
-    : 'nothing in it — a removed input waits here';
-  $('#btn-bin-empty').hidden = !S.binMode || !n;
-}
-
-function binRowHTML(a) {
-  const n = engine.countWords(a.text);
-  const line = a.file_name
-    ? `${a.file_name} · ${fmtSize(a.file_size)}`
-    : n ? `${n.toLocaleString()} words` : 'no text';
-  return `<li class="art in-bin" data-id="${a.id}">
-      <span class="kind">${esc(a.kind)}</span>
-      <span class="what"><span class="name">${esc(a.title || 'untitled input')}</span>
-        <span class="line">${esc(line)}</span></span>
-      <span class="tools">
-        <button class="row-restore" type="button" data-back title="put it back">restore</button>
-        <button class="del" type="button" data-purge title="delete it for good">✕</button>
-      </span>
-    </li>`;
-}
 
 /* ── the batch ─────────────────────────────────────────────────────── */
 /* Fifty offers, or one job ad and a pile of CVs. One row is one check: its own
@@ -715,65 +662,6 @@ async function runBatch(only = null) {
 /* Opening the bin from halfway down a long list used to show a tinted list and
  * nothing else: the banner that names the place was above the fold. The place
  * announces itself when you enter it. */
-function scrollBinIntoView() {
-  requestAnimationFrame(() => {
-    const b = document.querySelector('.bin-banner');
-    if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  });
-}
-async function toggleBin() {
-  if (!S.project) return;
-  S.binMode = !S.binMode;
-  if (S.binMode) {
-    try { S.bin = await db.listArtifacts(S.project.id, { bin: true }); } catch { S.bin = []; }
-    try { S.targetBin = await db.listTargets(S.project.id, { bin: true }); } catch { S.targetBin = []; }
-  }
-  renderArtifacts();
-  paintBin();
-  if (S.binMode) scrollBinIntoView();
-}
-
-async function restoreInput(a) {
-  try {
-    await db.restoreArtifact(a.id);
-    S.bin = S.bin.filter((x) => x.id !== a.id);
-    S.artifacts = [...S.artifacts, { ...a, deleted_at: null }];
-    if (a.target_id && S.target === a.target_id) {
-      S.tArtifacts = [...S.tArtifacts, { ...a, deleted_at: null }];
-    }
-    renderArtifacts();
-    paintSpec();
-    toast('“' + (a.title || 'the input') + '” is back');
-  } catch (err) { toast('could not restore it: ' + err.message); }
-}
-
-async function purgeInput(a) {
-  try {
-    await db.deleteArtifact(a.id);
-    S.bin = S.bin.filter((x) => x.id !== a.id);
-    renderArtifacts();
-  } catch (err) { toast('could not delete it: ' + err.message); }
-}
-
-async function emptyBin() {
-  if (!S.bin.length && !S.targetBin.length) return;
-  const n = S.bin.length + S.targetBin.length;
-  try {
-    for (const t of S.targetBin) await db.deleteTarget(t.id);
-    await db.emptyBin(S.project.id);
-    S.bin = [];
-    S.targetBin = [];
-    renderArtifacts();
-    toast(`${n} ${n === 1 ? 'thing' : 'things'} deleted for good`);
-  } catch (err) { toast(err.message); }
-}
-
-function fmtSize(n) {
-  if (!n) return '';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} kB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
 
 function artRow(a) {
   const li = document.createElement('li');
@@ -1359,9 +1247,6 @@ $('#lib-list').addEventListener('click', async (e) => {
 });
 
 /* ── the output on the desk ───────────────────────────────────────── */
-function currentOutput() {
-  return S.outputs.find((o) => o.id === S.current) || S.outputs[0] || null;
-}
 
 const VERDICT = /^-\s*(PASS|FAIL|UNKNOWN)\b/i;
 
@@ -1463,10 +1348,7 @@ $('#btn-print').onclick = () => {
 /* Ctrl+P is the other way to print, and it used to print a blank page: the
  * `.print-doc` sheet is what the print CSS shows, and it was only ever filled by
  * the button. The work is the same either way — the whole document, once. */
-function fillPrintDoc() {
-  const o = currentOutput();
-  $('#print-doc').textContent = `${S.project?.title || ''}\n\n${o?.body || ''}`;
-}
+
 window.addEventListener('beforeprint', fillPrintDoc);
 
 /* ── generate ─────────────────────────────────────────────────────── */
@@ -1526,21 +1408,6 @@ $('#ev-who').addEventListener('click', (e) => {
 $('#notes').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
 });
-
-function paintBusy(on, t0 = 0) {
-  S.busy = on;
-  $('#btn-generate').disabled = on;
-  $('#btn-run-all').disabled = on || S.role === 'view' || !S.targets.length;
-  $('#btn-generate').textContent = on ? 'thinking…' : 'generate';
-  clearInterval(paintBusy._t);
-  if (!on) return;
-  const tick = () => {
-    const s = Math.round((Date.now() - t0) / 1000);
-    msg('#gen-msg', `thinking — ${s}s. a long tender takes a minute.`, 'busy');
-  };
-  tick();
-  paintBusy._t = setInterval(tick, 1000);
-}
 
 async function generate() {
   if (S.busy || !S.project) return;
@@ -1637,41 +1504,6 @@ async function openAi() { await AI?.open(); }
 mountShareDialog({ db, project: () => S.project });
 
 /* ── a guest reads ────────────────────────────────────────────────── */
-async function openGuest(code) {
-  /* a guest reads a shared thing: the dock and the model come with the shell */
-  await mountShell().catch(() => {});
-  S.guest = 'share';
-  S.session = await db.session().catch(() => null);
-  const data = await db.readShare(code).catch(() => null);
-  $('#gate').hidden = true;
-  $('#app').hidden = false;
-  if (!data) {
-    document.body.dataset.guest = '1';
-    $('#spec').hidden = false;
-    $('#welcome').hidden = true;
-    $('#proj-title').value = 'that link does not open anything';
-    $('#proj-title').readOnly = true;
-    $('#brief').value = 'the link may have been revoked, or the job deleted.';
-    return;
-  }
-  S.project = data.project;
-  S.artifacts = data.artifacts || [];
-  S.outputs = data.outputs || [];
-  S.role = 'view';
-  S.current = S.outputs[0]?.id || null;
-  document.body.dataset.guest = '1';
-  document.body.dataset.role = 'view';
-  $('#who').textContent = S.session ? displayName(S.session) : 'a guest';
-  who.chip($('#who'));
-  $('#welcome').hidden = true;
-  $('#spec').hidden = false;
-  $('#btn-share').hidden = true;
-  $('#guest-banner').hidden = false;
-  $('#guest-banner').textContent = guestLine({ thing: 'check', signedIn: !!S.session });
-  $('#btn-own').hidden = false;
-  $('#btn-own').textContent = 'copy to mine';
-  paintSpec();
-}
 
 $('#btn-own').onclick = async () => {
   const code = new URLSearchParams(location.search).get('s');
@@ -1691,15 +1523,6 @@ $('#btn-own').onclick = async () => {
   } catch (err) { toast(err.message); }
 };
 
-async function copyFromCode(code) {
-  const data = await db.readShare(code).catch(() => null);
-  if (!data) return toast('that link no longer opens anything');
-  const p = await db.copyToMe(data.project, data.artifacts || [], data.outputs || []);
-  toast('the shared job is now a copy in your list');
-  await loadProjects();
-  await openJob(p.id);
-}
-
 /* ── keys a person reaches for ────────────────────────────────────── */
 window.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
@@ -1709,13 +1532,6 @@ window.addEventListener('keydown', (e) => {
     $('#btn-new').click();
   }
 });
-
-function wireApp() {
-  $('#btn-out').onclick = async () => {
-    await db.signOut();
-    location.reload();
-  };
-}
 
 boot().catch((err) => {
   console.error(err);
@@ -1729,32 +1545,6 @@ boot().catch((err) => {
  * person says so. */
 /* The document on the desk is the context; the desk's own body field is where
  * an answer goes, through the same autosave as typing. */
-function dockContext() {
-  const o = currentOutput();
-  const parts = [];
-  parts.push('vpl · vc, a compliance desk: standards and evidence in, a report '
-    + 'out that says PASS, FAIL or UNKNOWN for each line.');
-  parts.push(S.project
-    ? 'Job: ' + (S.project.title || S.project.name || 'untitled')
-    : 'No job is open.');
-  if (o) parts.push(`The document on the desk (${o.kind || 'doc'}):\n` + (o.body || ''));
-  else {
-    const brief = document.getElementById('brief');
-    if (brief && brief.value.trim()) parts.push('The brief:\n' + brief.value.trim());
-  }
-  const field = lastField();
-  const sel = field && field.selectionEnd > field.selectionStart
-    ? field.value.slice(field.selectionStart, field.selectionEnd) : '';
-  return { text: parts.join('\n\n'), selection: sel };
-}
-
-function useFromDock(text) {
-  if (S.role === 'view') return 'this job is read-only for you';
-  const body = document.getElementById('out-body');
-  const field = (body && !body.hidden && S.current) ? body : lastField();
-  if (!field) return 'open a document first — there is nothing to write into';
-  return putInto(field, text, null) ? '' : 'that field will not take it';
-}
 
 async function mountShell() {
   if (shellMounted) return;

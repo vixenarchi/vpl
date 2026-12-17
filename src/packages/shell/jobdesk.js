@@ -11,7 +11,17 @@ import { $, esc, msg, toast, displayName } from './ui.js';
 import * as who from './who.js';
 import { guestLine } from './words.js';
 
-export function jobDesk({ S, db, engine: getEngine, hooks }) {
+export function jobDesk({
+  S, db, engine: getEngine,
+  /* what this app calls the thing on the desk ("job" in vd and va, "check" in
+   * vc), what it calls a row of the pile, and whether it carries vc's batch of
+   * targets beside its inputs */
+  thing = 'job', targets = false, inputWord = 'input',
+  /* vc opens the dock's context with a line of its own, and says when no job
+   * is open rather than leaving the line out */
+  intro = '', noJob = '',
+  hooks = {},
+}) {
   /* the engine arrives with the dock; the desk is drawn before and after it */
   const ew = (s) => getEngine().countWords(s);
 
@@ -46,7 +56,7 @@ function binRowHTML(a) {
 }
 
 function paintBin() {
-  const n = S.bin.length;
+  const n = S.bin.length + (targets ? S.targetBin.length : 0);
   const btn = $('#btn-bin');
   /* a chip in the rail, so it carries a word and a number and not a sentence:
    * the banner inside the list names the place once you are in it */
@@ -59,7 +69,7 @@ function paintBin() {
   $('#bin-count').textContent = n ? String(n) : '';
   $('#bin-banner').hidden = !S.binMode;
   $('#bin-banner-note').textContent = n
-    ? `${n} input${n === 1 ? '' : 's'} in the bin — restore one, or delete it for good`
+    ? `${n} ${inputWord}${n === 1 ? '' : 's'} in the bin — restore one, or delete it for good`
     : 'nothing in it — a removed input waits here';
   $('#btn-bin-empty').hidden = !S.binMode || !n;
 }
@@ -70,17 +80,19 @@ function paintJobBin() {
   const n = S.jobsBinned || 0;
   btn.setAttribute('aria-pressed', String(S.jobBin));
   btn.classList.toggle('on', S.jobBin);
-  btn.title = S.jobBin ? 'back to the jobs' : 'the recycle bin of jobs (' + n + ')';
+  btn.title = S.jobBin ? `back to the ${thing}s` : `the recycle bin of ${thing}s (` + n + ')';
   $('#job-bin-count').textContent = n ? String(n) : '';
   $('#job-bin-banner').hidden = !S.jobBin;
   $('#job-bin-note').textContent = S.jobBin
-    ? (n ? `${n} job${n === 1 ? '' : 's'} binned — restore one, or delete it for good`
-         : 'nothing in it — a deleted job waits here')
+    ? (n ? `${n} ${thing}${n === 1 ? '' : 's'} binned — restore one, or delete it for good`
+         : `nothing in it — a deleted ${thing} waits here`)
     : '';
   $('#proj-list').classList.toggle('bin-mode', S.jobBin);
 }
 
-function renderArtifacts() {
+/* vc draws two piles (standards and evidence) and keeps that drawing to
+ * itself; the rest of the desk calls whichever one is in force */
+const renderArtifacts = hooks.renderArtifacts || function () {
   const list = $('#artifacts');
   list.innerHTML = '';
   list.classList.toggle('bin-mode', S.binMode);
@@ -112,9 +124,9 @@ function renderArtifacts() {
   $('#art-none').textContent = 'nothing to read yet. paste a text or bring a file.';
   $('#art-count').textContent = S.artifacts.length ? `${S.artifacts.length}` : '';
   paintBin();
-}
+};
 
-function openArtifact(a) {
+const openArtifact = hooks.openArtifact || function (a) {
   S.artDraft = a ? { ...a } : { kind: 'text', title: '', text: '' };
   $('#art-head').textContent = a ? 'input' : 'a new input';
   $('#art-title').value = S.artDraft.title || '';
@@ -129,11 +141,12 @@ function openArtifact(a) {
   msg('#art-dlg-msg', '');
   $('#art-dialog').showModal();
   setTimeout(() => (a ? $('#art-text') : $('#art-title')).focus(), 60);
-}
+};
 
 function paintBusy(on, t0 = 0) {
   S.busy = on;
   $('#btn-generate').disabled = on;
+  if (targets) $('#btn-run-all').disabled = on || S.role === 'view' || !S.targets.length;
   $('#btn-generate').textContent = on ? 'thinking…' : 'generate';
   clearInterval(paintBusy._t);
   if (!on) return;
@@ -150,6 +163,9 @@ async function toggleBin() {
   S.binMode = !S.binMode;
   if (S.binMode) {
     try { S.bin = await db.listArtifacts(S.project.id, { bin: true }); } catch { S.bin = []; }
+    if (targets) {
+      try { S.targetBin = await db.listTargets(S.project.id, { bin: true }); } catch { S.targetBin = []; }
+    }
   }
   renderArtifacts();
   paintBin();
@@ -161,6 +177,9 @@ async function restoreInput(a) {
     await db.restoreArtifact(a.id);
     S.bin = S.bin.filter((x) => x.id !== a.id);
     S.artifacts = [...S.artifacts, { ...a, deleted_at: null }];
+    if (targets && a.target_id && S.target === a.target_id) {
+      S.tArtifacts = [...S.tArtifacts, { ...a, deleted_at: null }];
+    }
     renderArtifacts();
     hooks.paintSpec();
     toast('“' + (a.title || 'the input') + '” is back');
@@ -176,13 +195,15 @@ async function purgeInput(a) {
 }
 
 async function emptyBin() {
-  if (!S.bin.length) return;
-  const n = S.bin.length;
+  if (!S.bin.length && !(targets && S.targetBin.length)) return;
+  const n = S.bin.length + (targets ? S.targetBin.length : 0);
   try {
+    if (targets) for (const t of S.targetBin) await db.deleteTarget(t.id);
     await db.emptyBin(S.project.id);
     S.bin = [];
+    if (targets) S.targetBin = [];
     renderArtifacts();
-    toast(`${n} input${n === 1 ? '' : 's'} deleted for good`);
+    toast(`${n} ${inputWord}${n === 1 ? '' : 's'} deleted for good`);
   } catch (err) { toast(err.message); }
 }
 
@@ -243,7 +264,7 @@ async function openGuest(code) {
   $('#spec').hidden = false;
   $('#btn-share').hidden = true;
   $('#guest-banner').hidden = false;
-  $('#guest-banner').textContent = guestLine({ thing: 'job', signedIn: !!S.session });
+  $('#guest-banner').textContent = guestLine({ thing, signedIn: !!S.session });
   $('#btn-own').hidden = false;
   $('#btn-own').textContent = 'copy to mine';
   hooks.paintSpec();
@@ -260,8 +281,10 @@ function useFromDock(text) {
 function dockContext() {
   const o = currentOutput();
   const parts = [];
+  if (intro) parts.push(intro);
   if (S.project) parts.push('Job: ' + (S.project.title || S.project.name || 'untitled'));
-  if (o) parts.push('The document on the desk' + (o.kind ? ` ({o.kind})` : '') + ':\n' + (o.body || ''));
+  else if (noJob) parts.push(noJob);
+  if (o) parts.push('The document on the desk' + (o.kind ? ` (${o.kind})` : '') + ':\n' + (o.body || ''));
   else {
     const brief = document.getElementById('brief');
     if (brief && brief.value.trim()) parts.push('The brief:\n' + brief.value.trim());
