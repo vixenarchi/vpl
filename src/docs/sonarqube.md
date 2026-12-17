@@ -282,6 +282,43 @@ each is a real difference, to be folded in one at a time. Left on the board:
 `va/app.js` 52.0 %, `va/index.html` 44.9 %, `vc/app.js` 27.8 %,
 `api/functions/search.js` 26.4 %, `vi/lib/db.js` 25.3 %.
 
+### Seventh cut: vc onto the desk
+
+`jobdesk.js` took the three things that were vc's own: `thing` and
+`inputWord` (vc says "check" and "thing" where vd and va say "job" and
+"input"), `targets` (vc's batch beside its inputs — the bin counts, restores,
+empties and disables the run-all switch with it), `intro`/`noJob` for the dock's
+context, and `hooks.renderArtifacts`/`hooks.openArtifact` so vc keeps drawing
+its two piles (standards and evidence) itself. The desk's own `dockContext`
+stopped printing a literal `({o.kind})` — a missing `$` that vd and va had
+carried since the context was written. Eighth scan (commit `67456db`):
+
+| | cut 6 | cut 7 |
+| --- | --- | --- |
+| ncloc | 28,620 | 28,436 |
+| duplicated lines | 3,460 (9.4 %) | 3,396 (9.3 %) |
+| cyclomatic complexity | 8,226 | 8,148 |
+| cognitive complexity | 5,983 | 5,943 |
+| code smells | 55 | 55 |
+
+`vc/app.js` 1,510 → 1,310 ncloc, `jobdesk.js` 22.4 → 3.6 %. What is left there
+is the desk's own screen: `renderRail`, `paintSpec`, `generate`, `paintOutput`,
+`enterApp`, `boot`, `openJob`, `mountShell` — the same in vd and va to within
+an app name and a sentence, and vc's with two piles.
+
+### A note on the gate
+
+The eleventh gate run was 89/89 (three suites passed on retry; chrome, vi and
+account-keys). The runs after it — with the same vn, va and vi code — failed
+scattered single checks ("delete removes the note from the list at once — 2 →
+2", "the rail starts at a readable width — 0px", "a document with no box list
+has no drawing button") while the laptop's swap sat full (4,095 MB of 4,095)
+under other work. Two of them were fixed waits in the suites and are now polls
+(`vi-flow` waits for the dialog that opens after the account round trip;
+`dnd-check` repeats a dropped drag until the row it is about has arrived).
+The apps this cut touched were then run one suite at a time, all green: vd 49,
+va 58, vc 41, vc batch 53, vc library 47, va hand-off 21, va drawing 21.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the
