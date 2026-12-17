@@ -8,28 +8,31 @@
  */
 
 import * as db from './lib/db.js';
-import {
-  $, esc, toast, msg, applyTheme, debounce, lowerField, toAuthEmail, displayName,
-  wireGate, wireAuth, wireAi, mountShareDialog,
-} from '../vendor/ui.js';
+import { $, esc, toast, msg, debounce } from '../vendor/ui.js';
 import { jobDesk } from '../vendor/jobdesk.js';
-import * as who from './vendor/who.js';
+import { deskScreen } from '../vendor/desk.js';
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
  * for the signed-in screen: a person on the gate has nothing to ask about and no
  * notice to read. Both used to be static imports, so their bytes travelled
  * before a password was typed. They are fetched in `mountShell()`, called from
  * the place where the app shows itself. */
-let shellMounted = false;
-let dockMod = null;
-const lastField = (...a) => dockMod?.lastField(...a) ?? null;
-const putInto = (...a) => dockMod?.putInto(...a) ?? false;
-import { mountRail } from './vendor/rail.js';
+let shellMounted = false, dockMod = null;
 import { TEMPLATES, DEFAULT_TEMPLATE, templateById, nounsFor } from './templates.js';
 
-/* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
-/* settings dialog and the engine are not needed to show a sign-in screen. */
-let ai = null, engine = null, settings = null;
+/* Loaded in `mountShell()` (after sign-in), not with the page: the model, the
+ * settings dialog and the engine are not needed to show a sign-in screen. They
+ * are the app's variables; the desk mounts them and reaches them through these
+ * accessors. */
+let ai = null, engine = null, settings = null, AI = null;
+const shell = {
+  get ai() { return ai; }, set ai(v) { ai = v; },
+  get engine() { return engine; }, set engine(v) { engine = v; },
+  get settings() { return settings; }, set settings(v) { settings = v; },
+  get AI() { return AI; }, set AI(v) { AI = v; },
+  get dock() { return dockMod; }, set dock(v) { dockMod = v; },
+  get mounted() { return shellMounted; }, set mounted(v) { shellMounted = v; },
+};
 
 const S = {
   session: null,
@@ -64,17 +67,36 @@ const S = {
   lastMs: 0,
 };
 
-/* ── the desk: inputs, the bin, the guest page (vendor/jobdesk.js) ───
+/* ── the screen and the desk (vendor/desk.js, vendor/jobdesk.js) ─────
+ * The two need each other's functions: the desk opens a job, the job desk
+ * paints the rail and the bin. The job desk's functions are poured into one
+ * holder, which the desk reads when it calls them.
+ *
  * vc is the same desk with two piles: how the piles are drawn (renderArtifacts,
  * openArtifact) stays here; the bin, the jobs list, the guest page and the
- * dock's context come from the shell module, with "check" wording and the
- * batch of targets switched on. */
-const {
-  fmtSize, growBrief, binRowHTML, paintBin, paintJobBin, paintBusy, toggleBin,
-  restoreInput, purgeInput, emptyBin, scrollBinIntoView, loadProjects, copyFromCode,
-  openGuest, useFromDock, dockContext, currentOutput, fillPrintDoc, renderWelcome,
-  showGate, wireApp,
-} = jobDesk({
+ * dock's context come from the job desk with "check" wording and the batch of
+ * targets switched on. */
+const H = {
+  paintSpec,
+  loadJob,
+  aiHooks: { onSaved: () => paintSpec() },
+  /* the library drawer is small and private: it comes with the account, so an
+   * input can always say which standard it was copied from */
+  afterWireAi: () => { loadLibrary().catch(() => {}); },
+};
+const D = deskScreen({
+  S, db,
+  app: 'vc',
+  thing: 'check',
+  emptyLine: 'nothing checked yet. one check is one set of rules held against one set of proofs.',
+  purgeExtra: ' it takes its proofs and reports with it.',
+  TEMPLATES, DEFAULT_TEMPLATE, templateById,
+  tplLabel: (t) => t.label,
+  shell,
+  hooks: H,
+});
+const { boot, enterApp, renderRail, openJob, mountShell, openAi, start } = D;
+Object.assign(H, jobDesk({
   S, db,
   engine: () => engine,
   thing: 'check',
@@ -83,183 +105,21 @@ const {
   intro: 'vpl · vc, a compliance desk: standards and evidence in, a report '
     + 'out that says PASS, FAIL or UNKNOWN for each line.',
   noJob: 'No job is open.',
-  hooks: { paintSpec, renderRail, openJob, mountShell, lastField, putInto, renderArtifacts, openArtifact },
-});
+  hooks: {
+    paintSpec, renderRail, openJob, mountShell,
+    lastField: D.lastField, putInto: D.putInto, renderArtifacts, openArtifact,
+  },
+}));
+const {
+  fmtSize, growBrief, binRowHTML, paintBin, paintJobBin, paintBusy, toggleBin,
+  restoreInput, purgeInput, emptyBin, scrollBinIntoView, loadProjects, copyFromCode,
+  openGuest, useFromDock, dockContext, currentOutput, fillPrintDoc, renderWelcome,
+  showGate, wireApp,
+} = H;
 
-/* ── window dressing ──────────────────────────────────────────────── */
-
-/* ── boot ─────────────────────────────────────────────────────────── */
-async function boot() {
-  $('#gate-theme').onclick = applyTheme;
-  lowerField($('#email'));
-  wireGate({ db, state: S, enter: enterApp });
-  wireApp();
-  wireAuth({ db, session: () => S.session, ai });
-
-  const params = new URLSearchParams(location.search);
-  const code = params.get('s');
-  if (code) return openGuest(code);
-
-  S.session = await db.session().catch(() => null);
-  if (!S.session) { showGate(); return; }
-  await enterApp();
-}
-
-async function enterApp() {
-  await mountShell();   /* the dock, the notices, the model and the settings */
-  /* the account's model key arrives with the person, once (see vn) */
-  ai.adoptAccountAi().catch(() => {});
-  $('#gate').hidden = true;
-  $('#app').hidden = false;
-  $('#who').textContent = displayName(S.session);
-  who.chip($('#who'));
-  $('#who').title = S.session?.user?.email || '';
-  AI = wireAi({ db, settings, engine, ai, onSaved: () => paintSpec() });
-  /* the drawer is small and private: it comes with the account, so an input can
-   * always say which standard it was copied from */
-  loadLibrary().catch(() => {});
-  const seqAtBoot = _loadSeq;
-  await loadProjects();
-  const bring = localStorage.getItem('vd.copy');
-  if (bring) {
-    localStorage.removeItem('vd.copy');
-    await copyFromCode(bring);
-    return;
-  }
-  /* whoever touched the desk last wins (see va) */
-  if (_loadSeq !== seqAtBoot) return;
-  const last = localStorage.getItem('vc.last');
-  const open = S.projects.find((p) => p.id === last) || S.projects[0];
-  if (open) await openJob(open.id);
-  else renderWelcome();
-}
-
-/* ── the rail ─────────────────────────────────────────────────────── */
-
-function renderRail() {
-  const list = $('#proj-list');
-  list.innerHTML = '';
-  for (const p of S.projects) {
-    const li = document.createElement('li');
-    li.className = 'proj-row' + (p.id === S.project?.id ? ' on' : '') + (S.jobBin ? ' bin-row' : '');
-    li.dataset.id = p.id;
-    const tpl = templateById(p.template);
-    const mine = p.user_id === S.session?.user?.id;
-    /* in the bin a row has two doors and no pick: put it back, or end it */
-    li.innerHTML = S.jobBin
-      ? `<span class="pick bin-row-name">${esc(p.title || 'untitled check')}</span>`
-        + `<span class="tpl" title="${esc(tpl.label)}">${esc(tpl.id)}</span>`
-        + '<span class="tools">'
-        + '<button class="row-restore" type="button" data-back title="put it back">restore</button>'
-        + '<button class="kill" type="button" data-purge title="delete it for good">✕</button>'
-        + '</span>'
-      : `<button class="pick" type="button">${esc(p.title || 'untitled check')}</button>`
-        + `<span class="tpl" title="${esc(tpl.label)}">${esc(tpl.id)}</span>`
-        + (mine ? '' : '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>')
-        /* the bin is the owner's decision, so a shared row gets no ✕ — but the
-         * grant addressed to you is yours to give back, or it sits here for ever */
-        + (mine
-          ? '<button class="kill" type="button" title="move it to the recycle bin">✕</button>'
-          : '<button class="leave" type="button" title="remove it from your list — it stays theirs">leave</button>');
-    list.append(li);
-  }
-  $('#proj-none').hidden = S.projects.length > 0;
-  $('#proj-none').textContent = S.jobBin
-    ? 'nothing in the bin.'
-    : 'nothing checked yet. one check is one set of rules held against one set of proofs.';
-}
-
-$('#proj-list').addEventListener('click', async (e) => {
-  const kill = e.target.closest('.kill');
-  const leave = e.target.closest('.leave');
-  const back = e.target.closest('[data-back]');
-  const purge = e.target.closest('[data-purge]');
-  const row = e.target.closest('.proj-row');
-  if (!row) return;
-  const id = row.dataset.id;
-  if (back) {
-    const p = S.projects.find((x) => x.id === id);
-    await db.restoreProject(id);
-    /* restoring leaves the bin and opens what was restored: a job that comes
-     * back into a list you are not looking at is a job that came back silently */
-    S.jobBin = false;
-    await loadProjects();
-    await openJob(id).catch(() => {});
-    toast('“' + (p?.title || 'the check') + '” is back');
-    return;
-  }
-  if (purge) {
-    const p = S.projects.find((x) => x.id === id);
-    if (!confirm(`delete “${p?.title || 'this check'}” for good? it takes its proofs and reports with it.`)) return;
-    await db.deleteProject(id);
-    await loadProjects();
-    return;
-  }
-  if (leave) {
-    const p = S.projects.find((x) => x.id === id);
-    if (!confirm(`Remove “${p?.title || 'this'}” from your list? It stays theirs.`)) return;
-    try {
-      await db.leaveShare(id);
-      if (S.project?.id === id) { S.project = null; }
-      await loadProjects();
-      toast('removed from your list — it is still theirs');
-    } catch (err) {
-      toast(err.message || 'could not leave');
-    }
-    return;
-  }
-
-  if (kill) {
-    const p = S.projects.find((x) => x.id === id);
-    await db.binProject(id);
-    if (S.project?.id === id) S.project = null;
-    await loadProjects();
-    if (S.projects[0]) await openJob(S.projects[0].id);
-    else renderWelcome();
-    toast('“' + (p?.title || 'the check') + '” is in the recycle bin');
-    return;
-  }
-  await openJob(id);
-});
-
-/* The bin in the rail: a switch, a count, a sentence. */
-
-$('#btn-job-bin').onclick = async () => {
-  S.jobBin = !S.jobBin;
-  await loadProjects();
-};
-
-$('#btn-new').onclick = async () => {
-  const p = await db.createProject('untitled job', DEFAULT_TEMPLATE);
-  await loadProjects();
-  await openJob(p.id);
-  $('#proj-title').focus();
-  $('#proj-title').select();
-  document.body.dataset.rail = '';
-};
-
-$('#btn-first').onclick = () => $('#btn-new').click();
-
-$('#btn-projects').onclick = () => {
-  document.body.dataset.rail = document.body.dataset.rail === 'open' ? '' : 'open';
-};
-
-/* ── a job on the desk ────────────────────────────────────────────── */
-
-let _loadSeq = 0;
-
-async function openJob(id) {
-  /* the sequence moves even when nothing is fetched: a slow open still in the
-   * air must not land afterwards and take the screen back */
-  const seq = ++_loadSeq;
-  if (S.project?.id === id) { document.body.dataset.rail = ''; return; }
-  const p = S.projects.find((x) => x.id === id) || null;
-  if (!p) { S.project = null; return renderWelcome(); }
-  /* This app kept its last job under the *other* app's name ("vd.last"), so a
-   * check on one app could reopen the other app's job at boot. Its own now. */
-  localStorage.setItem('vc.last', id);
-  /* and nothing is adopted until the last answer is in: a superseded open used
-   * to leave the desk on one job and every save on another (see va) */
+/* what has to be fetched when a check opens: the rules, the batch, the proofs
+ * of the row on the desk, the bin, the reports and whether this person may act */
+async function loadJob(id, p) {
   const artifacts = await db.listArtifacts(id);
   const targets = await db.listTargets(id).catch(() => []);
   /* a queue never survives a page: nobody is watching a row that says it is
@@ -270,29 +130,19 @@ async function openJob(id) {
   const bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
   const outputs = await db.listOutputs(id, { targetId: target });
   const role = await db.roleOn(p);
-  if (seq !== _loadSeq) return;             // only the last answer counts
-  S.project = p;
-  S.artifacts = artifacts;
-  S.targets = targets;
-  S.targetBin = [];
-  S.target = target;
-  S.selT = new Set();
-  S.selStd = new Set();
-  S.selEv = new Set();
-  S.tArtifacts = tArtifacts;
-  S.bin = bin;
-  S.outputs = outputs;
-  S.role = role;
-  S.current = S.outputs[0]?.id || null;
-  document.body.dataset.role = S.role || 'view';
-  document.body.dataset.guest = '';
-  $('#welcome').hidden = true;
-  $('#spec').hidden = false;
-  $('#btn-own').hidden = S.role === 'owner' || !S.role;
-  $('#guest-banner').hidden = true;
-  renderRail();
-  paintSpec();
+  return {
+    role,
+    state: {
+      artifacts, targets, targetBin: [], target,
+      selT: new Set(), selStd: new Set(), selEv: new Set(),
+      tArtifacts, bin, outputs,
+    },
+  };
 }
+
+/* ── window dressing ──────────────────────────────────────────────── */
+
+/* ── a job on the desk ────────────────────────────────────────────── */
 
 function paintSpec() {
   const p = S.project;
@@ -1495,49 +1345,6 @@ let aiAccount = null;
 /* ── settings: one component, the same dialog in every app ──────────
  * The provider list, the tabs, the test call and the theme all live in
  * vendor/settings.js, so two apps cannot drift into two settings dialogs. */
-let AI = null;
-
-async function openAi() { await AI?.open(); }
-
-/* ── sharing ──────────────────────────────────────────────────────── */
-/* the dialog is the suite's (vendor/ui.js), wired to this app's shares table */
-mountShareDialog({ db, project: () => S.project });
-
-/* ── a guest reads ────────────────────────────────────────────────── */
-
-$('#btn-own').onclick = async () => {
-  const code = new URLSearchParams(location.search).get('s');
-  if (!S.session) {
-    /* the gate is one page away: keep the link, sign in, and the copy is made
-     * on the way in, so nobody has to find the link again */
-    try { if (code) localStorage.setItem('vd.copy', code); } catch { /* private mode */ }
-    location.href = location.pathname;
-    return;
-  }
-  try {
-    const p = await db.copyToMe(S.project, S.artifacts, S.outputs);
-    toast('a copy is yours');
-    if (code) history.replaceState({}, '', location.pathname);
-    await loadProjects();
-    await openJob(p.id);
-  } catch (err) { toast(err.message); }
-};
-
-/* ── keys a person reaches for ────────────────────────────────────── */
-window.addEventListener('keydown', (e) => {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-  if (e.key === 'Escape' && document.body.dataset.rail === 'open') document.body.dataset.rail = '';
-  if (!typing && e.key === 'n' && (e.metaKey || e.ctrlKey)) {
-    e.preventDefault();
-    $('#btn-new').click();
-  }
-});
-
-boot().catch((err) => {
-  console.error(err);
-  $('#gate').hidden = false;
-  msg('#gate-msg', 'could not start: ' + err.message, 'bad');
-});
 
 /* ── the settings dialog, and the dock ─────────────────────────────
  * Same dialog as every other app, same dock. The dock reads what is on
@@ -1546,26 +1353,5 @@ boot().catch((err) => {
 /* The document on the desk is the context; the desk's own body field is where
  * an answer goes, through the same autosave as typing. */
 
-async function mountShell() {
-  if (shellMounted) return;
-  shellMounted = true;
-  const [dock, notices, aiM, engineM, settingsM] = await Promise.all([
-    import('./vendor/dock.js'), import('./vendor/notices.js'),
-    import('./vendor/ai.js'), import('./vendor/engine.js'), import('./vendor/settings.js'),
-  ]);
-  ai = aiM; engine = engineM; settings = settingsM;
-  ai.setTokenSource(db.currentToken);
-  dockMod = dock;
-  dock.mountDock({
-    app: 'vc',
-    openSettings: () => AI && AI.set.open(),
-    context: dockContext,
-    onUse: useFromDock,
-  });
-  notices.mountNotice({ app: 'vc', column: ['#spec', '#welcome'] });
-}
-
-/* The rail is a place where words pile up, so its width is the person's
- * to choose; the grip on its edge writes --rail-w and this app's layout
- * already asks for that width. */
-mountRail(document.getElementById('projects'), { app: 'vc' });
+/* the page is wired and started once every function above exists */
+start();
