@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SRC="$ROOT/src/packages/shell"
-APPS=(vn vi vr vz vd vc vp va)
+APPS=(vn vi vr vz vd vc vp va vf)
 
 check_one() {                 # check_one <app>; prints nothing, exits non-zero
   # one name per `local`: bash expands every word of a `local` line before it
@@ -33,7 +33,7 @@ check_one() {                 # check_one <app>; prints nothing, exits non-zero
     name=$(basename "$f")
     # only what the shell owns is judged; an app may keep its own files in there
     case "$name" in
-      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js) ;;
+      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js|db.js) ;;
       *) continue ;;
     esac
     if [ ! -f "$dst/$name" ]; then
