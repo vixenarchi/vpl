@@ -2298,7 +2298,7 @@ function paintShare() {
    * an address you must remember exactly, and remembering '@vpl.local' or not
    * is the difference between reaching somebody and reaching nobody. */
   const known = [...new Set(S.shares.filter((g) => g.owner_id === myId() && g.email)
-    .map((g) => g.email.toLowerCase()))].sort();
+    .map((g) => g.email.toLowerCase()))].sort((a, b) => a.localeCompare(b));
   const dl = $('share-people');
   if (dl) {
     dl.innerHTML = '';

@@ -19,7 +19,7 @@
  * `mail.account` / `mail.app` in the vz dictionary "Test account" (which is how
  * they arrived), else ~/.config/vpl/agent.env.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -108,13 +108,26 @@ s.login(ACCOUNT, PASS); s.send_message(msg); s.quit()
 print('sent to', TO)`,
 };
 
+/* the interpreter, absolute: spawning a bare name lets whatever PATH the shell
+ * carries decide which python3 reads the mailbox */
+function pythonBin() {
+  const cands = [process.env.VPL_PYTHON, '/usr/bin/python3', '/usr/local/bin/python3',
+    ...String(process.env.PATH || '').split(':').map((d) => d && path.join(d, 'python3'))].filter(Boolean);
+  for (const p of cands) {
+    try { accessSync(p, constants.X_OK); return p; } catch { /* next */ }
+  }
+  throw new Error('no python3 — install python3, or set VPL_PYTHON');
+}
+
 function run(name, vars) {
   const code = script[name];
   if (!code) { console.log('unknown verb ' + name); process.exit(2); }
   const lit = (v) => (typeof v === 'number' ? String(v) : JSON.stringify(String(v)));
-  const r = spawnSync('python3', ['-c', `ACCOUNT=${JSON.stringify(account)}\nPASS=${JSON.stringify(pass)}\n`
-    + Object.entries(vars).map(([k, v]) => `${k}=${lit(v)}\n`).join('') + code],
-  { encoding: 'utf8' });
+  /* the app password goes in on stdin, not in argv: argv is readable by every
+   * process on the box, and a crash report keeps it */
+  const program = `ACCOUNT=${JSON.stringify(account)}\nPASS=${JSON.stringify(pass)}\n`
+    + Object.entries(vars).map(([k, v]) => `${k}=${lit(v)}\n`).join('') + code;
+  const r = spawnSync(pythonBin(), ['-'], { encoding: 'utf8', input: program });
   process.stdout.write(r.stdout || '');
   process.stderr.write(r.stderr || '');
   process.exit(r.status ?? 1);

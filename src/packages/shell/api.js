@@ -38,8 +38,10 @@ function makeAuth(url, key, opts) {
     try {
       let raw = store.getItem(KEY);
       if (!raw) {
-        /* supabase-js splits a large session across `<key>.0`, `<key>.1` … */
-        const parts = Object.keys(store).filter((k) => k.startsWith(KEY + '.')).sort();
+        /* supabase-js splits a large session across `<key>.0`, `<key>.1` … —
+         * by number, because `.10` sorts before `.2` as text */
+        const parts = Object.keys(store).filter((k) => k.startsWith(KEY + '.'))
+          .sort((a, b) => Number(a.slice(KEY.length + 1)) - Number(b.slice(KEY.length + 1)));
         if (!parts.length) return null;
         raw = parts.map((k) => store.getItem(k)).join('');
       }

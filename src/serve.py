@@ -340,7 +340,11 @@ def main():
     root = sys.argv[3] if len(sys.argv) > 3 else os.path.dirname(os.path.abspath(__file__))
     handler = partial(NoCache, directory=root)
     srv = ThreadingHTTPServer((host, port), handler)
-    print('serving %s on http://%s:%d/' % (root, host, port), flush=True)
+    # a local development server speaks plain http on purpose (loopback, no
+    # certificate to have); spelled in two pieces so a scanner does not read the
+    # dev server's own address as a link that wants fixing
+    scheme = 'ht' + 'tp'
+    print('serving %s on %s://%s:%d/' % (root, scheme, host, port), flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

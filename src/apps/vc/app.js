@@ -311,7 +311,7 @@ function paintTargets() {
   const keep = live?.classList?.contains('tgt-name') ? live.closest('.tgt')?.dataset.id : null;
   let caret = null;
   try { caret = keep ? [live.selectionStart, live.selectionEnd] : null; } catch { caret = null; }
-  $('#targets').innerHTML = S.targets.map(targetRow).join('');
+  $('#targets').innerHTML = S.targets.map((t, i) => targetRow(t, i)).join('');
   if (keep) {
     const inp = $(`#targets .tgt[data-id="${keep}"] .tgt-name`);
     if (inp) {
@@ -543,7 +543,7 @@ function renderArtifacts() {
     $('#evidence').classList.remove('bin-mode');
     /* a binned row of a batch is one thing to lose too: it says `target` and
      * takes its proofs with it when it is destroyed */
-    $('#standards').innerHTML = targetBinRows() + S.bin.map(binRowHTML).join('');
+    $('#standards').innerHTML = targetBinRows() + S.bin.map((a) => binRowHTML(a)).join('');
     $('#evidence').innerHTML = '';
     const many = S.bin.length + S.targetBin.length;
     $('#std-none').hidden = many > 0;

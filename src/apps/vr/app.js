@@ -1771,7 +1771,7 @@ function wireChrome() {
     const field = th.dataset.sort;
     S.sort = S.sort.field === field
       ? { field, dir: -S.sort.dir }
-      : { field, dir: field === 'pos' || field === 'ref' ? 1 : 1 };
+      : { field, dir: 1 };
     S.page = 1;
     paintSheet();
   });

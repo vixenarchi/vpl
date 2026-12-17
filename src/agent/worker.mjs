@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import { parseBoxList } from './lib/boxes.mjs';
 import { makeApi } from './lib/api.mjs';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
@@ -217,6 +218,22 @@ async function runFake(jobDir) {
  * a variable added to agent.env tomorrow is not inherited by a model today. */
 const ENV_KEEP = /^(PATH|HOME|LANG|LC_[A-Z]+|TZ|TERM|TMPDIR|USER|SHELL|PI_[A-Z_]+|GEMINI_[A-Z_]+|GOOGLE_[A-Z_]+|OPENAI_[A-Z_]+|ANTHROPIC_[A-Z_]+)$/;
 
+/* `pi` is resolved to an absolute path once: a bare name would be looked up in
+ * whatever PATH the worker happens to carry, and the job is not meant to decide
+ * which program runs. VPL_PI_BIN says where it is. */
+function piBin() {
+  if (env.VPL_PI_BIN) return env.VPL_PI_BIN;
+  const dirs = ['/usr/local/bin', '/usr/bin',
+    env.HOME ? path.join(env.HOME, '.local/bin') : '',
+    ...String(env.PATH || '').split(':')];
+  for (const d of dirs) {
+    if (!d) continue;
+    const p = path.join(d, 'pi');
+    if (existsSync(p)) return p;
+  }
+  throw new Error('pi not found — install @earendil-works/pi-coding-agent, or set VPL_PI_BIN');
+}
+
 function childEnv() {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) if (ENV_KEEP.test(k)) env[k] = v;
@@ -231,7 +248,7 @@ function runPi(jobDir, prompt) {
   return new Promise((resolve) => {
     const started = Date.now();
     const args = ['-p', '--model', cfg.model, '--session-dir', path.join(jobDir, '.session'), prompt];
-    const child = spawn('pi', args, {
+    const child = spawn(piBin(), args, {
       cwd: jobDir,
       env: childEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -493,7 +510,7 @@ async function pending() {
       jobs.push(dir);
     }
   }
-  return jobs.sort();
+  return jobs.sort((a, b) => a.localeCompare(b));
 }
 
 async function main() {
@@ -528,7 +545,9 @@ async function main() {
     let stopping = false;
     process.on('SIGINT', () => (stopping = true));
     process.on('SIGTERM', () => (stopping = true));
-    while (!stopping) {
+    /* `stopping` is set by the signal handlers above, not in the body: the loop
+     * is meant to end when somebody asks it to, between two polls */
+    while (!stopping) { // NOSONAR — assigned by the SIGINT/SIGTERM handlers
       let any = false;
       try {
         any = await bucketOnce();

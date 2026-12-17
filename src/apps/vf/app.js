@@ -302,7 +302,7 @@ async function route() {
   const id = hashNodeId();
   if (!id) return;
   if (S.current?.id === id) return;
-  await openNode(id, { fromRoute: true });
+  await openNode(id);
 }
 
 /* ── opening a folder ─────────────────────────────────────────────── */

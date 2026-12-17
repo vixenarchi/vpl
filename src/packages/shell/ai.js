@@ -244,7 +244,8 @@ function storedSession() {
   if (!base) return null;
   let raw = localStorage.getItem(base);
   if (!raw) {
-    const parts = Object.keys(localStorage).filter((k) => k.startsWith(base + '.')).sort();
+    const parts = Object.keys(localStorage).filter((k) => k.startsWith(base + '.'))
+      .sort((a, b) => Number(a.slice(base.length + 1)) - Number(b.slice(base.length + 1)));
     if (!parts.length) return null;
     raw = parts.map((k) => localStorage.getItem(k)).join('');
   }
