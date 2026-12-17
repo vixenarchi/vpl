@@ -194,11 +194,15 @@ ok(searches.length === beforeSearch, 'and sends no search at all');
 ok(await pg.locator('#explore-work button.link').count() > 0, 'with a link that leads to the key');
 
 await pg.locator('#explore-work button.link').first().click();
-await pg.waitForTimeout(600);
-ok(await pg.evaluate(() => document.querySelector('dialog[open]')?.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab === 'search'),
-  'the link opens the settings on the search tab, not on the model');
+/* the click asks the account for its key before the dialog opens (adoptAccountAi
+ * is a round trip), so wait for the dialog instead of guessing a millisecond */
+const searchTab = await pg.waitForFunction(() => (
+  document.querySelector('dialog[open]')
+    ?.querySelector('[data-tab][aria-selected="true"]')?.dataset.tab === 'search'
+), { timeout: 8000 }).then(() => true).catch(() => false);
+ok(searchTab, 'the link opens the settings on the search tab, not on the model');
 await pg.keyboard.press('Escape');
-await pg.waitForTimeout(300);
+await pg.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: 5000 }).catch(() => {});
 
 /* with a key stored, find facts searches and offers the results as facts */
 await pg.evaluate(() => localStorage.setItem('vpl.search', JSON.stringify({ provider: 'brave', key: 'sk-search-test' })));

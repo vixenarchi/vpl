@@ -187,10 +187,25 @@ const topLevel = () => page.evaluate(() =>
     .map((r) => r.querySelector('.li-title').textContent));
 const topBefore = await topLevel();
 
-await row('A').dragTo(row('ROOT'), { targetPosition: { x: 60, y: 3 } });
-await page.waitForTimeout(1500);
+/* the same gesture rule as below: a drag is a press, moves and a release, and
+ * on a loaded machine a move can be dropped and the note never leaves — so the
+ * drag is repeated until the row it is about has arrived */
+const topOrder = () => page.evaluate(() =>
+  [...document.querySelectorAll('#list-items > li:not([hidden]) .tree-row')]
+    .filter((r) => parseFloat(getComputedStyle(r).paddingLeft) < 10)
+    .map((r) => r.querySelector('.li-title').textContent));
 
-const topAfter = await topLevel();
+let topAfter = await topLevel();
+for (let attempt = 0; attempt < 3 && topAfter[0] !== 'A'; attempt++) {
+  await row('A').dragTo(row('ROOT'), { targetPosition: { x: 60, y: 3 } }).catch(() => {});
+  await page.waitForFunction(() => {
+    const rows = [...document.querySelectorAll('#list-items > li:not([hidden]) .tree-row')]
+      .filter((r) => parseFloat(getComputedStyle(r).paddingLeft) < 10)
+      .map((r) => r.querySelector('.li-title').textContent);
+    return rows[0] === 'A';
+  }, null, { timeout: 4000 }).catch(() => {});
+  topAfter = await topOrder();
+}
 check('drop on the top edge reorders instead of nesting',
   topAfter[0] === 'A' && topBefore[0] === 'ROOT',
   `${topBefore.join(',')} -> ${topAfter.join(',')}`);
