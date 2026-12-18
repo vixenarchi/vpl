@@ -16,7 +16,7 @@ const K = 'id,project_id,key,value,deleted_at,created_at,updated_at';
 
 /* ── projects ─────────────────────────────────────────────────────── */
 /* a dictionary is the container; ✕ bins it. */
-export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vz', select: P });
 
 /* Publishing is a promise, not a share: the project answers at /p/<code> and

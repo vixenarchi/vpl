@@ -111,7 +111,11 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
   the two must not look alike.** The shared row says `shared` in a pill and has
   no ✕. The chips fit: their own line, and they wrap when the rail is dragged
   narrow. → `shared-rail-check`, `bin-check`
-- **A shared document never shows the bin.** → `share-check`
+- **A shared thing's removal is reversible, and only my grant moves.** Remove
+  puts my grant in my bin (`binned_at`, set by `<prefix>_share_bin` for my own
+  email only); restore clears it; ✕ in the bin deletes only that grant. The
+  owner's row is never touched, and no general UPDATE policy is given to
+  addressees. → `leave-check`, `vf-check`, `rail-share-bin`, `desk-share-bin`
 - **A copy keeps each version's own timestamp; a shared document opens the
   newest.** → `vd-check`
 - **The bin is a mode, not an address.** → `mode-check`

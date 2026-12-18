@@ -237,6 +237,74 @@ ok(!ownStrength.includes('must'), 'in the copy the strength moves: ' + ownStreng
 await sp.locator('.proj-row.on .kill').first().click();
 await sp.waitForTimeout(1500);
 
+// ── removing a shared document is reversible; the bin holds the grant
+const openShared = async () => sp.evaluate((title) => {
+  const row = [...document.querySelectorAll('.proj-row')]
+    .find((r) => r.querySelector('.pick')?.textContent.trim() === title);
+  if (!row) return false;
+  row.querySelector('.pick').click();
+  return true;
+}, TITLE);
+ok(await openShared(), 'the shared document is still in the guest rail');
+ok(await until(async () => (await sp.inputValue('#proj-title').catch(() => '')) === TITLE, 10000),
+  'and opens by its own name');
+await sp.locator('.proj-row.on .leave').click();
+ok(await until(async () => !(await sp.evaluate((title) =>
+  [...document.querySelectorAll('.proj-row .pick')].some((e) => e.textContent.trim() === title), TITLE)), 10000),
+  'remove takes the shared document out of the guest rail');
+ok(await until(async () => {
+  const rows = await sp.evaluate(async () => {
+    const db = await import('/lib/db.js');
+    return db.listProjects({ bin: true });
+  });
+  return rows.some((p) => p.title === TITLE && p.binned_at);
+}, 10000), 'the grant waits in the guest\'s bin — the document is untouched');
+await sp.click('#btn-job-bin');
+const sharedBinRow = sp.locator('.proj-row.bin-row', { hasText: TITLE }).first();
+ok(await until(async () => (await sharedBinRow.locator('.row-restore').count()) === 1, 8000),
+  'the bin row offers restore and ✕');
+ok(((await sharedBinRow.textContent()) || '').toLowerCase().includes('shared'),
+  'and says it is somebody else\'s');
+await sharedBinRow.locator('.row-restore').click();
+ok(await until(async () => {
+  const rows = await sp.evaluate(async () => {
+    const db = await import('/lib/db.js');
+    return db.listProjects({ bin: true });
+  });
+  return !rows.some((p) => p.title === TITLE);
+}, 10000), 'restoring takes the shared document out of the bin');
+ok(await until(async () => (await sp.inputValue('#proj-title').catch(() => '')) === TITLE, 10000),
+  'and opens it again');
+await sp.locator('.proj-row.on .leave').click();
+ok(await until(async () => !(await sp.evaluate((title) =>
+  [...document.querySelectorAll('.proj-row .pick')].some((e) => e.textContent.trim() === title), TITLE)), 10000),
+  'remove again, this time to remove the link for good');
+await sp.click('#btn-job-bin');
+const sharedBinRow2 = sp.locator('.proj-row.bin-row', { hasText: TITLE }).first();
+await until(async () => (await sharedBinRow2.locator('.kill').count()) === 1, 8000);
+await sharedBinRow2.locator('.kill').click();
+ok(await until(async () => !(await sp.evaluate((title) =>
+  [...document.querySelectorAll('#proj-list .pick, #proj-list .bin-row-name')]
+    .some((e) => e.textContent.trim() === title), TITLE)), 10000),
+  '✕ from the bin removes the shared row for good');
+const afterLinkGone = await pg.evaluate(async (title) => {
+  const db = await import('/lib/db.js');
+  const live = await db.listProjects();
+  const mine = live.find((p) => p.title === title);
+  if (!mine) return { ownerStill: false, grantGone: false };
+  const shares = await db.listShares(mine.id);
+  return {
+    ownerStill: true,
+    grantGone: !shares.some((s) => s.email && s.email.toLowerCase() === 'vpl-guest@terg.hr'),
+  };
+}, TITLE);
+ok(afterLinkGone.ownerStill, 'the document is still the owner\'s');
+ok(afterLinkGone.grantGone, 'and the guest\'s grant is gone for good');
+ok(!(await sp.evaluate((title) =>
+  [...document.querySelectorAll('#proj-list .pick, #proj-list .bin-row-name')]
+    .some((e) => e.textContent.trim() === title), TITLE)),
+  'and the guest no longer has it in the rail');
+
 // ── revoking closes the door
 await pg.click('#share-list li button');
 await pg.waitForTimeout(1200);

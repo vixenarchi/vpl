@@ -226,15 +226,16 @@ function renderRail() {
     li.dataset.id = p.id;
     li.innerHTML = S.jobBin
       ? `<span class="pick">${esc(p.title || 'untitled')}</span>`
-        + '<button class="row-restore" type="button" title="put it back" data-back-project>restore</button>'
-        + '<button class="kill" type="button" title="delete it for good" data-purge-project>✕</button>'
+        + (sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — this is only your link to it">shared</span>' : '')
+        + `<button class="row-restore" type="button" title="${sharedWithMe(p) ? 'restore it to your list — the link is still live' : 'put it back'}" data-back-project>restore</button>`
+        + `<button class="kill" type="button" title="${sharedWithMe(p) ? 'remove the link for good — it stays theirs' : 'delete it for good'}" data-purge-project>✕</button>`
       : `<button class="pick" type="button">${esc(p.title || 'untitled')}</button>`
         + (sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : '')
         + (p.published ? '<span class="n" title="published">pub</span>' : '')
-        /* the bin is the owner's decision, so a shared row gets no ✕ — but the
-         * grant addressed to you is yours to give back, or it sits here for ever */
+        /* a shared row's remove is reversible: it goes to your bin, and the
+         * link is removed for good only from there */
         + (sharedWithMe(p)
-          ? '<button class="leave" type="button" title="remove this dictionary from your list — it stays theirs">leave</button>'
+          ? '<button class="leave" type="button" title="remove this dictionary from your list — it goes to your recycle bin; it stays theirs">remove</button>'
           : '<button class="kill" type="button" title="move the dictionary to the recycle bin">✕</button>');
     list.append(li);
   }
@@ -294,7 +295,8 @@ $('#proj-list').addEventListener('click', async (e) => {
   if (!li) return;
   if (e.target.hasAttribute('data-back-project')) {
     const p = S.projects.find((x) => x.id === li.dataset.id);
-    await db.restoreProject(li.dataset.id);
+    if (p && sharedWithMe(p)) await db.binShare(p.id, false);
+    else await db.restoreProject(li.dataset.id);
     S.jobBin = false;
     await loadProjects();
     if (p) await openProject(p.id).catch(() => {});
@@ -302,6 +304,12 @@ $('#proj-list').addEventListener('click', async (e) => {
   }
   if (e.target.hasAttribute('data-purge-project')) {
     const p = S.projects.find((x) => x.id === li.dataset.id);
+    if (p && sharedWithMe(p)) {
+      if (!confirm(`remove the link to “${p.title || 'this dictionary'}” for good? it stays theirs.`)) return;
+      await db.leaveShare(p.id);
+      await loadProjects();
+      return;
+    }
     if (!confirm(`delete "${p?.title || 'this dictionary'}" and every key in it, for good?`)) return;
     await db.deleteProject(li.dataset.id);
     await loadProjects();
@@ -310,16 +318,17 @@ $('#proj-list').addEventListener('click', async (e) => {
   if (e.target.classList.contains('leave')) {
     const p = S.projects.find((x) => x.id === li.dataset.id);
     if (!p) return;
-    if (!confirm(`Remove “${p.title || 'this dictionary'}” from your list? It stays theirs.`)) return;
     try {
-      await db.leaveShare(p.id);
+      await db.binShare(p.id, true);
       if (S.project && S.project.id === p.id) {
         S.project = null;
         $('#proj-title').value = '';
       }
       await loadProjects();
+      if (S.projects[0]) await openProject(S.projects[0].id);
+      else renderWelcome();
     } catch (err) {
-      alert(err.message || 'could not leave');
+      alert(err.message || 'could not remove');
     }
     return;
   }

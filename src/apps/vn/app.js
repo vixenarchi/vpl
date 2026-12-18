@@ -128,6 +128,7 @@ const S = {
   session: null,
   notes: [],
   trash: [],
+  binnedRoots: new Map(),
   current: null,
   mode: 'write',        // write | view
   src: false,           // write surface: rich (false) or the markdown itself (true)
@@ -161,23 +162,35 @@ const myEmail = () => (S.session?.user?.email || '').toLowerCase();
 /* ── what may this viewer do ──────────────────────────────────────── */
 
 /* The role a note is seen with, following the nearest grant that covers it
- * or one of its ancestors. 'owner' wins over everything. */
-function roleOf(note) {
+ * or one of its ancestors. 'owner' wins over everything. A grant whose
+ * addressee put it in their bin is still found, so the bin can show the shared
+ * root read-only; `isBinnedShare` says it is waiting there. */
+function grantInfo(note) {
   if (!note) return null;
-  if (note.user_id && note.user_id === myId()) return 'owner';
-  if (!S.sharedRoots.size) return null;
+  if (note.user_id && note.user_id === myId()) return { role: 'owner', binned: false };
+  if (!S.sharedRoots.size && !S.binnedRoots.size) return null;
 
   const byId = S.byId;
   let cur = note, guard = 0;
   while (cur && guard++ < 64) {
-    if (S.sharedRoots.has(cur.id)) return S.sharedRoots.get(cur.id);
+    if (S.sharedRoots.has(cur.id)) return { role: S.sharedRoots.get(cur.id), binned: false };
+    if (S.binnedRoots.has(cur.id)) return { role: S.binnedRoots.get(cur.id), binned: true };
     cur = cur.parent_id ? byId?.get(cur.parent_id) : null;
   }
   return null;
 }
 
+function roleOf(note) {
+  return grantInfo(note)?.role || null;
+}
+
+function isBinnedShare(note) {
+  const g = grantInfo(note);
+  return !!g && g.binned && note?.user_id !== myId();
+}
+
 function canEdit(note) {
-  if (!note || note.deleted_at) return false;
+  if (!note || note.deleted_at || isBinnedShare(note)) return false;
   const r = roleOf(note);
   return r === 'owner' || r === 'edit';
 }
@@ -217,9 +230,13 @@ function noteBadge(note) {
 /* split the grant rows into "mine to manage" and "addressed to me" */
 function indexShares() {
   S.sharedRoots = new Map();
+  S.binnedRoots = new Map();
   const mine = myEmail();
   for (const g of S.shares) {
-    if (g.email && !g.pending && mine && g.email === mine) S.sharedRoots.set(g.note_id, g.role);
+    if (g.email && !g.pending && mine && g.email.toLowerCase() === mine) {
+      if (g.binned_at) S.binnedRoots.set(g.note_id, g.role);
+      else S.sharedRoots.set(g.note_id, g.role);
+    }
   }
 }
 
@@ -739,8 +756,22 @@ async function loadTrash() {
   S.trashLoading = true;
   try {
     const all = await db.listNotes({ bin: true });
-    S.trash = all.filter((n) => !!roleOf(n) && n.deleted_at)
-      .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+    const own = all.filter((n) => !!roleOf(n) && !isBinnedShare(n) && n.deleted_at);
+    /* Shared things in my bin are grants I set aside, not notes I deleted:
+     * show the root the grant names, read-only, with the owner's row untouched. */
+    const shared = [];
+    const mine = myEmail();
+    for (const g of S.shares) {
+      if (!g.binned_at || !g.note_id || !g.email || g.pending) continue;
+      if (!mine || g.email.toLowerCase() !== mine) continue;
+      let n = S.byId.get(g.note_id);
+      if (!n) {
+        try { n = await db.getNote(g.note_id); S.byId.set(n.id, n); } catch { continue; }
+      }
+      shared.push({ ...n, _shared: true, binned_at: g.binned_at });
+    }
+    S.trash = [...own, ...shared]
+      .sort((a, b) => new Date(b.deleted_at || b.binned_at) - new Date(a.deleted_at || a.binned_at));
     S.trashCount = S.trash.length;
     S.trashLoading = false;
     /* Only if the bin is still the thing on screen. This runs after a network
@@ -815,7 +846,10 @@ async function loadNotes() {
      * The list holds what you own plus what was shared with you by email.
      * Public subtrees stay reachable through their link alone (the reader),
      * which is why the reader fetches notes itself. */
-    const visible = all.filter((n) => !!roleOf(n));
+    /* A shared subtree whose grant I put in my bin is not part of the tree;
+     * its root waits in the bin instead (loadTrash), and the owner's note is
+     * untouched. */
+    const visible = all.filter((n) => !!roleOf(n) && !isBinnedShare(n));
 
     /* The tree is what you are looking at; the bin is a place you go to. Its rows
      * arrive when it is opened (loadTrash), and until then the button carries a
@@ -824,7 +858,11 @@ async function loadNotes() {
     S.trash = visible.filter((n) => n.deleted_at)
       .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
     paintList();
-    db.countTrash().then((n) => { S.trashCount = n; paintTrashCount(); }).catch(() => {});
+    const sharedBinned = S.binnedRoots.size;
+    db.countTrash().then((n) => {
+      S.trashCount = (n || 0) + sharedBinned;
+      paintTrashCount();
+    }).catch(() => {});
   } catch (err) {
     el.listEmpty.hidden = false;
     el.listEmpty.textContent = friendly(err);
@@ -979,7 +1017,7 @@ function listRow(n, depth, hasKids, collapsed, hidden) {
   tRow.append(t);
 
   const tone = noteTone(n);
-  const badgeText = noteBadge(n);
+  const badgeText = n._shared ? 'shared' : noteBadge(n);
   if (tone) row.dataset.tone = tone;
 
   if (badgeText) {
@@ -1004,13 +1042,26 @@ function listRow(n, depth, hasKids, collapsed, hidden) {
 
   row.append(b);
 
-  if (S.showingTrash && n.user_id === myId()) {
+  if (S.showingTrash && (n.user_id === myId() || n._shared)) {
+    if (n._shared) {
+      const back = document.createElement('button');
+      back.className = 'row-restore';
+      back.type = 'button';
+      back.dataset.restore = n.id;
+      back.title = 'put it back in your notes';
+      back.setAttribute('aria-label', 'restore ' + (n.title?.trim() || 'untitled') + ' to your notes');
+      back.textContent = 'restore';
+      back.addEventListener('click', (e) => { e.stopPropagation(); restoreNote(n); });
+      row.classList.add('has-restore');
+      row.append(back);
+    }
     const x = document.createElement('button');
     x.className = 'row-purge';
     x.type = 'button';
     x.dataset.purge = n.id;
-    x.title = 'delete forever';
-    x.setAttribute('aria-label', 'delete ' + (n.title?.trim() || 'untitled') + ' forever');
+    x.title = n._shared ? 'remove the link for good — it stays theirs' : 'delete forever';
+    x.setAttribute('aria-label', (n._shared ? 'remove the link to ' : 'delete ')
+      + (n.title?.trim() || 'untitled') + (n._shared ? ' for good' : ' forever'));
     x.textContent = '✕';
     x.addEventListener('click', (e) => { e.stopPropagation(); askPurge(n.id); });
     row.classList.add('has-purge');
@@ -1651,7 +1702,7 @@ async function openNote(id) {
    * first note. */
   await primeSanitizer();
 
-  const inBin = !!S.current.deleted_at;
+  const inBin = !!S.current.deleted_at || isBinnedShare(S.current);
   const owned = S.current.user_id === myId();
   const editable = canEdit(S.current);
 
@@ -2124,7 +2175,7 @@ function updateStatus(err) {
 
   const bits = [];
   paintVisibility(S.current);
-  if (S.current.deleted_at) bits.push('in the recycle bin');
+  if (S.current.deleted_at || isBinnedShare(S.current)) bits.push('in the recycle bin');
   else if (roleOf(S.current) === 'view') bits.push('read only');
   else if (roleOf(S.current) === 'edit') bits.push('shared · ' + S.mode);
   else bits.push(S.mode);
@@ -2163,6 +2214,22 @@ async function binNote(note) {
   if (S.dirty) await flush();
 
   try {
+    if (note.user_id !== myId()) {
+      const grant = myGrant(note);
+      if (!grant) { toast('this note is not yours to remove.'); return false; }
+      await db.binShare(grant.note_id, true);
+      grant.binned_at = new Date().toISOString();
+      indexShares();
+      if (S.current && isBinnedShare(S.current)) {
+        S.current = null;
+        S.dirty = false;
+        location.hash = '#/';
+      }
+      await refreshLists();
+      toast('moved to your recycle bin — it stays theirs.');
+      return true;
+    }
+
     const ids = subtreeIds(note);
     await db.updateNotes(ids, { deleted_at: new Date().toISOString() });
 
@@ -2186,6 +2253,19 @@ async function binNote(note) {
 
 async function restoreNote(note) {
   try {
+    if (note.user_id !== myId()) {
+      const mine = myEmail();
+      const grant = S.shares.find((g) => g.note_id === note.id && g.email
+        && g.email.toLowerCase() === mine);
+      if (!grant) { toast('that is not yours to restore.'); return false; }
+      await db.binShare(note.id, false);
+      grant.binned_at = null;
+      indexShares();
+      await refreshLists();
+      toast('back in your notes.');
+      return true;
+    }
+
     const ids = subtreeIds(note);
     const saved = await db.updateNote(note.id, { deleted_at: null });
     /* what came out with it goes back with it */
@@ -2257,6 +2337,13 @@ function askPurge(what) {
   } else {
     const note = S.trash.find((x) => x.id === what);
     if (!note) return;
+    if (note._shared) {
+      el.purgeTitle.textContent = 'remove the link to “' + (note.title?.trim() || 'untitled') + '” for good?';
+      el.purgeText.textContent = 'it leaves your recycle bin and you can no longer open it. it stays theirs — nothing they wrote is deleted. there is no undo.';
+      el.purgeGo.textContent = 'remove the link';
+      el.purge.showModal();
+      return;
+    }
     const kids = subtreeIds(note).length - 1;
     el.purgeTitle.textContent = 'delete “' + (note.title?.trim() || 'untitled') + '” for good?';
     el.purgeText.textContent = 'it leaves the recycle bin and is gone — no undo.'
@@ -2276,8 +2363,23 @@ async function doPurge() {
 
   try {
     if (what === 'all') {
-      const gone = new Set(S.trash.map((n) => n.id));
-      await db.purgeNotes([...gone]);
+      const own = S.trash.filter((n) => !n._shared && n.user_id === myId());
+      const shared = S.trash.filter((n) => n._shared);
+      const gone = new Set(own.map((n) => n.id));
+      if (own.length) await db.purgeNotes([...gone]);
+      const goneGrants = new Set();
+      for (const n of shared) {
+        const grant = S.shares.find((g) => g.note_id === n.id && g.email
+          && g.email.toLowerCase() === myEmail());
+        if (!grant) continue;
+        await db.removeShare(grant.id);
+        goneGrants.add(grant.id);
+        gone.add(n.id);
+      }
+      if (goneGrants.size) {
+        S.shares = S.shares.filter((g) => !goneGrants.has(g.id));
+        indexShares();
+      }
       for (const n of S.trash) {
         if (n.parent_id && gone.has(n.parent_id)) n.parent_id = null;
       }
@@ -2287,6 +2389,20 @@ async function doPurge() {
       toast('the recycle bin is empty.');
     } else {
       const note = S.trash.find((n) => n.id === what);
+      if (note && note._shared) {
+        const grant = S.shares.find((g) => g.note_id === note.id && g.email
+          && g.email.toLowerCase() === myEmail());
+        if (!grant) throw new Error('that is not yours to remove');
+        await db.removeShare(grant.id);
+        S.shares = S.shares.filter((g) => g.id !== grant.id);
+        indexShares();
+        S.trash = S.trash.filter((n) => n.id !== note.id);
+        if (S.current && S.current.id === note.id) closeNote();
+        toast('the link is gone — it stays theirs.');
+        paintList();
+        if (S.current) updateStatus();
+        return;
+      }
       const ids = subtreeIds(note);
       const gone = new Set(ids);
       await db.purgeNotes(ids);
@@ -2535,9 +2651,10 @@ async function togglePublicLink() {
   }
 }
 
-/* Removing yourself is a delete of the grant addressed to you, which the policy
- * now permits. The row is the truth both sides read, so it goes rather than
- * being hidden: the owner's list and your tree must not disagree. */
+/* Removing a shared note from your list is reversible: the grant addressed to
+ * you waits in your recycle bin (its `binned_at` is set by the database for your
+ * own email only). The link is removed for good only from the bin, and even then
+ * only your access goes — the note stays its owner's. */
 async function leaveShare() {
   const note = S.current;
   if (!note) return;
@@ -2546,38 +2663,20 @@ async function leaveShare() {
 
   el.shareLeaveGo.disabled = true;
   try {
-    await db.removeShare(grant.id);
-    S.shares = S.shares.filter((x) => x.id !== grant.id);
+    await db.binShare(grant.note_id, true);
+    grant.binned_at = new Date().toISOString();
     indexShares();
-
-    /* The list is painted from memory, and the database only stops *returning*
-     * this note on the next read — so a tree left alone would keep showing a
-     * note the screen can no longer open. What left is the grant, and the grant
-     * covers the note it names and everything under it, so that whole subtree
-     * goes with it. */
-    const gone = new Set([note.id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const n of S.notes) {
-        if (!gone.has(n.id) && n.parent_id && gone.has(n.parent_id)) { gone.add(n.id); grew = true; }
-      }
-      for (const n of S.trash) {
-        if (!gone.has(n.id) && n.parent_id && gone.has(n.parent_id)) { gone.add(n.id); grew = true; }
-      }
-    }
-    S.notes = S.notes.filter((n) => !gone.has(n.id));
-    S.trash = S.trash.filter((n) => !gone.has(n.id));
-    for (const id of gone) { S.byId.delete(id); S.fetched.delete(id); }
+    await refreshLists();
 
     el.share.close();
-    /* The note is no longer yours to see, so the screen cannot keep showing it:
-     * fall back to the parent if that is still readable, else to no note. */
+    /* The note is no longer in your tree; fall back to the parent if that is
+     * still readable, else to no note. */
     const parent = note.parent_id ? S.byId.get(note.parent_id) : null;
-    if (parent && roleOf(parent)) location.hash = '#/n/' + parent.id;
+    if (parent && roleOf(parent) && !isBinnedShare(parent)) location.hash = '#/n/' + parent.id;
     else location.hash = '';
+    el.shareLeaveGo.disabled = false;
     paintList();
-    toast('removed from your list — it is still theirs.');
+    toast('moved to your recycle bin — it stays theirs.');
   } catch (err) {
     el.shareLeaveGo.disabled = false;
     leaveMsg(friendly(err));

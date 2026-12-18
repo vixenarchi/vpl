@@ -1,23 +1,17 @@
-/* Leaving a share.
+/* Removing a share is reversible, and only ever yours to remove.
  *
- * Before this, a grant addressed to you could only be removed by the person who
- * made it. The policies were written from one side: the owner had `for all`, the
- * addressee had `for select`. So a note somebody shared with you stayed in your
- * tree for ever, and the only way out was deleting your account.
+ * A shared note goes to your recycle bin first (the grant addressed to you
+ * learns `binned_at`; the owner's note is never touched). From the bin it can
+ * come back, or its link can be removed for good — and even then only your
+ * access goes, the note stays its owner's.
  *
- * Four things are checked, and each is something a person would notice:
+ * Checked, each something a person would notice:
  *
- *   1. the addressee cannot delete *somebody else's* grant on someone else's
- *      note — the new policy is narrow, not "recipients may delete shares"
- *   2. the addressee can delete the grant addressed to their own address
- *   3. after doing so the note is gone from their list on a reload
- *   4. the owner's grant is the row that went: their share list loses it too,
- *      because the row is the truth both sides read
- *
- * The last one is the design decision written as an assertion: leaving deletes,
- * it does not hide. A hidden row would let the owner's screen and the
- * recipient's screen disagree, which is the shape of bug this project keeps
- * finding.
+ *   1. a stranger cannot delete somebody else's grant, nor bin it
+ *   2. the addressee's remove puts the grant in their bin, not out of existence
+ *   3. the note leaves their tree and waits in the bin; restore brings it back
+ *   4. removing the link for good from the bin ends only their access — the
+ *      owner's grant row and note are still there
  */
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
@@ -40,6 +34,14 @@ const srv = createServer((q, r) => {
 await new Promise((ok) => srv.listen(PORT, '127.0.0.1', ok));
 
 let pass = 0, fail = 0;
+const until = async (fn, ms = 10000, step = 150) => {
+  const t0 = Date.now();
+  for (;;) {
+    try { if (await fn()) return true; } catch { /* retry */ }
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, step));
+  }
+};
 const check = (name, ok, detail = '') => {
   if (ok) { pass++; console.log('  ok   ' + name + (detail ? ' — ' + detail : '')); }
   else { fail++; console.log('  FAIL ' + name + (detail ? ' — ' + detail : '')); }
@@ -124,7 +126,7 @@ const grant = await op.evaluate(async (id) => {
 }, noteId);
 check('the grant exists, addressed to the friend', !!grant, grant?.email || 'none');
 
-/* ── stranger must not be able to remove it ───────────────────────── */
+/* ── a stranger must not be able to bin or delete it ──────────────── */
 const sp = await newPage();
 await logIn(sp, stranger);
 const strangerDelete = await sp.evaluate(async (id) => {
@@ -132,19 +134,27 @@ const strangerDelete = await sp.evaluate(async (id) => {
   try { await removeShare(id); return 'DELETED'; }
   catch (e) { return e.message || String(e); }
 }, grant.id);
+const strangerBin = await sp.evaluate(async (noteId) => {
+  const { binShare } = await import('/lib/supabase.js');
+  try { const row = await binShare(noteId, true); return 'BINNED ' + JSON.stringify(row); }
+  catch (e) { return e.message || String(e); }
+}, noteId);
 const stillThere = await op.evaluate(async (id) => {
   const { listShares } = await import('/lib/supabase.js');
-  return (await listShares()).some((g) => g.id === id);
+  const row = (await listShares()).find((g) => g.id === id);
+  return row ? { present: true, binned: !!row.binned_at } : { present: false };
 }, grant.id);
 /* Two separate claims, because they fail apart: the row is still in the
  * database, AND the app says so rather than reporting a removal that did not
  * happen. A delete RLS refuses returns no error and no rows. */
-check('a stranger cannot delete the grant', stillThere);
+check('a stranger cannot delete the grant', stillThere.present);
+check('a stranger cannot put somebody else\'s grant in their bin',
+  stillThere.present && !stillThere.binned && !/^BINNED/.test(strangerBin), strangerBin);
 check('and the app says so instead of "removed"', !/DELETED/.test(strangerDelete),
   'delete said: ' + strangerDelete);
 await sp.close();
 
-/* ── the friend sees it, and can give it back ─────────────────────── */
+/* ── the friend sees it, and removes it to their bin ──────────────── */
 const fp = await newPage();
 await logIn(fp, friend);
 await fp.waitForTimeout(1500);
@@ -156,17 +166,17 @@ await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).click();
 await fp.waitForFunction((t) => document.getElementById('title').value === t, sharedTitle, { timeout: 8000 });
 
 const shareVisible = await fp.evaluate(() => !document.getElementById('btn-share').hidden);
-check('the friend gets a share button (to leave by)', shareVisible);
+check('the friend gets a share button (to remove by)', shareVisible);
 
 await fp.click('#btn-share');
 await fp.waitForSelector('#share[open]', { timeout: 5000 });
 const leaveShown = await fp.evaluate(() => !document.getElementById('share-leave').hidden);
 const ownerPartsHidden = await fp.evaluate(() =>
   document.getElementById('share-owner-link').hidden && document.getElementById('share-owner-people').hidden);
-check('the dialog offers leaving, not sharing', leaveShown && ownerPartsHidden);
+check('the dialog offers removing, not sharing', leaveShown && ownerPartsHidden);
 
 await fp.click('#share-leave-go');
-await fp.waitForTimeout(1500);
+await fp.waitForTimeout(1800);
 
 /* Without a reload. The tree is painted from memory and the database only stops
  * returning this note on the next read, so this is the half that a check after a
@@ -175,35 +185,84 @@ const stillOnScreen = await fp.locator(`#list-items .li-title:text-is("${sharedT
 check('the row leaves the tree at once, not on the next load', stillOnScreen === 0,
   stillOnScreen + ' still shown');
 
-/* ── the row went, for both people ────────────────────────────────── */
-const afterFriend = await fp.evaluate(async (id) => {
+const binnedGrant = await fp.evaluate(async (id) => {
   const { listShares } = await import('/lib/supabase.js');
   const all = await listShares();
-  return all.some((g) => g.id === id);
+  return { present: all.some((g) => g.id === id), binned: !!all.find((g) => g.id === id)?.binned_at };
+}, grant.id);
+check('the grant is still there — only put in the bin', binnedGrant.present && binnedGrant.binned,
+  JSON.stringify(binnedGrant));
+
+/* The bin holds a shared row of its own, read-only, with restore and remove-for-good. */
+await fp.click('#btn-bin');
+const binRow = fp.locator('#list-items li', { hasText: sharedTitle }).first();
+check('the shared note waits in the friend\'s recycle bin with a restore button',
+  await until(async () => (await binRow.count()) > 0 && (await binRow.locator('.row-restore').count()) === 1, 10000));
+check('and the bin row still says it is somebody else\'s',
+  ((await binRow.textContent()) || '').toLowerCase().includes('shared'));
+await binRow.locator('.row-restore').click();
+await fp.waitForTimeout(1600);
+check('restoring takes the grant out of the bin', await fp.evaluate(async (id) => {
+  const { listShares } = await import('/lib/supabase.js');
+  return !(await listShares()).find((g) => g.id === id)?.binned_at;
+}, grant.id));
+check('and the shared row leaves the bin',
+  await until(async () => (await fp.locator('#list-items li', { hasText: sharedTitle }).count()) === 0, 8000));
+
+await fp.click('#btn-bin');
+await fp.waitForTimeout(400);
+check('the note is back in the friend\'s tree',
+  (await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).count()) === 1);
+
+/* ── remove again, then remove the link for good from the bin ─────── */
+await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).click();
+await fp.waitForFunction((t) => document.getElementById('title').value === t, sharedTitle, { timeout: 8000 });
+await fp.click('#btn-share');
+await fp.waitForSelector('#share[open]', { timeout: 5000 });
+await fp.click('#share-leave-go');
+await fp.waitForTimeout(1800);
+await fp.goto(BASE);
+await fp.waitForSelector('#app', { state: 'visible', timeout: 20000 });
+await fp.waitForTimeout(1800);
+const afterReload = await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).count();
+check('after a reload the note is gone from the friend\'s tree', afterReload === 0);
+
+await fp.click('#btn-bin');
+const binRow2 = fp.locator('#list-items li', { hasText: sharedTitle }).first();
+await until(async () => (await binRow2.count()) > 0 && (await binRow2.locator('.row-purge').count()) === 1, 10000);
+await binRow2.locator('.row-purge').click();
+await fp.waitForSelector('#purge[open]', { timeout: 5000 });
+const purgeSaid = (await fp.textContent('#purge-text')) || '';
+check('the bin\'s remove-for-good says the note stays theirs', /stays theirs/i.test(purgeSaid), purgeSaid.trim());
+await fp.click('#purge-go');
+await fp.waitForTimeout(1600);
+check('the shared row leaves the bin for good',
+  await until(async () => (await fp.locator('#list-items li', { hasText: sharedTitle }).count()) === 0, 8000));
+
+/* ── the link went, for both people; the note stayed the owner's ──── */
+const afterFriend = await fp.evaluate(async (id) => {
+  const { listShares } = await import('/lib/supabase.js');
+  return (await listShares()).some((g) => g.id === id);
 }, grant.id);
 check('the grant is gone from the friend\'s side', afterFriend === false);
 
 const afterOwner = await op.evaluate(async (id) => {
   const { listShares } = await import('/lib/supabase.js');
-  const all = await listShares();
-  return all.some((g) => g.id === id);
+  return (await listShares()).some((g) => g.id === id);
 }, grant.id);
 check('the owner\'s share list no longer has it (one row, one truth)', afterOwner === false);
 
-/* ── and on a fresh load the note is not in the friend's tree ─────── */
-await fp.goto(BASE);
-await fp.waitForSelector('#app', { state: 'visible', timeout: 20000 });
-await fp.waitForTimeout(2000);
-const afterReload = await fp.locator(`#list-items .li-title:text-is("${sharedTitle}")`).count();
-check('after a reload the note is gone from the friend\'s tree', afterReload === 0);
-
-/* ── the owner still has it: leaving is not deleting ──────────────── */
 const ownerStillHas = await op.evaluate(async (id) => {
   const { listNotes } = await import('/lib/supabase.js');
   const all = await listNotes();
   return all.some((n) => n.id === id && n.title);
 }, noteId);
-check('the owner still has the note — leaving is not deleting', ownerStillHas);
+check('the owner still has the note — removing the link is not deleting', ownerStillHas);
+const friendSeesNothing = await fp.evaluate(async (id) => {
+  const { listNotes } = await import('/lib/supabase.js');
+  return (await listNotes()).some((n) => n.id === id);
+}, noteId);
+check('and the friend can no longer see it', friendSeesNothing === false);
 
 check('no page or console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 

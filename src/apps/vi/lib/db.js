@@ -18,7 +18,7 @@ const I = 'id,project_id,text,stage,color,reason,exploration,explored_at,positio
 /* ── projects: one row is one funnel ──────────────────────────────── */
 /* a funnel is the biggest thing a person can lose here: ✕ bins it, and the
  * rail keeps the way back until somebody says "for good" */
-export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vi', select: P, title: 'untitled funnel' });
 
 /* ── ideas: one row is one sticky note ────────────────────────────── */

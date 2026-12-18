@@ -134,7 +134,9 @@ candidate or offer: its own proofs, its own report, its own tally.
   desk belongs to the check, because a rule is the same rule for every row; a
   proof belongs to that row only.
 - **✕ on a row is a bin.** The row waits with its proofs, can be restored, and
-  only the second press destroys it — and a shared check never shows the bin.
+  only the second press destroys it. A shared check cannot be binned by a guest
+  — removing it only moves the guest's grant to their bin, and the owner's check
+  stays theirs.
 
 ## What is not here
 

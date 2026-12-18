@@ -183,11 +183,51 @@ async function loadNodes() {
   /* What you own plus what was shared with you by address — the database has
    * already decided that (vf_nodes_own_all, vf_nodes_shared_read), so this does
    * not filter again. A public code is not a grant: it is read through
-   * readShare() by somebody who may have no account at all. */
-  const all = await db.listNodes();
-  S.nodes = all.filter((n) => !n.deleted_at);
-  S.trash = all.filter((n) => n.deleted_at)
-    .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+   * readShare() by somebody who may have no account at all.
+   *
+   * A shared folder whose grant I moved to my bin is not part of the live tree:
+   * its root waits in the bin read-only, and the owner's rows are untouched. */
+  const [all, shares] = await Promise.all([
+    db.listNodes(),
+    db.listShares().catch(() => S.shares || []),
+  ]);
+  S.shares = shares;
+  const meId = S.me?.id || null;
+  const meEmail = (S.me?.email || '').toLowerCase();
+  const binned = new Map();
+  for (const g of shares) {
+    if (!g.binned_at || !g.node_id || !g.email) continue;
+    if (g.email.toLowerCase() === meEmail && g.owner_id !== meId) binned.set(g.node_id, g);
+  }
+  const byId = new Map(all.map((n) => [n.id, n]));
+  const underBinned = (n) => {
+    if (n.user_id === meId) return null;
+    let cur = n;
+    for (let guard = 0; cur && guard < 64; guard++) {
+      if (binned.has(cur.id)) return binned.get(cur.id);
+      cur = cur.parent_id ? byId.get(cur.parent_id) : null;
+    }
+    return null;
+  };
+  const live = [];
+  const ownTrash = [];
+  const sharedBin = [];
+  for (const n of all) {
+    if (n.user_id === meId) {
+      if (n.deleted_at) ownTrash.push(n);
+      else live.push(n);
+      continue;
+    }
+    const g = underBinned(n);
+    if (g) {
+      if (n.id === g.node_id) sharedBin.push({ ...n, _shared: true, binned_at: g.binned_at });
+      continue;
+    }
+    if (!n.deleted_at) live.push(n);
+  }
+  S.nodes = live;
+  S.trash = [...ownTrash, ...sharedBin]
+    .sort((a, b) => new Date(b.deleted_at || b.binned_at) - new Date(a.deleted_at || a.binned_at));
 }
 
 async function loadShares() {
@@ -365,30 +405,39 @@ function paintList() {
   });
 }
 
-/* Giving a shared folder or file back. The button only appears on the row the
- * grant names (see myGrantAt in lib/tree.js), so this is one id and one decision.
- *
- * Leaving is not deleting: the file stays where it is, with whoever shared it.
- * Only the row addressed to me goes, which is the only row here that is mine. */
+/* Removing a shared folder or file from your list is reversible: the grant
+ * addressed to you waits in your recycle bin, and the link is removed for good
+ * only from there. The button appears only on the row the grant names. */
 async function leaveNode(n) {
-  const label = n.title?.trim() || n.file_name || 'it';
-  if (!confirm(`Remove “${label}” from your list? It stays theirs.`)) return;
-
   try {
-    await db.leaveShare([n.id]);
+    await db.binShare(n.id, true);
     await loadNodes();
-    await loadShares();
     paintList();
     if (S.current && !S.nodes.some((x) => x.id === S.current.id)) {
       el.view.hidden = true;
       location.hash = '';
     }
-    el['dir-msg'].textContent = 'removed from your list — it is still theirs';
+    el['dir-msg'].textContent = 'moved to your recycle bin — it stays theirs';
     el['dir-msg'].dataset.state = 'ok';
   } catch (err) {
-    el['dir-msg'].textContent = err.message || 'could not leave';
+    el['dir-msg'].textContent = err.message || 'could not remove';
     el['dir-msg'].dataset.state = 'bad';
   }
+}
+
+/* The grant addressed to my email that covers this node (or the nearest
+ * ancestor of it that carries one). */
+function myGrantFor(n) {
+  const me = (S.me?.email || '').toLowerCase();
+  if (!me || !n) return null;
+  const byId = new Map([...S.nodes, ...S.trash].map((x) => [x.id, x]));
+  let cur = n;
+  for (let guard = 0; cur && guard < 64; guard++) {
+    const g = S.shares.find((s) => s.node_id === cur.id && s.email && s.email.toLowerCase() === me);
+    if (g) return g;
+    cur = cur.parent_id ? byId.get(cur.parent_id) : null;
+  }
+  return null;
 }
 
 function paintDirView() {
@@ -630,9 +679,9 @@ el['btn-bin'].addEventListener('click', () => {
 
 async function restoreOne(n) {
   try {
-    await db.restoreNode(n.id);
+    if (n._shared) await db.binShare(n.id, false);
+    else await db.restoreNode(n.id);
     await loadNodes();
-    await loadShares().catch(() => {});
     /* The bin stays open. Putting something back is a decision about one row,
      * and leaving the place you are standing in is a second, unasked one — vn
      * leaves the bin open here too. */
@@ -647,6 +696,17 @@ async function restoreOne(n) {
  * buttons of its own, so this is only ever the first meaning. */
 async function binOne(n) {
   try {
+    if (n.user_id !== S.me?.id) {
+      const g = myGrantFor(n);
+      if (!g) { toast('that is not yours to remove'); return; }
+      await db.binShare(g.node_id, true);
+      await loadNodes();
+      if (S.current && !S.nodes.some((x) => x.id === S.current.id)) renderWelcome();
+      paintList();
+      if (S.current) paintDirView();
+      toast('moved to your recycle bin — it stays theirs');
+      return;
+    }
     await db.binNode(n.id);
     /* A folder's contents are not binned with it — the same rule as vn: a
      * deleted folder's children move up rather than disappearing quietly. The
@@ -666,6 +726,14 @@ el['btn-del'].addEventListener('click', () => { if (S.current) binOne(S.current)
 
 function askPurge(n) {
   S.purging = n;
+  if (n._shared) {
+    el['purge-title'].textContent = 'remove the link for good?';
+    el['purge-text'].textContent =
+      `“${n.title || n.file_name || 'it'}” stays theirs — only your link to it goes, and you can no longer open it.`;
+    el['purge-go'].dataset.all = '';
+    el.purge.showModal();
+    return;
+  }
   const depth = descendants(n.id).length;
   el['purge-title'].textContent = 'delete for good?';
   el['purge-text'].textContent = depth
@@ -698,13 +766,21 @@ el['purge-go'].addEventListener('click', async () => {
   S.purging = null;
   try {
     if (all) {
-      for (const t of [...S.trash]) await db.purgeNode(t).catch(() => {});
+      for (const t of [...S.trash]) {
+        if (t._shared) await db.leaveShare([t.id]).catch(() => {});
+        else await db.purgeNode(t).catch(() => {});
+      }
       toast('the bin is empty');
     } else {
       if (!n) return;
-      for (const k of descendants(n.id).reverse()) await db.purgeNode(k).catch(() => {});
-      await db.purgeNode(n);
-      toast('deleted for good');
+      if (n._shared) {
+        await db.leaveShare([n.id]);
+        toast('the link is gone — it stays theirs');
+      } else {
+        for (const k of descendants(n.id).reverse()) await db.purgeNode(k).catch(() => {});
+        await db.purgeNode(n);
+        toast('deleted for good');
+      }
     }
     await loadNodes();
     paintList();

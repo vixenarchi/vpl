@@ -21,7 +21,7 @@ const T = 'id,project_id,term,meaning,created_at';
 /* ── documents ────────────────────────────────────────────────────── */
 /* a document is the container: the rows inside it are only readable through it,
  * so losing the document is the biggest loss this app can cause. ✕ bins it. */
-export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject } =
+export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vr', select: P, title: 'untitled spec' });
 
 /* A shared document can become yours. Reading is allowed by the share, writing

@@ -230,7 +230,7 @@ export async function exportBundle(rootId = null) {
  * chapter. The database generates the code; the client never chooses one.
  */
 
-const SHARE_FIELDS = 'id,note_id,owner_id,code,email,role,pending,created_at';
+const SHARE_FIELDS = 'id,note_id,owner_id,code,email,role,pending,binned_at,created_at';
 
 /* Everything this viewer may see: grants it owns, grants addressed to it, and
  * any public code (a public link has to resolve without an account). The app
@@ -304,6 +304,18 @@ export async function setShareRole(id, role) {
     .update({ role }).eq('id', id).select(SHARE_FIELDS).single();
   if (error) throw error;
   return data;
+}
+
+/* A shared note waits in your bin before the link goes for good: the grant
+ * addressed to you learns `binned_at`, set by a security-definer function for
+ * your own email only. The owner's note is never touched. */
+export async function binShare(noteId, binned = true) {
+  const db = await client();
+  const { data, error } = await db.rpc('vn_share_bin', { p_target: noteId, p_binned: !!binned });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('that is not yours to remove');
+  return row;
 }
 
 /* A delete that RLS refuses returns no error and no rows: PostgREST matches

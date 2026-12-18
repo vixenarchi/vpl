@@ -436,17 +436,78 @@ const leaveInPane = await gp.locator('#dir-items .row-leave').count();
 ok(subSeen === 1 && leaveOnSub === 0 && leaveInPane === 0,
   'and nothing inside it does', `sub=${subSeen} its leave=${leaveOnSub} pane=${leaveInPane}`);
 
-/* Now actually leave. The folder keeps existing for its owner; only the grant
- * addressed to this account goes, which is the only row here that is theirs. */
+/* Removing a shared folder is reversible: it goes to the guest's bin first.
+ * The folder keeps existing for its owner; only the grant addressed to this
+ * account moves, and only from the bin can the link go for good. */
 await thisRow.locator('.row-leave').first().click();
 ok(await until(async () => !((await gp.textContent('#list-items')) || '').includes(DIR), 20000),
-  'leaving takes the folder out of the rail');
+  'removing takes the folder out of the rail');
 const ownerStill = await pg.evaluate(async (title) => {
   const db = await import('/lib/db.js');
   const all = await db.listNodes();
   return all.some((n) => n.title === title && !n.deleted_at);
 }, DIR);
-ok(ownerStill, 'and it is still the owner\'s folder — leaving is not deleting');
+ok(ownerStill, 'and it is still the owner\'s folder — removing is not deleting');
+
+const grantBinned = await gp.evaluate(async (title) => {
+  const db = await import('/lib/db.js');
+  const nodes = await db.listNodes();
+  const node = nodes.find((n) => n.kind === 'dir' && n.title === title);
+  const shares = await db.listShares();
+  const g = shares.find((s) => s.node_id === node?.id && s.email && s.email.toLowerCase() === 'vpl-guest@terg.hr');
+  return { node: node?.id || '', present: !!g, binned: !!g?.binned_at };
+}, DIR);
+ok(grantBinned.present && grantBinned.binned,
+  'the grant still exists — only put in the guest\'s bin', JSON.stringify(grantBinned));
+
+await gp.click('#btn-bin');
+const binRow = gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: DIR }) }).first();
+ok(await until(async () => (await binRow.locator('.row-restore').count()) === 1, 15000),
+  'the shared folder waits in the guest\'s bin with restore and ✕');
+ok(((await binRow.textContent()) || '').toLowerCase().includes('shared'),
+  'and the bin row still says it is somebody else\'s');
+await binRow.locator('.row-restore').click();
+ok(await until(async () => await gp.evaluate(async (title) => {
+  const db = await import('/lib/db.js');
+  const nodes = await db.listNodes();
+  const node = nodes.find((n) => n.kind === 'dir' && n.title === title);
+  const shares = await db.listShares();
+  const g = shares.find((s) => s.node_id === node?.id && s.email && s.email.toLowerCase() === 'vpl-guest@terg.hr');
+  return !g?.binned_at;
+}, DIR), 15000), 'restoring takes the grant out of the bin');
+await gp.click('#btn-bin');
+const rowAgain = gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: DIR }) }).first();
+ok(await until(async () => (await rowAgain.locator('.row-leave').count()) === 1, 15000),
+  'the shared folder is back in the guest\'s rail');
+
+/* remove again, then remove the link for good from the bin */
+await rowAgain.locator('.row-leave').click();
+ok(await until(async () => !((await gp.textContent('#list-items')) || '').includes(DIR), 15000),
+  'removing again takes it out of the rail');
+await gp.click('#btn-bin');
+const binRow2 = gp.locator('#list-items .tree-row', { has: gp.locator('.li-title', { hasText: DIR }) }).first();
+ok(await until(async () => (await binRow2.locator('.row-purge').count()) === 1, 15000),
+  'the shared folder is in the bin again');
+await binRow2.locator('.row-purge').click();
+ok(await until(async () => await gp.locator('#purge[open]').count() === 1, 8000),
+  '✕ asks before removing the link');
+const purgeText = (await gp.textContent('#purge-text')) || '';
+ok(/stays theirs/i.test(purgeText), 'and the question says the folder stays theirs', purgeText.trim());
+await gp.click('#purge-go');
+ok(await until(async () => (await gp.locator('#list-items .tree-row').filter({ hasText: DIR }).count()) === 0, 15000),
+  'the shared row leaves the bin for good');
+const grantGone = await pg.evaluate(async (title) => {
+  const db = await import('/lib/db.js');
+  const rows = await db.listNodes();
+  const node = rows.find((n) => n.kind === 'dir' && n.title === title);
+  const shares = await db.listShares();
+  return {
+    ownerStill: !!node && !node.deleted_at,
+    grantGone: !shares.some((s) => s.node_id === node?.id && s.email && s.email.toLowerCase() === 'vpl-guest@terg.hr'),
+  };
+}, DIR);
+ok(grantGone.ownerStill, 'the folder is still the owner\'s — removing the link is not deleting');
+ok(grantGone.grantGone, 'and the grant is gone for good');
 
 /* ── 6. the phone ────────────────────────────────────────────────────── */
 await pg.setViewportSize({ width: 390, height: 844 });

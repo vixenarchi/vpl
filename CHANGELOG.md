@@ -8,6 +8,34 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- a shared thing now waits in your recycle bin before the link goes for good.
+  Every `<prefix>_shares` table learns `binned_at` plus a security-definer
+  `<prefix>_share_bin(p_target, p_binned)` that sets or clears it only for the
+  row addressed to the caller's own email — the owner's note, job, folder or
+  file is never touched, and no general UPDATE policy is given to addressees
+  (`20261231000500_a_shared_thing_can_wait_in_your_bin.sql`). Removing a shared
+  row moves my grant to my bin (`remove` / *move to my recycle bin*), the bin
+  lists shared rows read-only with restore and ✕, restoring clears `binned_at`,
+  and ✕ from the bin removes only my link (`leaveShare`) while the thing stays
+  its owner's. Wired through `projectsKit`, `deskKit`/`deskScreen`, and each
+  app's own rail: `vn`, `vi`, `vr`, `vz`, `vf`, `vd`, `vc`, `va`
+- tests for the reversible shared bin: `leave-check` (vn, incl. a stranger
+  cannot bin or delete the grant), `vf-check` (vf, remove → bin → restore →
+  remove link for good — the owner's folder stays), `rail-share-bin` (vi, vz)
+  and `desk-share-bin` (vd, the desk shell), wired into the gate
+
+### Changed
+
+- `vn` share dialog for somebody else's note says *move to my recycle bin* and
+  explains that the link can be removed for good from the bin; `vf` and the
+  project rails say `remove` on a shared row instead of `leave`
+- docs (`bin.md`, `api.md`, `rules.md`, `best-practices.md`, `vc.md`) describe
+  the reversible shared bin and the `<prefix>_share_bin` API
+
 ## [0.2.2] - 2026-12-18
 
 ### Fixed

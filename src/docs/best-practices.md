@@ -135,19 +135,20 @@ matters the first time you reach for one:
 
 - **A note somebody shared with you is theirs.** You cannot rename it, you
   cannot bin it, and you cannot pass it on — sharing is one step, never a chain.
-- **But the grant is addressed to you, so you can give it back.** In `vn` the
-  share dialog offers *remove from my list*; in the other apps the row carries a
-  `leave` button where your own rows carry a `✕`. Binned is a cross; given back
-  is a leaving.
-- **Leaving deletes the grant, it does not hide it.** The row is the truth both
-  people read: your tree and their "shared with" list are looking at one record.
-  Hiding it would let the two disagree, which is the shape of bug this project
-  keeps finding. The consequence to know is that **the owner's list loses you
-  too** — they will see that you are no longer there, rather than a share that
-  looks alive and isn't. If they still want you to have it, they share again, and
-  that is a fresh decision on their part, which is what it is.
-- **Leaving is not deleting.** The note, the funnel, the file stays exactly
-  where it was, with the person who made it. Nothing you could read is lost.
+- **But the grant is addressed to you, so you can put it aside.** Removing a
+  shared thing is reversible: it goes to **your recycle bin** first (only the
+  grant addressed to your own email learns `binned_at`; the owner's row is never
+  touched). In `vn` the share dialog offers *move to my recycle bin*; the other
+  apps' shared rows carry `remove` where your own rows carry a `✕`. From the bin
+  you can restore it, or press ✕ to remove the link for good.
+- **Only removing the link for good deletes the grant.** That is the bin's ✕:
+  it deletes the grant addressed to you, not the owner's note/funnel/file, and
+  not before you explicitly asked from the bin. The owner's row is the same
+  record; until that second step your grant sits in your bin with `binned_at`
+  set, and their thing stays live for them.
+- **Removing a link is not deleting the thing.** The note, the funnel, the file
+  stays exactly where it was, with the person who made it. Nothing you could
+  read is lost, and the owner keeps it after your link is gone.
 - **A grant you received cannot be granted onward.** If somebody has to reach a
   colleague, ask the owner; a chain of shares would make "who can see this" a
   question with no answer.

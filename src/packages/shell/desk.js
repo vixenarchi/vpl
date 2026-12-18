@@ -263,18 +263,19 @@ export function deskScreen({
       li.innerHTML = S.jobBin
         ? `<span class="pick bin-row-name">${esc(p.title || 'untitled ' + thing)}</span>`
           + `<span class="tpl" title="${esc(tplLabel(tpl))}">${esc(tpl.id)}</span>`
+          + (mine ? '' : '<span class="shared-mark" title="shared with you — this is only your link to it">shared</span>')
           + '<span class="tools">'
-          + '<button class="row-restore" type="button" data-back title="put it back">restore</button>'
-          + '<button class="kill" type="button" data-purge title="delete it for good">✕</button>'
+          + `<button class="row-restore" type="button" data-back title="${mine ? 'put it back' : 'restore it to your list — the link is still live'}">restore</button>`
+          + `<button class="kill" type="button" data-purge title="${mine ? 'delete it for good' : 'remove the link for good — it stays theirs'}">✕</button>`
           + '</span>'
         : `<button class="pick" type="button">${esc(p.title || 'untitled ' + thing)}</button>`
           + `<span class="tpl" title="${esc(tplLabel(tpl))}">${esc(tpl.id)}</span>`
           + (mine ? '' : '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>')
-          /* the bin is the owner's decision, so a shared row gets no ✕ — but the
-           * grant addressed to you is yours to give back, or it sits here for ever */
+          /* a shared row's remove is reversible: it goes to your bin like any
+           * other row, and only from there is the link removed for good */
           + (mine
             ? '<button class="kill" type="button" title="move it to the recycle bin">✕</button>'
-            : '<button class="leave" type="button" title="remove it from your list — it stays theirs">leave</button>');
+            : '<button class="leave" type="button" title="remove it from your list — it goes to your recycle bin; it stays theirs">remove</button>');
       list.append(li);
     }
     $('#proj-none').hidden = S.projects.length > 0;
@@ -290,19 +291,31 @@ export function deskScreen({
       const row = e.target.closest('.proj-row');
       if (!row) return;
       const id = row.dataset.id;
+      const shared = (p) => !!p && p.user_id !== S.session?.user?.id;
       if (back) {
         const p = S.projects.find((x) => x.id === id);
-        await db.restoreProject(id);
+        /* a shared job's bin is its grant's binned_at; its own row was never touched */
+        if (shared(p)) await db.binShare(id, false);
+        else await db.restoreProject(id);
         /* restoring leaves the bin and opens what was restored: a job that comes
          * back into a list you are not looking at is a job that came back silently */
         S.jobBin = false;
         await hooks.loadProjects();
         await openJob(id).catch(() => {});
-        toast('“' + (p?.title || 'the ' + thing) + '” is back');
+        toast(shared(p)
+          ? '“' + (p?.title || 'the ' + thing) + '” is back in your list'
+          : '“' + (p?.title || 'the ' + thing) + '” is back');
         return;
       }
       if (purge) {
         const p = S.projects.find((x) => x.id === id);
+        if (shared(p)) {
+          if (!confirm(`remove the link to “${p?.title || 'this ' + thing}” for good? it stays theirs.`)) return;
+          await db.leaveShare(id);
+          await hooks.loadProjects();
+          toast('the link is gone — it stays theirs');
+          return;
+        }
         if (!confirm(`delete “${p?.title || 'this ' + thing}” for good?${purgeExtra}`)) return;
         await db.deleteProject(id);
         await hooks.loadProjects();
@@ -310,14 +323,19 @@ export function deskScreen({
       }
       if (leave) {
         const p = S.projects.find((x) => x.id === id);
-        if (!confirm(`Remove “${p?.title || 'this'}” from your list? It stays theirs.`)) return;
         try {
-          await db.leaveShare(id);
-          if (S.project?.id === id) { S.project = null; }
+          const wasOpen = S.project?.id === id;
+          if (wasOpen) S.project = null;
+          /* reversible: the grant waits in the bin, only its binned_at changes */
+          await db.binShare(id, true);
           await hooks.loadProjects();
-          toast('removed from your list — it is still theirs');
+          if (wasOpen) {
+            if (S.projects[0]) await openJob(S.projects[0].id);
+            else hooks.renderWelcome();
+          }
+          toast('moved to your recycle bin — it stays theirs');
         } catch (err) {
-          toast(err.message || 'could not leave');
+          toast(err.message || 'could not remove');
         }
         return;
       }

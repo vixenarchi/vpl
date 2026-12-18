@@ -252,24 +252,26 @@ function sharedWithMe(p) {
   return !!p.user_id && !!me && p.user_id !== me;
 }
 
-/* Giving a shared document back. The document stays with whoever shared it;
- * only the grant addressed to me goes. */
+/* Removing a shared document from your list is reversible: the grant addressed
+ * to you waits in your recycle bin; the link is removed for good only from the
+ * bin, and the document stays its owner's. */
 async function leaveProject(id) {
   const p = S.projects.find((x) => x.id === id);
   if (!p) return;
-  if (!confirm(`Remove “${p.title || 'this document'}” from your list? It stays theirs.`)) return;
   try {
-    await db.leaveShare(id);
+    await db.binShare(id, true);
     if (S.project && S.project.id === id) {
       S.project = null;
       showWelcome();
       location.hash = '';
     }
     S.projects = S.projects.filter((x) => x.id !== id);
+    S.funnelsBinned = (S.funnelsBinned || 0) + 1;
     paintProjects();
-    flash('removed from your list — it is still theirs.', 'ok');
+    paintJobBin();
+    flash('moved to your recycle bin — it stays theirs.', 'ok');
   } catch (err) {
-    flash(err.message || 'could not leave', 'bad');
+    flash(err.message || 'could not remove', 'bad');
   }
 }
 
@@ -280,15 +282,16 @@ function paintProjects() {
     ? S.projects.map((p) => `
       <li class="proj-row bin-row" data-id="${p.id}">
         <span class="pick" title="${esc(p.title)}">${esc(p.title)}</span>
-        <button class="row-restore" type="button" title="put it back" data-back-project="${p.id}">restore</button>
-        <button class="kill" type="button" title="delete it for good" data-purge-project="${p.id}">✕</button>
+        ${sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — this is only your link to it">shared</span>' : ''}
+        <button class="row-restore" type="button" title="${sharedWithMe(p) ? 'restore it to your list — the link is still live' : 'put it back'}" data-back-project="${p.id}">restore</button>
+        <button class="kill" type="button" title="${sharedWithMe(p) ? 'remove the link for good — it stays theirs' : 'delete it for good'}" data-purge-project="${p.id}">✕</button>
       </li>`).join('')
     : S.projects.map((p) => `
       <li class="proj-row ${S.project && p.id === S.project.id ? 'on' : ''}" data-id="${p.id}">
         <button class="pick" type="button" title="${esc(p.title)}">${esc(p.title)}</button>
         ${sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : ''}
         ${sharedWithMe(p)
-          ? `<button class="leave" type="button" title="remove this document from your list — it stays theirs" data-leave-project="${p.id}">leave</button>`
+          ? `<button class="leave" type="button" title="remove this document from your list — it goes to your recycle bin; it stays theirs" data-leave-project="${p.id}">remove</button>`
           : `<button class="kill o-only" type="button" title="move this document to the recycle bin" data-del-project="${p.id}">✕</button>`}
       </li>`).join('');
   $('#proj-none').hidden = S.projects.length > 0;
@@ -1917,21 +1920,34 @@ async function removeProject(id) {
 }
 
 async function restoreProject(id) {
-  if (!isOwner()) return;
   const p = S.projects.find((x) => x.id === id);
-  await db.restoreProject(id);
+  if (p && sharedWithMe(p)) {
+    await db.binShare(id, false);
+  } else {
+    if (!isOwner()) return;
+    await db.restoreProject(id);
+  }
   /* restoring leaves the bin and opens what came back, so nothing returns
    * silently into a list nobody is looking at */
   S.jobBin = false;
   await loadProjects();
   const back = S.projects.find((x) => x.id === id);
   if (back) await openProject(back);
-  void p;
 }
 
 async function purgeProject(id) {
-  if (!isOwner()) return;
   const p = S.projects.find((x) => x.id === id);
+  if (p && sharedWithMe(p)) {
+    if (!confirm(`remove the link to "${p.title || 'this document'}" for good? it stays theirs.`)) return;
+    try {
+      await db.leaveShare(id);
+      S.projects = S.projects.filter((x) => x.id !== id);
+      paintProjects();
+      paintJobBin();
+    } catch (e) { console.error(e); }
+    return;
+  }
+  if (!isOwner()) return;
   if (!confirm(`delete "${p?.title || 'this document'}" and every row in it, for good?`)) return;
   try {
     await db.deleteProject(id);

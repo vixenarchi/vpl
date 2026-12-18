@@ -17,11 +17,17 @@ One table column, one block of CSS, seven apps.
   with `is null` or `not is null`. Nothing is copied to a second table, nothing
   is archived, no id changes — so a restore puts the row back exactly where it
   was, in the same order.
-- **A shared document never shows the bin.** The share functions
-  (`vr_read_share`, `vd_read_share`, `vc_read_share`, `va_read_share`)
-  skip binned rows, so a guest reads the same document the owner sees and
-  "removed" means one thing. (`20261210000200_bin_share_view.sql`,
-  `…_bin_share_view_engine.sql`.)
+- **A shared thing waits in your bin before the link goes for good.** A grant
+  addressed to you lives in `<prefix>_shares` with a nullable `binned_at`.
+  Removing a shared row sets `binned_at` for the caller's own email only
+  through the security-definer `<prefix>_share_bin(p_target, p_binned)` — the
+  owner's note/job/folder is never touched. The bin shows my own deleted rows
+  and my binned grants side by side; restore clears `binned_at`, and ✕ from the
+  bin calls `leaveShare`, which deletes only the grant addressed to me. The
+  public/read share functions (`vr_read_share`, `vd_read_share`,
+  `vc_read_share`, `va_read_share`) still skip the owner's binned rows, so a
+  public reader reads the same document the owner sees. See
+  `20261231000500_a_shared_thing_can_wait_in_your_bin.sql`.
 - **Emptying is a verb, not a side effect.** `emptyBin` / `empty all` deletes
   rows by id, and only for the owner. vn's per-note purge asks first and names
   what it will take; the others are one press on a row that has already left

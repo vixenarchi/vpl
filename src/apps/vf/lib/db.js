@@ -176,7 +176,7 @@ export async function purgeNode(node) {
 export async function listShares() {
   const db = await client();
   return pages(
-    () => db.from('vf_shares').select('id,node_id,owner_id,code,email,role,created_at'),
+    () => db.from('vf_shares').select('id,node_id,owner_id,code,email,role,binned_at,created_at'),
     [['created_at', { ascending: true }], ['id', { ascending: true }]],
   );
 }
@@ -341,6 +341,15 @@ export async function onAuthChange(fn) {
  * no error and no rows, so without asking for the deleted row back the app would
  * report a removal that did not happen.
  */
+export async function binShare(nodeId, binned = true) {
+  const db = await client();
+  const { data, error } = await db.rpc('vf_share_bin', { p_target: nodeId, p_binned: !!binned });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error('that is not yours to remove');
+  return row;
+}
+
 export async function leaveShare(ids) {
   const db = await client();
   const s = await session();

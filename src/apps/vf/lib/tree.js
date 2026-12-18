@@ -15,7 +15,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 /* ── the tree ─────────────────────────────────────────────────────── */
 export function paintTree(S, el, handlers) {
   const dirs = S.showingTrash ? S.trash : S.nodes;
-  const folders = dirs.filter((n) => n.kind === 'dir');
+  /* in the bin a shared file root is shown too: it is a thing waiting there,
+   * even though the rail normally lists only folders */
+  const folders = dirs.filter((n) => n.kind === 'dir' || (S.showingTrash && n._shared));
 
   /* A search has to answer about files too, or it answers "nothing matches"
    * to the one question people ask it: "where is that file". A file is matched
@@ -137,9 +139,9 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
     const leave = document.createElement('button');
     leave.className = 'row-leave';
     leave.type = 'button';
-    leave.title = 'remove it from your list — it stays theirs';
-    leave.setAttribute('aria-label', `leave ${n.title || n.file_name || 'it'}`);
-    leave.textContent = 'leave';
+    leave.title = 'remove it from your list — it goes to your recycle bin; it stays theirs';
+    leave.setAttribute('aria-label', `remove ${n.title || n.file_name || 'it'} from your list`);
+    leave.textContent = 'remove';
     leave.addEventListener('click', (e) => { e.stopPropagation(); handlers.leave(n); });
     wrap.append(leave);
   }
@@ -153,7 +155,7 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
     const back = document.createElement('button');
     back.className = 'row-restore';
     back.type = 'button';
-    back.title = 'put it back';
+    back.title = n._shared ? 'put it back in your notes' : 'put it back';
     back.setAttribute('aria-label', `restore ${n.title || 'it'}`);
     back.textContent = '↺';
     back.addEventListener('click', (e) => { e.stopPropagation(); handlers.restore(n); });
@@ -162,8 +164,10 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
     const gone = document.createElement('button');
     gone.className = 'row-purge';
     gone.type = 'button';
-    gone.title = 'delete it for good';
-    gone.setAttribute('aria-label', `delete ${n.title || 'it'} for good`);
+    gone.title = n._shared ? 'remove the link for good — it stays theirs' : 'delete it for good';
+    gone.setAttribute('aria-label', n._shared
+      ? `remove the link to ${n.title || 'it'} for good`
+      : `delete ${n.title || 'it'} for good`);
     gone.textContent = '✕';
     gone.addEventListener('click', (e) => { e.stopPropagation(); handlers.purge(n); });
     wrap.append(gone);

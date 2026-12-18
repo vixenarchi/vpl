@@ -277,12 +277,11 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # see that they had left the model on NVIDIA.
   run "vn · a refusing model says where it went" env PORT="${PORT[vn]}" node ai-fail-check.mjs
   run "vn · sharing" env PORT="${PORT[vn]}" node share-check.mjs
-  # A grant addressed to you was a one-way door: the owner could take it back,
-  # the recipient could not, so somebody else's note sat in your tree for ever.
-  # Now the addressee may delete the grant addressed to their own address — and
-  # only that one. The row goes for both sides, because the row is the truth
-  # both of them read.
-  run "vn · a share addressed to you is yours to decline" node leave-check.mjs
+  # A grant addressed to you is yours to put aside: removing a shared thing
+  # moves only your grant to your bin (restore, or remove the link for good from
+  # there); the owner's note is untouched. A stranger can neither bin nor delete
+  # somebody else's grant.
+  run "vn · a shared note waits in your bin" node leave-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   # end to end as a stranger: two throwaway accounts of its own, its own server on
   # 8099, RLS exercised for real, and it refuses to run against a non-local
@@ -304,6 +303,7 @@ run "vi · ideas" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-c
 run "vi · the funnel, with a model" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-flow.mjs
 # a funnel handed to somebody with no account, and one taken home signed in
 run "vi · a link is not a grant" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-share.mjs
+run "vi · a shared funnel waits in your bin" env APP=vi VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node rail-share-bin.mjs
 run "vi · taking it with you" env VI_URL="${VI_URL:-http://127.0.0.1:${PORT[vi]}}" node vi-take.mjs
 # The balloon and the evidence. This used to need a real search key and so sat
 # outside the gate, where a check that cannot run is a check that is not running.
@@ -321,8 +321,10 @@ lane keys
 run "vr · the model proposes" env VR_URL="${VR_URL:-http://127.0.0.1:${PORT[vr]}}" node vr-ai.mjs
 lane vz
 run "vz · dictionary" env VZ_URL="${VZ_URL:-http://127.0.0.1:${PORT[vz]}}" node vz-check.mjs
+run "vz · a shared dictionary waits in your bin" env APP=vz VZ_URL="${VZ_URL:-http://127.0.0.1:${PORT[vz]}}" node rail-share-bin.mjs
 lane vd
 run "vd · documents" env VD_URL="${VD_URL:-http://127.0.0.1:${PORT[vd]}}" node vd-check.mjs
+run "vd · a shared job waits in your bin" env VD_URL="${VD_URL:-http://127.0.0.1:${PORT[vd]}}" node desk-share-bin.mjs
 lane vc
 run "vc · compliance" env VC_URL="${VC_URL:-http://127.0.0.1:${PORT[vc]}}" node vc-check.mjs
 run "vc · library" env VC_URL="${VC_URL:-http://127.0.0.1:${PORT[vc]}}" node vc-lib.mjs

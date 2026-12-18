@@ -216,7 +216,14 @@ node src/tools/vpl-api.mjs delete vn_notes 'id=eq.<uuid>'
 - **A live list is `deleted_at is null`.** Every app asks that; an agent that forgets will count binned rows as work.
 - **A binned container keeps its rows.** Restoring brings them back because nothing was ever deleted.
 - **A binned `vz` project stops answering at its public address** — `vz_read_public` asks for `deleted_at is null` as well as `published`.
-- **A shared document never shows the bin**, and a guest cannot bin anything.
+- **A shared thing waits in your bin, and only your grant moves.** Each
+  `<prefix>_shares` table has `binned_at timestamptz` and a security-definer
+  `<prefix>_share_bin(p_target uuid, p_binned boolean)` that sets or clears it
+  only on the row addressed to `auth.jwt()->>'email'` — never on the owner's row
+  (`20261231000500_a_shared_thing_can_wait_in_your_bin.sql`). A guest cannot bin
+  the owner's document; to remove a shared thing, an agent sets `binned_at`
+  first, and deletes the grant (`*_shares_leave`) only to remove the link for
+  good — the owner's thing stays.
 
 Deleting for good is a separate verb in every app, and it names what it takes
 (`delete "the roof" and everything in it, for good?`). An agent doing it without

@@ -152,7 +152,7 @@ export function newCode() {
   return [...bytes].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 }
 
-const SHARE_COLS = 'id,project_id,owner_id,code,email,role,pending,created_at';
+const SHARE_COLS = 'id,project_id,owner_id,code,email,role,pending,binned_at,created_at';
 
 /**
  * `sharesKit({ table, readRpc, roleRpc, empty })` returns the app's share
@@ -260,16 +260,57 @@ export function sharesKit({ table, readRpc, roleRpc, empty = null }) {
  * for the live ones, the bin asks for the other side. */
 export function projectsKit({ prefix, select, title = 'untitled' }) {
   const T = `${prefix}_projects`;
+  const SH = `${prefix}_shares`;
 
+  /* Two kinds of row live in the bin: my own job with `deleted_at` set, and a
+   * job somebody shared with me whose grant I put aside (`binned_at` on the
+   * share row). The thing itself is never touched in the second case — it is
+   * theirs — so the two lists are split here, where the grant is known, and
+   * the rail draws restore/delete for both. */
   async function listProjects({ bin = false } = {}) {
     const db = await client();
-    return pages(
-      () => {
-        const q = db.from(T).select(select);
-        return bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-      },
-      [['deleted_at', { ascending: false }], ['updated_at', { ascending: false }], ['id', { ascending: true }]],
+    const s = await session();
+    const me = s?.user?.id || null;
+    const mine = (s?.user?.email || '').toLowerCase();
+    let grants = [];
+    if (mine) {
+      const { data, error } = await db.from(SH)
+        .select('id,project_id,email,role,binned_at,pending').eq('email', mine);
+      if (error) throw error;
+      grants = (data || []).filter((g) => !g.pending && String(g.email || '').toLowerCase() === mine);
+    }
+    const byProject = new Map(grants.map((g) => [g.project_id, g]));
+    const rows = await pages(
+      () => db.from(T).select(select),
+      [['updated_at', { ascending: false }], ['id', { ascending: true }]],
     );
+    const live = [];
+    const gone = [];
+    for (const p of rows) {
+      if (p.user_id === me) {
+        if (p.deleted_at) gone.push({ ...p, _gone: p.deleted_at });
+        else live.push(p);
+      } else {
+        const g = byProject.get(p.id);
+        if (!g || p.deleted_at) continue;
+        if (g.binned_at) gone.push({ ...p, binned_at: g.binned_at, _gone: g.binned_at });
+        else live.push(p);
+      }
+    }
+    gone.sort((a, b) => new Date(b._gone || 0) - new Date(a._gone || 0));
+    return (bin ? gone : live).map(({ _gone, ...p }) => p);
+  }
+
+  /* Put a shared row in my bin, or take it back out. Only the row addressed to
+   * my own address changes, and only its `binned_at` (see the migration): the
+   * owner's job is untouched. Deleting the grant is `leaveShare` in the bin. */
+  async function binShare(id, binned = true) {
+    const db = await client();
+    const { data, error } = await db.rpc(`${prefix}_share_bin`, { p_target: id, p_binned: !!binned });
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : (data ? [data] : []);
+    if (!rows.length) throw new Error('that is not yours to remove');
+    return rows[0];
   }
 
   async function binProject(id) {
@@ -303,7 +344,7 @@ export function projectsKit({ prefix, select, title = 'untitled' }) {
     if (error) throw error;
   }
 
-  return { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject };
+  return { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare };
 }
 
 /* ── the desk: a job, its inputs, its runs, its outputs ───────────── */
@@ -329,15 +370,22 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
    * own verbs are the ones every app with a project table has (projectsKit);
    * what is the desk's is the template a job starts with. */
   const rail = projectsKit({ prefix, select: select.P, title });
-  const { listProjects, binProject, restoreProject, updateProject, deleteProject } = rail;
+  const { listProjects, binProject, restoreProject, updateProject, deleteProject, binShare } = rail;
 
   /* "empty the bin" is the only call that removes a job without a name being
    * read out loud, and it is behind a question that says how many jobs it
-   * takes. */
+   * takes. Binned shared jobs go by their grants, not by their rows. */
   async function emptyProjectBin() {
     const db = await client();
+    const s = await session();
+    const mine = (s?.user?.email || '').toLowerCase();
     const { error } = await db.from(T.projects).delete().not('deleted_at', 'is', null);
     if (error) throw error;
+    if (mine) {
+      const { error: e2 } = await db.from(`${prefix}_shares`)
+        .delete().eq('email', mine).not('binned_at', 'is', null);
+      if (e2) throw e2;
+    }
   }
 
   async function createProject(name = title, tpl = template) {
@@ -547,7 +595,7 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
   }
 
   return {
-    listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject,
+    listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
     listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
     fileLimit, uploadFile, fileUrl,
     startRun, finishRun, listRuns,

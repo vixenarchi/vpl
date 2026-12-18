@@ -27,7 +27,7 @@ const desk = deskKit({
   template: 'context',
 });
 export const {
-  listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject,
+  listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
   listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
   fileLimit, uploadFile, fileUrl,
   startRun, finishRun, listRuns,

@@ -238,22 +238,21 @@ function sharedWithMe(p) {
   return !!p.user_id && !!me && p.user_id !== me;
 }
 
-/* Giving a shared funnel back. The note stays with whoever shared it; only the
- * grant addressed to me goes. `confirm` because it disappears from your rail and
- * coming back needs them to share it again — a thing a person should not do by
- * accident while reaching for the row above. */
+/* Removing a shared funnel from your list is reversible: the grant addressed to
+ * you waits in your recycle bin (its `binned_at` is set by the database for your
+ * own email only). The funnel stays its owner's; the link is removed for good
+ * only from the bin. */
 async function leaveProject(p) {
-  if (!confirm(`Remove “${p.title}” from your list? It stays theirs.`)) return;
   try {
-    await db.leaveShare(p.id);
+    await db.binShare(p.id, true);
     if (S.project && S.project.id === p.id) {
       S.project = null;
       $('#funnel').hidden = true;
       location.hash = '';
     }
-    S.projects = S.projects.filter((x) => x.id !== p.id);
-    paintProjects();
-    say($('#proj-meta'), 'removed from your list — it is still theirs.', 'ok');
+    S.jobBin = false;
+    await loadProjects();
+    say($('#proj-meta'), 'moved to your recycle bin — it stays theirs.', 'ok');
   } catch (e) {
     say($('#proj-meta'), e.message, 'bad');
   }
@@ -266,18 +265,20 @@ function paintProjects() {
   S.projects.forEach((p) => {
     const li = document.createElement('li');
     li.className = 'proj-row' + (S.project && p.id === S.project.id ? ' on' : '');
+    const shared = sharedWithMe(p);
     if (S.jobBin) {
       /* a binned funnel has two doors and no pick: put it back, or end it. The
-       * rows inside it are untouched, so a restore loses nothing. */
-      li.innerHTML = `<span class="pick">${esc(p.title)}</span>
-        <button class="row-restore" type="button" title="put it back">restore</button>
-        <button class="kill" type="button" title="delete it for good">✕</button>`;
+       * rows inside it are untouched, so a restore loses nothing; a shared one
+       * is a grant waiting here, and removing it for good removes only my link. */
+      li.innerHTML = `<span class="pick">${esc(p.title)}</span>`
+        + (shared ? '<span class="shared-mark" title="shared with you — this is only your link to it">shared</span>' : '')
+        + `<button class="row-restore" type="button" title="${shared ? 'restore it to your list — the link is still live' : 'put it back'}">restore</button>`
+        + `<button class="kill" type="button" title="${shared ? 'remove the link for good — it stays theirs' : 'delete it for good'}">✕</button>`;
       li.querySelector('.row-restore').onclick = () => restoreProject(p);
       li.querySelector('.kill').onclick = () => purgeProject(p);
       ul.append(li);
       return;
     }
-    const shared = sharedWithMe(p);
     /* A shared row's ✕ does not bin somebody else's funnel. It gives back the
      * grant that put it here — which is the only thing about this row that is
      * yours. Two different verbs, so two different words. */
@@ -285,8 +286,8 @@ function paintProjects() {
       ${shared ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : ''}
       <span class="n" title="ideas">·</span>
       <button class="${shared ? 'leave' : 'kill'}" type="button" title="${
-        shared ? 'remove this funnel from your list — it stays theirs' : 'move this funnel to the recycle bin'
-      }">${shared ? 'leave' : '✕'}</button>`;
+        shared ? 'remove this funnel from your list — it goes to your recycle bin; it stays theirs' : 'move this funnel to the recycle bin'
+      }">${shared ? 'remove' : '✕'}</button>`;
     li.querySelector('.pick').onclick = () => openProject(p.id);
     const kill = li.querySelector('.kill');
     if (kill) kill.onclick = () => removeProject(p);
@@ -323,8 +324,13 @@ $('#btn-job-bin').onclick = async () => {
 };
 
 async function restoreProject(p) {
-  if (!isOwner()) return;
-  await db.restoreProject(p.id);
+  if (!p) return;
+  if (sharedWithMe(p)) {
+    await db.binShare(p.id, false);
+  } else {
+    if (!isOwner()) return;
+    await db.restoreProject(p.id);
+  }
   /* restoring leaves the bin and opens what came back: a funnel that returns
    * into a list nobody is looking at returned silently */
   S.jobBin = false;
@@ -334,6 +340,12 @@ async function restoreProject(p) {
 }
 
 async function purgeProject(p) {
+  if (sharedWithMe(p)) {
+    if (!confirm(`remove the link to “${p.title}” for good? it stays theirs.`)) return;
+    await db.leaveShare(p.id);
+    await loadProjects();
+    return;
+  }
   if (!isOwner()) return;
   if (!confirm(`delete “${p.title}” and everything in it, for good?`)) return;
   await db.deleteProject(p.id);
