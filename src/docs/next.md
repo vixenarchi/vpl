@@ -19,14 +19,15 @@ with the parts that *are* decided marked as such.
 These are properties of the thing as built, not aspirations:
 
 - **No install, no sync, no plugin.** A browser and a login.
-- **One account for eight tools.** Notes, ideas, requirements, a dictionary,
-  documents, compliance, keys, architecture.
+- **One account for nine tools.** Notes, ideas, requirements, a dictionary,
+  documents, compliance, keys, architecture, files.
 - **No tracking and no third-party script.** CSP refuses them; the edge beacon
   was switched off; no cookies beyond the session.
 - **The model key is the person's own.** AI features run on a key they paste,
   not on a subscription we resell — the cost of the model is theirs and visible.
 - **Data is theirs.** Export is a copy button, the bin is undo, deleting for good
-  is a separate verb. One database, in the EU.
+  is a separate verb. A shared thing waits in your own bin before your link goes.
+  One database, in the EU.
 - **Small on purpose.** Each app is a folder of plain files; there is no server of
   ours to keep warm.
 
@@ -38,7 +39,7 @@ These are properties of the thing as built, not aspirations:
 - **What is the name?** `vpl` is the repository's name. The product currently
   shows eight names and no umbrella name; the front door needs one.
 - **What is the one sentence?** Candidates to test against the first screen:
-  "eight small tools, one account, no install", "notes and the paperwork that
+  "nine small tools, one account, no install", "notes and the paperwork that
   follows them", "the documents you have to write, with the model doing the
   reading".
 - **Free for whom, and what is paid?** Nothing is metered today except `vp` codes

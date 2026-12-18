@@ -118,7 +118,7 @@ change height when the tab changes (`settings-check` measures this).
 // void paintAccount() on open — not on mount
 ```
 
-Then `./src/tools/stage.sh <app>` × 8 and `./src/tools/test-settings.sh`.
+Then `./src/tools/stage.sh <app>` for every app that carries the shell (nine now) and `./src/tools/test-settings.sh`.
 
 ## Add a bin to a new app
 
@@ -142,6 +142,19 @@ The bin is a shape, not a feature. Copy the shape from `src/apps/vc`:
 Proof: `APP=<app> PORT=<port> node src/apps/vn/test/bin-check.mjs` → 26/26
 (the chip assertions — never narrower than its own word, carries a pictograph —
 run for every app, not per-app).
+
+### Make a shared row wait in the bin too
+
+A shared row is somebody else's thing, so its remove cannot be an update to that
+row. Give the grant table `binned_at timestamptz` and one security-definer
+function `<prefix>_share_bin(p_target uuid, p_binned boolean default true)` that
+updates only the grant addressed to `auth.jwt()->>'email'` (see
+`20261231000500_a_shared_thing_can_wait_in_your_bin.sql`). The app calls it through
+`binShare` (`projectsKit` / `deskKit`) or an app-local wrapper; the bin lists both
+my deleted rows and my binned grants, restore clears `binned_at`, and ✕ in the bin
+calls `leaveShare` to delete only my grant. Never add a general UPDATE policy for
+addressees. Proof: `leave-check` (vn), `rail-share-bin` (vi, vz), `desk-share-bin`
+(vd), and `vf-check`.
 
 ## Do something as a person, without the browser
 
@@ -181,7 +194,7 @@ Every door has a local twin in `src/serve.py` (that is how a suite runs offline)
 door that fetches somebody else's page is allowed only inside the allow-list in
 `fetch.js`, https only, host re-checked after redirects, 3 MB, 15 s.
 
-## Add a ninth app from an existing one
+## Add a tenth app from an existing one
 
 The house way: **one engine, many skins**, and the engine is a *copy*.
 
@@ -215,8 +228,15 @@ gate is only as honest as its list.
 ```bash
 ./src/deploy vd                    # one app: Cloudflare Pages, nothing to build
 ./src/deploy api                   # the proxy and its doors
+for a in vn vi vr vz vd vc vp va vf; do ./src/deploy "$a"; done   # after a shell change
 curl -s -o /dev/null -w '%{http_code}\n' https://vd.terg.hr/
 ```
+
+The shared shell is a staged copy in each app's `vendor/`. A change to `ai.js`,
+`api.js`, `db.js`, `desk.js`, `dock.js`, `engine.js`, `gate.js`, `jobdesk.js`,
+`notices.js`, `rail.js`, `settings.js`, `theme.js`, `tokens.css`, `ui.js`,
+`who.js` or `words.js` needs `stage.sh` for all nine apps and a deploy to all
+nine; a change to one app's own code deploys only that app.
 
 A CNAME alone gives 522 until the hostname is attached in the dashboard; per-app
 sign-in addresses go in Supabase → Authentication → Redirect URLs, while Site URL

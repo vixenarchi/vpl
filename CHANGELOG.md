@@ -8,6 +8,24 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
+### Changed
+
+- documentation checked against the live system on 18 December 2026:
+  `current-deployment.md` and `where-things-run.md` now state the measured
+  schema (42 tables, 147 row-level policies, 98 migrations, 92 public SQL
+  functions, six storage buckets), add `vf.terg.hr` / `vpl-vf` and the `vn`
+  `/s/<code>` Pages Functions; `README.md`, `AGENTS.md`, `security.md`,
+  `limitations.md`, `best-practices.md`, `reminders.md`, `start-here.md` and
+  `cookbook.md` describe the 89-group / 38-lane gate, the current 0.3.x version
+  and the all-nine deploy rule after a shell change; `next.md` says nine tools;
+  `vf.md` documents the shared-grant bin; `cookbook.md` gains the shared-bin
+  migration recipe
+- `sonarqube.md`: seventeenth scan on `ab61f00` with the fixed config — ncloc
+  26,552; duplicated lines 1,603 (4.7 %); cyclomatic 8,252; cognitive 6,164;
+  bugs 85; code smells 54; vulnerabilities 0
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

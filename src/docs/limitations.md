@@ -113,8 +113,8 @@ and the price is worth it. Where a limit has a workaround, it says so.
 - **No build step, no bundler, no framework, no TypeScript.** ES modules and CDN
   libraries. The shell is *copied* into each app's `vendor/` by `stage.sh`, so a
   change to the shell is a change to eleven folders.
-- **The gate takes about twenty minutes** and runs four lanes at a time. It is
-  the only honest answer to "is it green".
+- **The gate is 89 groups in 38 lanes** (`VPL_JOBS=8` runs eight lanes at a
+  time). It is the only honest answer to "is it green".
 - **Some suites are deliberately outside the gate** (`vi-real`, `va-real-handoff`,
   `va-workshop-handoff`, `*-shots`): they need a real model or produce artefacts.
 - **A skip for missing configuration exits 78**, never 0. A missing test account

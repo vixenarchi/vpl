@@ -11,7 +11,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 ![made without a framework](https://img.shields.io/badge/framework-none-b4531f)
 ![no build step](https://img.shields.io/badge/build-none-0f7f7a)
 [license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
-[![version](https://img.shields.io/badge/version-0.3.0-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.3.1-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
 
 ---
 
@@ -31,7 +31,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
 
-**Version 0.3.0** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
+**Version 0.3.1** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
 
 **What costs money:** nothing to start. The parts that talk to a model need a key — yours from any provider — or credits bought at [vp](https://vp.terg.hr), where one credit is one call whatever its size.
 
@@ -70,7 +70,7 @@ Publish one app: `./src/deploy vn` (Cloudflare Pages, one project per app, one c
 ## Do not trust it — check it
 
 ```bash
-./src/tools/test-all.sh          # 81 groups, ~16 minutes, four lanes
+./src/tools/test-all.sh          # 89 groups in 38 lanes (VPL_JOBS=8 runs 8 lanes at a time)
 ./src/tools/stage.sh --check     # is every app carrying the current shell?
 ./src/tools/secrets-check.sh     # every commit, every file: no key in the history
 ```
@@ -80,10 +80,11 @@ The suite needs two accounts of your own project (`VPL_EMAIL` / `VPL_PASS`), and
 | what is proved | where |
 |---|---|
 | the bar, the gear, five tabs, the dock, print — per app | `chrome-check` (47–50 × 8) |
-| the rail: drag, arrows, Home/End, a shared row says `shared` and has no ✕ | `rail-check`, `shared-rail-check` |
+| the rail: drag, arrows, Home/End; a shared row says `shared` and carries `remove` (its grant waits in your bin) | `rail-check`, `shared-rail-check`, `rail-share-bin`, `desk-share-bin` |
 | each app's own product, walked like a person | `vi-check` 20, `vi-flow` 37, `vr-check` 59, `vz-check` 53, `vd-check` 47, `vc-check` 41, `vp-check` 33, `va-check` 47 |
 | the funnel with a model in it: bubble before field, refusals quoted, a dead relay named | `vi-flow` |
 | who may do what: six apps × two roles × a stranger | `authz-matrix`, `authz-confirm` |
+| a shared thing goes to your bin first, restores, and only ✕ from the bin removes your link | `leave-check`, `vf-check`, `rail-share-bin`, `desk-share-bin` |
 | the door, the policy, the redirect walk, the bound | `door-check`, `csp-check`, `fetch-check` |
 | no key in any commit, in any file | `secrets-check` |
 

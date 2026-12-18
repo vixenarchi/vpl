@@ -89,7 +89,10 @@ One row per grant in `vf_shares`, with exactly one of `code` or `email`:
 - **email**, role `view` or `edit` — a person who already has an account.
   `edit` lets them add files and folders *inside* what was shared. Deleting is
   still the owner's alone (`vf_nodes_only_owner_bins`), because an editor
-  throwing away somebody else's paper is not editing.
+  throwing away somebody else's paper is not editing. Removing a shared folder
+  or file from your own list moves only your grant to your bin (`binned_at`,
+  `vf_share_bin`); restore brings it back, and ✕ in the bin removes only the
+  grant — the owner's tree and bytes stay untouched.
 
 The trigger exists because of a bug worth remembering: a column DEFAULT on `code`
 means an email grant is handed a code as well, arrives with both targets filled,

@@ -1,16 +1,17 @@
 # Current deployment — the nine applications
 
-What exists, where it runs, and who provides each piece. Written 30 November 2026
-and checked against the live system that day: the Cloudflare API for every address,
-the Supabase project's own migrations for every table, and the gate for every
-claim about behaviour.
+What exists, where it runs, and who provides each piece. Written 30 November 2026,
+last checked against the live system on 18 December 2026: the Cloudflare API for
+every address, the Supabase project's own schema and migrations for every table,
+policy, function and bucket, and the gate for every claim about behaviour. The
+suite is at **0.3.1** (app code deployed at 0.3.0; 0.3.1 is docs only).
 
 This page is about the **applications and the relay they talk to**. The inventory
 is [`where-things-run.md`](where-things-run.md).
 
 ## The shape
 
-Eight small applications, one signed-in person, one database, one look. Each app
+Nine small applications, one signed-in person, one database, one look. Each app
 is a folder of plain files — no framework, no bundler, no build step — deployed as
 its own Cloudflare Pages project and answered on its own subdomain. There is no
 server of ours anywhere: Cloudflare serves the files, Supabase holds the rows, and
@@ -47,14 +48,14 @@ No other service is registered. No VM, no container, no cron, no queue.
   key redemption. `GET /chat` answers 405 by design; it is POST only.
 
 Each app is one Pages project (`vpl`, `vpl-vi`, `vpl-vr`, `vpl-vz`, `vpl-vd`,
-`vpl-vc`, `vpl-vp`, `vpl-va`) plus one for the relay (`vpl-api`). `terg.hr` itself
+`vpl-vc`, `vpl-vp`, `vpl-va`, `vpl-vf`) plus one for the relay (`vpl-api`). `terg.hr` itself
 serves no page: a Cloudflare redirect rule sends it to the front door, path and
 query preserved.
 
 ## The only code of ours that runs at request time
 
 Cloudflare **Pages Functions** — files under a `functions/` folder in the app that
-owns them, shipped with that app's deployment. Four projects carry them:
+owns them, shipped with that app's deployment. Three projects carry them:
 
 **`api.terg.hr` (project `vpl-api`)** — the relay the AI features call:
 
@@ -66,17 +67,21 @@ owns them, shipped with that app's deployment. Four projects carry them:
   The zip never reaches the edge: the caller unpacks it and sends paths and bodies, because a
   hundred files is more CPU than a Worker is given. The route runs as the caller, carries no key of
   its own, and never resurrects a binned note.
-- `_door.js`, `_limit.js`, `_middleware.js`, `_origins.js` — not routes: the door (who
-  may call at all), the limit (how often, per person and per window), the boundary
-  around both, and the list of origins allowed to call.
+- `_door.js`, `_limit.js`, `_middleware.js`, `_origins.js`, `_reply.js`, `_tree.js` — not routes:
+  the door (who may call at all), the limit (how often, per person and per window), the boundary
+  around both, the list of origins allowed to call, the shared reply shape, and the tree walkers.
 
-**`vn.terg.hr` (project `vpl`)** — no functions of its own: the assistant inside
-notes goes through the shared `api.terg.hr/chat` like every other app.
+**`vn.terg.hr` (project `vpl`)** — `functions/s/[[path]].js` (with `_lib.js` and `_md.js`):
+`/s/<code>[/<note id>]` is a shared note served as a real document without the app —
+server-rendered HTML for a browser, `text/markdown` when the request asks for it, and a
+real 404 for a dead link or a note outside the shared subtree. The assistant inside
+notes still goes through the shared `api.terg.hr/chat` like every other app. Pages
+secrets `VPL_SUPABASE_URL` and `VPL_SUPABASE_ANON` are set on this project.
 
 **`vz.terg.hr` (project `vpl-vz`)** — `functions/p/[code].js` and
 `functions/p/[code]/[key].js`: a published dictionary answers on its own address
 without the app, and a code that opens nothing says so as JSON rather than a stack
-trace.
+trace. It carries the same `VPL_SUPABASE_URL` / `VPL_SUPABASE_ANON` secrets.
 
 Everything else the apps do happens in the browser and in the database. There are
 no standalone Cloudflare Workers (`/workers/scripts` is empty) and no Supabase Edge
@@ -85,32 +90,38 @@ server-side code — and the model key never lives in a tool.
 
 ## The data
 
-**38 tables in one Postgres database**, one set per app, all reached through
+**42 tables in one Postgres database**, one set per app, all reached through
 PostgREST:
 
-- notes — `notes`, `note_shares`
-- ideas — `vi_ideas`, `vi_shares`
+- notes — `vn_notes`, `vn_shares`
+- ideas — `vi_projects`, `vi_ideas`, `vi_shares`
 - requirements — `vr_projects`, `vr_reqs`, `vr_terms`, `vr_themes`, `vr_vocab`, `vr_log`, `vr_shares`
 - dictionary — `vz_projects`, `vz_pairs`, `vz_shares`
 - documents — `vd_projects`, `vd_artifacts`, `vd_outputs`, `vd_runs`, `vd_shares`
 - compliance — `vc_projects`, `vc_standards`, `vc_targets`, `vc_artifacts`, `vc_outputs`, `vc_runs`, `vc_shares`
 - keys and codes — `vp_keys`, `vp_codes`, `vp_charges`
-- architecture — `va_projects`, `va_artifacts`, `va_jobs`, `va_outputs`, `va_runs`, `va_shares`
+- architecture — `va_projects`, `va_artifacts`, `va_jobs`, `va_outputs`, `va_runs`, `va_shares`, `va_templates`
+- files — `vf_nodes`, `vf_shares`
 - shared by the shell — `user_roles`, `vpl_ai`
+- front door (outside this repository) — `posts`
 
-**235 row level security policies** and **75 numbered migrations**: a policy is a
+**147 row level security policies** and **98 numbered migrations**: a policy is a
 row permission, never a column, and a policy that changes is dropped before the new
 one is written, because policies are OR'd and an old one left in place silently
-widens the new one.
+widens the new one. A shared thing's grant carries `binned_at`, set only by a
+security-definer `<prefix>_share_bin` (one per shares table, eight in all), so its
+addressee can put it in their bin without touching the owner's row.
 
-**About ninety SQL functions**, and they are where the rules live rather than in
-the browser: share codes (`vn_read_share`, `vz_read_share`), ownership
-(`*_decisions_are_the_owners`, `vpl_owner_is_not_a_field`), guard triggers
-(`vp_keys_guard`, `vp_codes_guard`, `va_jobs_guard`, `va_a_finished_job_is_a_record`),
-and account operations (`vpl_delete_my_account`).
+**92 public SQL functions**, and they are where the rules live rather than in
+the browser: share codes (`vn_read_share`, `vz_read_share`), shared-bin grants
+(`*_share_bin`), ownership (`*_decisions_are_the_owners`,
+`vpl_owner_is_not_a_field`), guard triggers (`vp_keys_guard`, `vp_codes_guard`,
+`va_jobs_guard`, `va_a_finished_job_is_a_record`), and account operations
+(`vpl_delete_my_account`).
 
-**Five storage buckets**: `vr-files`, `vd-files`, `vc-files`, `va-files` and — for
-the front door's article figures — `article-figures`.
+**Six storage buckets**: `vr-files`, `vd-files`, `vc-files`, `va-files`,
+`vf-files` (the files app's bytes, 10 MB per object) and — for the front door's
+article figures — `article-figures`.
 
 ## The account
 
@@ -129,7 +140,7 @@ everywhere). Deleting the account lives in `vn` only, because only `vn` owns it.
 ```bash
 PORT=8102 ./src/serve vn      # one app, locally, no cache
 ./src/deploy vn               # one Pages project, one custom domain
-./src/deploy                  # all of them
+for a in vn vi vr vz vd vc vp va vf; do ./src/deploy "$a"; done   # all nine
 ```
 
 Each app carries `config.local.js` with the project URL and the publishable key —
@@ -139,11 +150,14 @@ the order is the history.
 
 ## What is checked
 
-`./src/tools/test-all.sh` — **81 groups** across the nine apps, four lanes,
-about twelve minutes: every app walked like a person, the shared shell in all nine, sharing and
-authorisation with two roles and a stranger, the relay's door and limits, the
-password change, secrets over every commit, and the public addresses. A group that
-exits `78` counts as skipped, and a skip is not a pass.
+`./src/tools/test-all.sh` — **89 groups in 38 lanes** across the nine apps:
+every app walked like a person, the shared shell in all nine, sharing and
+authorisation with two roles and a stranger, the reversible shared bin in every
+app shape, the relay's door and limits, the password change, secrets over every
+commit, and the public addresses. `VPL_JOBS=8` runs eight lanes at a time; the
+last local run was **93 passed, 0 failed, 0 skipped** (stage, version, syntax and
+secrets plus the 89 groups). A group that exits `78` counts as skipped, and a
+skip is not a pass.
 
 Also `./src/tools/stage.sh --check` (is every app carrying the current shell?) and
 `./src/tools/secrets-check.sh` (gitleaks over every commit, every file).

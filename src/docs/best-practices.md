@@ -210,9 +210,9 @@ In this order — it is the order that actually finds things:
 
 ## Maintaining it
 
-- **Run the gate before believing anything.** `./src/tools/test-all.sh`, about
-  twenty minutes, 83 groups. A single suite is `node src/apps/vn/test/<name>.mjs`
-  with the servers up.
+- **Run the gate before believing anything.** `./src/tools/test-all.sh`, 89 groups
+  in 38 lanes (`VPL_JOBS=8` for eight at a time). A single suite is
+  `node src/apps/vn/test/<name>.mjs` with the servers up.
 - **Back up before you change, and verify after you commit**:
   `./tools/backup.sh`, then `./tools/backup.sh --verify <stamp>`. The verifier
   checks every checksum and that every bundle is whole.

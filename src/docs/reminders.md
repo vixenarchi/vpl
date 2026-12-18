@@ -28,7 +28,7 @@ are ignored.
 ./src/tools/stage.sh --check          # the vendor copies are current
 ./src/tools/map.sh | head -40          # tables, ports, suites
 node src/tools/vpl-api.mjs me          # who you are, counts per app
-./src/tools/test-all.sh                # the gate (8 min at 4 lanes)
+./src/tools/test-all.sh                # the gate (89 groups, 38 lanes; VPL_JOBS=8)
 ```
 
 If `me` says "not signed in": `node src/tools/vpl-api.mjs login "$VPL_EMAIL"`

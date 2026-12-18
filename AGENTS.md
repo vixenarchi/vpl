@@ -13,17 +13,17 @@ it. The house has one way of doing that, and this page is it.
 
 ```bash
 ./src/serve vn                  # local, no-store headers (ports below)
-./src/tools/test-all.sh         # the gate: 77 groups, ~14 minutes in 4 lanes, starts its own servers
+./src/tools/test-all.sh         # the gate: 89 groups in 38 lanes, starts its own servers
 ./src/deploy vn                 # Cloudflare Pages, one project per app
 ```
 
 The gate runs its groups in **lanes**: one lane per app, so a bin test cannot
 delete the note a markdown test is reading. `VPL_JOBS=1` gives the old order one
-at a time (~25 min), `VPL_JOBS=8` is as fast as it gets, and `VPL_KEEP=1` leaves
+at a time, `VPL_JOBS=8` is as fast as it gets, and `VPL_KEEP=1` leaves
 every group's log and prints the path — that is how a failure is read.
 
 Ports: `vn 8102`, `vi 8100`, `vr 8101`, `vz 8103`, `vd 8104`, `vc 8105`,
-`vp 8106`, `va 8107`. `./src/tools/test-all.sh` starts any that are not up and kills
+`vp 8106`, `va 8107`, `vf 8109`. `./src/tools/test-all.sh` starts any that are not up and kills
 them on the way out.
 
 The gate needs two test accounts of your own project, in `~/.config/vpl/test.env`

@@ -1,10 +1,11 @@
-# Where things run, and who provides what — 30 November 2026
+# Where things run, and who provides what — 18 December 2026
 
 A one-page inventory: every address, every account, every piece of code that
 answers a request, and which provider it runs on. Written because the answer
 stops being obvious once more than one provider is involved.
 
-Everything here was checked by a command on the date above.
+First written 30 November 2026; counts and addresses re-checked against the
+live system on 18 December 2026.
 
 ## 1. The three accounts
 
@@ -23,14 +24,15 @@ Nothing else is registered anywhere. No server, no VM, no container, no bill.
 
 | address | Pages project | what answers |
 | --- | --- | --- |
-| `vn.terg.hr` | `vpl` | static files |
+| `vn.terg.hr` | `vpl` | static files + `/s/<code>` share documents (Pages Function) |
 | `vi.terg.hr` | `vpl-vi` | static files |
 | `vr.terg.hr` | `vpl-vr` | static files |
-| `vz.terg.hr` | `vpl-vz` | static files |
+| `vz.terg.hr` | `vpl-vz` | static files + `/p/<code>` public dictionaries (Pages Function) |
 | `vd.terg.hr` | `vpl-vd` | static files |
 | `vc.terg.hr` | `vpl-vc` | static files |
 | `vp.terg.hr` | `vpl-vp` | static files |
 | `va.terg.hr` | `vpl-va` | static files |
+| `vf.terg.hr` | `vpl-vf` | static files |
 | `api.terg.hr` | `vpl-api` | the model relay: door, limit, fetch, key redemption |
 
 Ten Pages projects, one per address. `GET
@@ -44,9 +46,13 @@ empty) — so this list is the whole of it:
 
 - `src/apps/api/functions/` — on `vpl-api`: `chat.js` and `search.js` (the relay
   itself), `fetch.js` (the search proxy), `vp.js` and `vp/[[path]].js` (redeeming a
-  key or a code), and four that are not routes — `_door.js` (who may call),
-  `_limit.js` (how often), `_middleware.js`, `_origins.js`.
-- The assistant inside `vn` uses the same `vpl-api` door (`api.terg.hr/chat`);
+  key or a code), `bundle.js` (markdown folder in/out of notes), and the helpers
+  that are not routes — `_door.js` (who may call), `_limit.js` (how often),
+  `_middleware.js`, `_origins.js`, `_reply.js`, `_tree.js`.
+- `src/apps/vn/functions/s/[[path]].js` (with `_lib.js`, `_md.js`) — on `vpl`:
+  `/s/<code>[/<note id>]` serves a shared note as real HTML or `text/markdown`
+  without the app, and a real 404 for a dead link or a note outside the share.
+  The assistant inside `vn` uses the same `vpl-api` door (`api.terg.hr/chat`);
   vn used to ship a second copy at `vn.terg.hr/api/chat` and no longer does —
   one allowlist, one refusal limit, one relay.
 - `src/apps/vz/functions/p/[code].js` and `p/[code]/[key].js` — on `vpl-vz`: a
@@ -153,11 +159,13 @@ clock and that is a bill, not a setting to flip in passing.
 
 ## 4. What we use of Supabase
 
-- **Postgres** — 38 tables, one set per app (`notes`, `vi_ideas`, `vr_projects`,
-  `vz_pairs`, `vd_projects`, `vc_projects`, `vp_keys`, `va_projects`, `posts`…),
-  **235 row level security policies**, **75 migrations** applied in order.
-- **SQL functions** — about ninety of them, and they are where the rules live:
-  share codes (`vn_read_share`, `vz_read_share`, …), ownership checks
+- **Postgres** — 42 tables, one set per app (`vn_notes`, `vi_projects`,
+  `vr_projects`, `vz_pairs`, `vd_projects`, `vc_projects`, `vp_keys`,
+  `va_projects`, `vf_nodes`, …), **147 row level security policies**, **98
+  migrations** applied in order.
+- **SQL functions** — 92 of them, and they are where the rules live:
+  share codes (`vn_read_share`, `vz_read_share`, …), shared-bin grants
+  (`*_share_bin` for each shares table), ownership checks
   (`*_decisions_are_the_owners`, `vpl_owner_is_not_a_field`), guard triggers
   (`vp_keys_guard`, `vp_codes_guard`, `va_jobs_guard`), and account operations
   (`vpl_delete_my_account`).
@@ -165,7 +173,8 @@ clock and that is a bill, not a setting to flip in passing.
   already. Confirmation mail is off. Roles are `user_roles` + `has_role()`; a
   verified `@terg.hr` address is granted admin by a trigger, and one address
   outside the domain is written down by name in a migration.
-- **Storage** — four buckets: `vr-files`, `vd-files`, `vc-files`, `va-files`.
+- **Storage** — six buckets: `vr-files`, `vd-files`, `vc-files`, `va-files`,
+  `vf-files` and `article-figures`.
 - **PostgREST** is the only API surface the apps use. No realtime subscriptions, no
   edge functions, no server-side code of ours runs inside Supabase at all.
 
@@ -188,9 +197,9 @@ repository and outside these applications. Nothing in this suite depends on it.
 
 ## 7. How it is checked
 
-- `./src/tools/test-all.sh` — the named groups in lanes: every app's own suite,
-  the shared shell, secrets over the whole history, and a browser pass over what
-  changed. Nothing it needs is a secret: the suites answer their own model and
+- `./src/tools/test-all.sh` — 89 groups in 38 lanes: every app's own suite,
+  the shared shell, shared-bin grants, secrets over the whole history, and a
+  browser pass over what changed. Nothing it needs is a secret: the suites answer their own model and
   search doors.
 - `./src/tools/stage.sh --check` — every app carries the current shell.
 - `./src/tools/secrets-check.sh` — gitleaks over every commit, every file.

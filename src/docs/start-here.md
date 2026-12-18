@@ -183,8 +183,12 @@ node vi-take.mjs                                    # copy a funnel home, 16
 VR_URL=http://127.0.0.1:8101 node vr-check.mjs      # sheet, 60 checks
 VR_URL=http://127.0.0.1:8101 node vr-paste.mjs      # spreadsheet, 11 checks
 VR_URL=http://127.0.0.1:8101 node vr-ai.mjs         # model proposals, 21 checks
-VR_URL=http://127.0.0.1:8101 node vr-share.mjs      # sharing, the refusal, the copy + its file, 29 checks
-VZ_URL=http://127.0.0.1:8103 node vz-check.mjs      # dictionary, bin, guest, the service, phone, 53 checks
+VR_URL=http://127.0.0.1:8101 node vr-share.mjs      # sharing, the refusal, the copy, the shared bin, 42 checks
+VZ_URL=http://127.0.0.1:8103 node vz-check.mjs      # dictionary, bin, guest, the service, phone, 56 checks
+APP=vi VI_URL=http://127.0.0.1:8100 node rail-share-bin.mjs  # shared funnel waits in your bin, 16
+APP=vz VZ_URL=http://127.0.0.1:8103 node rail-share-bin.mjs  # shared dictionary waits in your bin, 16
+VD_URL=http://127.0.0.1:8104 node desk-share-bin.mjs         # shared job waits in your bin, 17
+node leave-check.mjs                                 # shared note -> bin -> restore -> link gone, 23
 node va-check.mjs                                   # architecture desk, 50 checks
 node va-canvas.mjs                                  # the box list drawn, 21 checks
 node va-handoff.mjs                                 # a job to an agent and back, 21 checks
@@ -215,8 +219,12 @@ it deletes the project it made and the copy a guest took of it.
 out on purpose; `config.local.js`, `agent.env` and anything matching `*.env` are
 excluded, because a backup of the code is not a backup of the secrets.
 
-The suite as it stands is tagged **`v1.0-suite`** (eight apps, the engine, the
-agent, the vp door) and pushed to `github.com/vixenarchi/vpl`.
+The first-day snapshots were tagged **`v1.0-suite`** … `v1.5.1-editor` (eight
+apps, the engine, the agent, the vp door) and kept in the history as they were.
+Since **0.1.0** the suite follows SemVer in `VERSION`; the current version is
+**0.3.1** (the nine apps, the relay, the shell, the agent and the migrations) and
+every version is a commit, a changelog entry and an annotated tag pushed to
+`github.com/vixenarchi/vpl` — see `src/docs/versioning.md`.
 
 ## What is not built yet
 
