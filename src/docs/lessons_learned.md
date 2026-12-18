@@ -273,3 +273,42 @@ Two details matter:
 **The lesson:** "the list has everything" is an assumption, and an assumption
 about pagination is wrong at a specific, silent number. If a query has no
 `range`/`limit`, ask what the server's ceiling is.
+
+## 14. An outside tester found what the suites could not see
+
+An agent drove all nine apps through the screens only — headless Chromium, real
+accounts created at the gate — and wrote down six defects the gate was green
+next to. None was exotic; each was a place where a **round trip was never
+asserted**.
+
+- **vn, bold at a word boundary.** The DOM was right (`<b>&nbsp;Bold at
+  start.</b>`), the markdown was not: `** Bold at start.**` is literal asterisks
+  in every CommonMark renderer. `htmlToMd` now moves the whitespace outside the
+  markers. The rule: emphasis wraps a word, never the space beside it.
+- **vn, a list inside a paragraph.** The toolbar's bullet button left a `<ul>`
+  inside a `<p>` in the contenteditable, and the converter walked the paragraph
+  as one run of inline text — `alpha` + `beta` became `alphabeta`, bullets gone.
+  A block container can hold blocks; `htmlToMd` splits inline runs from block
+  children. Storing markdown is only worth it if the writer is tested against
+  what the viewer and the export actually read.
+- **vn, the zip started below the note.** `exportBundle` returns the note's
+  *contents* on purpose (a folder imported under itself must not grow a second
+  copy of itself), and the exporter walked only those: a leaf said "nothing to
+  export", a parent lost its own text. The note is now the folder of the
+  bundle: `<name>.md` for a leaf, `<name>/<name>.md` plus children otherwise.
+- **vf, the suite username.** One app passed the bare name to the server while
+  the other eight mapped it to `<name>@vpl.local`, and the refusal body
+  (`{error_code, msg}`) printed as `[object Object]` because it has no
+  `message`. `toAuthEmail` lives in `words.js` now and `plainAuthError` reads
+  both shapes.
+- **vz, false "saved".** A public reader was shown the owner's row tools and the
+  editor opened with a static "saved" span. A read-only view must not draw a
+  pencil at all, and no message may say "saved" before a save came back.
+- **vp, the promised key.** "use it in every app" wrote `localStorage` of one
+  origin; the account row (`vpl_ai`) is the only thing every origin adopts, and
+  the button now writes both. A slip whose maker has no key is now refused at
+  the button, not made and then refused at the door.
+
+**The lesson:** a screen can look right while the stored text is not the text
+anyone reads. Test the round trip — converter in, markdown out, and back — and
+test the export path with one leaf and one parent.
