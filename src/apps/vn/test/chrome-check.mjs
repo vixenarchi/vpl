@@ -88,7 +88,9 @@ ok(/^[A-Z]/.test(who), 'starting with a capital');
  *
  * The theme left the bar on purpose: it lives inside settings now, one press,
  * next to the word. A bar that grows a fourth button is a bar that stops
- * matching the other seven. */
+ * matching the other seven. vn is the one exception by design: its tree is a
+ * live view, so it carries a refresh button beside the one thing you add; the
+ * other seven keep the same order without it. */
 const order = await pg.evaluate(() => {
   const bar = document.querySelector('header.bar');
   if (!bar) return null;
@@ -98,7 +100,9 @@ const order = await pg.evaluate(() => {
 });
 const wanted = NAME === 'vp'
   ? ['brand', 'grow', '#who', '#btn-ai', '#btn-out']
-  : ['#btn-projects', 'brand', '#btn-new', 'grow', '#who', '#btn-ai', '#btn-out'];
+  : NAME === 'vn'
+    ? ['#btn-projects', 'brand', '#btn-new', '#btn-refresh', 'grow', '#who', '#btn-ai', '#btn-out']
+    : ['#btn-projects', 'brand', '#btn-new', 'grow', '#who', '#btn-ai', '#btn-out'];
 ok(JSON.stringify(order) === JSON.stringify(wanted),
   'the bar is in the suite\'s order', JSON.stringify(order));
 const boxed = (await pg.textContent('.bar .brand-mark') || '').trim().toLowerCase();

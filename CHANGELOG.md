@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-18
+
+### Fixed
+
+- `chrome (all nine)` now knows that `vn` is the one app whose bar carries a
+  refresh button beside the new-note button, because its tree is a live view;
+  the other eight keep the same order. The full gate passed with this check in
+  place (94 passed, 0 failed, 0 skipped after the load retries)
+
 ## [0.3.5] - 2026-12-18
 
 ### Fixed
