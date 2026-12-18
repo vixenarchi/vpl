@@ -19,7 +19,9 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 
 const srv = createServer((q, r) => {
   const u = new URL(q.url, 'http://x').pathname;
-  const name = u === '/' ? '/index.html' : u;
+  // `/s/<code>[/<id>]` is in production a Pages Function that renders the shared
+  // note on the server; here the app gets index.html and its own reader draws it
+  const name = u === '/' || /^\/s\/[A-Za-z0-9]{4,64}(\/[0-9a-f-]{36})?\/?$/i.test(u) ? '/index.html' : u;
   try {
     const body = readFileSync(join(ROOT, name));
     r.writeHead(200, { 'content-type': MIME[name.slice(name.lastIndexOf('.'))] || 'text/plain' });
@@ -150,7 +152,8 @@ await op.waitForSelector('#share[open]', { timeout: 5000 });
 await op.check('#share-public');
 await op.waitForFunction(() => !document.getElementById('share-link-row').hidden, { timeout: 10000 });
 const link = await op.inputValue('#share-link');
-check('a public link is generated', /#\/s\/[0-9a-z]{8,}$/i.test(link), link);
+check('a public link is generated', /\/s\/[0-9a-z]{8,}$/i.test(link), link);
+check('and it is a document address, not a fragment', !link.includes('#') && !link.includes('?'), link);
 
 for (const [email, role] of [[viewer, 'view'], [editor, 'edit']]) {
   await op.fill('#share-email', email);
@@ -249,14 +252,15 @@ await phone.close();
 await anon.click('.reader-link:text-is("Kanban")');
 await anon.waitForFunction(() => document.getElementById('reader-title').textContent.trim() === 'Kanban',
   { timeout: 20000 });
-check('a chapter can be linked to directly', anon.url().includes('#/s/'), ananonSafe(anon.url()));
-function ananonSafe(u) { return u.replace(/#\/s\/([0-9a-z]{6})[0-9a-z]*/i, '#/s/$1…'); }
+check('a chapter can be linked to directly',
+  /\/s\/[0-9a-z]{8,}\/[0-9a-f-]{36}$/i.test(anon.url()), ananonSafe(anon.url()));
+function ananonSafe(u) { return u.replace(/\/s\/([0-9a-z]{6})[0-9a-z]*/i, '/s/$1…'); }
 
 /* ── and what the database gives an anonymous reader ────────────────
  * A code is a capability, not a grant: it must not turn into a listing, and
  * it must still return exactly its own subtree when you have it. */
 const ownerId = await op.evaluate(async () => (await import('/lib/supabase.js')).session().then((s) => s.user.id));
-const shareCode = (link.match(/#\/s\/([0-9a-z]+)/) || [])[1] || '';
+const shareCode = (link.match(/\/s\/([0-9a-z]+)\/?$/i) || [])[1] || '';
 
 const anonTable = await anon.evaluate(async (me) => {
   const { listNotes } = await import('/lib/supabase.js');

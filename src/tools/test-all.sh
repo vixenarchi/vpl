@@ -192,11 +192,12 @@ run "stage (the shell every app carries)" ./src/tools/stage.sh --check
 ver=$(cat VERSION 2>/dev/null)
 if [[ "${ver:-}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
    && grep -q "^## \[$ver\]" CHANGELOG.md \
+   && grep -q "badge/version-$ver-" README.md \
    && git tag -l "v$ver" | grep -qx "v$ver"; then
-  echo "version: $ver — in VERSION, in CHANGELOG.md, tagged v$ver"
+  echo "version: $ver — in VERSION, CHANGELOG.md, README badge, tagged v$ver"
   pass=$((pass+1))
 else
-  echo "version: FAILED — VERSION='${ver:-}' needs SemVer, a '## [$ver]' entry in CHANGELOG.md, and the tag v$ver"
+  echo "version: FAILED — VERSION='${ver:-}' needs SemVer, a '## [$ver]' entry in CHANGELOG.md, a README badge for it, and the tag v$ver"
   fail=$((fail+1)); failed+=("version")
 fi
 
@@ -230,6 +231,10 @@ run "bundle" node src/apps/vn/test/bundle-check.mjs
 # a table pasted from a chat used to arrive as one run-on paragraph
 run "paste" node src/apps/vn/test/paste-check.mjs
 run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE_URL="http://127.0.0.1:${PORT[vn]}" VPL_OTHER_URL="http://127.0.0.1:${PORT[vi]}" node src/apps/vn/test/password-check.mjs
+# a shared note is a document, not a fragment: /s/<code> answers server-rendered
+# HTML with og: tags, text/markdown to whoever asks, and a real 404 — the Pages
+# Function from src/apps/vn/functions/s/, against a faked rpc and no network
+run "vn · share link" node src/apps/vn/test/share-link.mjs
 # ── 3. each app's own suite ─────────────────────────────────────────
 cd src/apps/vn/test
 lane vn

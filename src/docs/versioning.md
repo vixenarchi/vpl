@@ -29,14 +29,15 @@ carry separate version numbers.
    `git tag -a v0.1.0 -m "vpl 0.1.0: …"`.
 
 `src/tools/test-all.sh` runs a `version` group: `VERSION` must be SemVer, must
-have a `## [<version>]` entry in `CHANGELOG.md`, and must have its tag
-`v<version>`. Without all three the gate is not green.
+have a `## [<version>]` entry in `CHANGELOG.md`, the README badge must carry
+the same number, and the tag `v<version>` must exist. Without all four the gate
+is not green.
 
 ## How a change ships (from 0.1.0 on)
 
 1. make the change and prove it — `./src/tools/test-all.sh`, or the app's suite
-2. bump `VERSION` — 0.X for a feature, 0.X.X for a fix — and move the
-   `CHANGELOG.md` lines under `## [new] - today`
+2. bump `VERSION` — 0.X for a feature, 0.X.X for a fix — update the README
+   badge/line, and move the `CHANGELOG.md` lines under `## [new] - today`
 3. commit them together, tag `v<new>` on that commit, push commits **and** tags
    (`git push && git push --tags`)
 4. deploy the apps whose app code changed

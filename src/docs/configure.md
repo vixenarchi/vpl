@@ -78,6 +78,10 @@ Pages → project → *Settings → Variables and Secrets*. These never go in th
   dictionary service at `/p/<code>`. The anon key is the same public key as in
   `config.local.js`; it lives in a secret so a fork does not answer for your
   project.
+- **`vpl`** (vn) — `VPL_SUPABASE_URL`, `VPL_SUPABASE_ANON`, for the shared note
+  documents at `/s/<code>` (`src/apps/vn/functions/s/`). The same two public
+  values as `vpl-vz`; they live in secrets so a fork does not answer for your
+  project.
 - **`vpl-api`** — `GRANITE_SA`, the JSON key of the service account
   `vpl-granite@…` that may invoke our own `eva-granite` Cloud Run service. The
   shared `/chat` door is the only one that needs it now (`vpl`, vn's project,
@@ -89,7 +93,7 @@ Pages → project → *Settings → Variables and Secrets*. These never go in th
   Nothing on the page holds it — that is the point of the provider being
   keyless.
 
-Both are read at request time. A deployment without them answers `500` with a
+They are read at request time. A deployment without them answers `500` with a
 sentence saying which two values are missing, rather than pretending.
 
 ## 5. Accounts for the tests

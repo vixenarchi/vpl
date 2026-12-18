@@ -198,13 +198,28 @@ class NoCache(SimpleHTTPRequestHandler):
         self.end_headers()
         return True
 
+    # `/s/<code>` in production is a Pages Function that renders the shared
+    # note on the server. Here there are no functions, so the dev server hands
+    # back the app and vn's own reader draws the same page from the same RPC.
+    def _share_doc(self):
+        import re
+        head, _, _ = self.path.partition('?')
+        if re.match(r'^/s/[A-Za-z0-9]{4,64}(/[0-9a-fA-F-]{36})?/?$', head):
+            self.path = '/index.html'
+            return True
+        return False
+
     def do_GET(self):
+        if self._share_doc():
+            return super().do_GET()
         if self._drop_trailing_slash():
             return
         self._clean_url()
         return super().do_GET()
 
     def do_HEAD(self):
+        if self._share_doc():
+            return super().do_HEAD()
         self._clean_url()
         return super().do_HEAD()
 

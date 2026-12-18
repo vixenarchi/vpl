@@ -8,6 +8,30 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Added
+
+- a shared `vn` note is a **document address**, `/s/<code>` (and
+  `/s/<code>/<note id>` for one chapter): a Cloudflare Pages Function
+  (`src/apps/vn/functions/s/`) answers server-rendered HTML — readable without
+  JavaScript, with `og:` tags, canonical URL and `noindex` — or `text/markdown`
+  when the caller sends `Accept: text/markdown` (title, the note's own markdown,
+  and a chapter index of absolute links); a dead link or a note outside the
+  subtree is a real 404
+- the share dialog copies `/s/<code>`; old `#/s/<code>` links still open the
+  reader inside the app, and `./src/serve` maps `/s/` to the app for local work
+- `vn · share link` in the gate: 43 checks of the edge function against a faked
+  rpc (HTML, markdown, 404, HEAD, CSP, escaping)
+- `vpl` (vn) Pages secrets `VPL_SUPABASE_URL` and `VPL_SUPABASE_ANON` for the
+  function (`src/docs/configure.md`)
+
+### Changed
+
+- the reader's chapter links are path links (`/s/<code>/<id>`), and "copy to my
+  notes" opens the copy at `/#/n/<id>` rather than on the share path
+- `vn` index assets are root-absolute, so a deep address reloads correctly
+
 ## [0.1.0] - 2026-12-18
 
 First version tracked under SemVer. The old tags `v1.0-suite` … `v1.5.1-editor`

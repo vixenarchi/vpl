@@ -254,6 +254,12 @@ headers. Those go through our own origin, and an agent may use them too:
 - **`POST https://api.terg.hr/search`** — `{ q }`.
 - **`POST https://api.terg.hr/fetch`** — `{ url }`; https only, allowlist, redirect re-checked, 3 MB, 15 s, HTML reduced to text, PDF answered with a sentence.
 - **`POST https://api.terg.hr/vp`** — the credit door: spend, call, settle.
+- **`GET https://vn.terg.hr/s/<code>`** — a shared note as a document, no
+  account, read-only. HTML by default (server-rendered, with `og:` tags);
+  `Accept: text/markdown` returns the note's own markdown plus a chapter index
+  of absolute links. `/s/<code>/<note id>` is one chapter; a dead link or a
+  chapter outside the subtree is a real `404`. The old `#/s/<code>` fragment
+  still opens the reader inside the app.
 
 A door is not an authentication boundary — it is a relay with a narrow mouth. Do
 not send it a service key.

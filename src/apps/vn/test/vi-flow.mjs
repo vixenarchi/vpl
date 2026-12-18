@@ -270,7 +270,9 @@ const wasSaid = (await pg.textContent('#explore-msg').catch(() => '')).trim();
 await pg.click('#explore-ai');
 const refused = await until(async () => {
   const t = (await pg.textContent('#explore-msg').catch(() => '')).trim();
-  return t && t !== wasSaid ? t : false;
+  /* the button ticks "thinking — 1s…" before the refusal arrives: that is a
+   * message that changed, and it is not the answer */
+  return t && t !== wasSaid && !/^thinking\b/.test(t) ? t : false;
 }, 20000) || (await pg.textContent('#explore-msg')).trim();
 ok(/the model said/.test(refused), 'a refusal is quoted as the model said it');
 ok(/non-empty/.test(refused), 'and the provider\'s own words survive the trip');

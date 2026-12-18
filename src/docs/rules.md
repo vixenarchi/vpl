@@ -130,6 +130,10 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
   `vn_shares`. → `share-check`
 - **A hint is about a relation, not a directory.** `vn_account_hint` returns a
   name only for an address on your own share. → `share-check`
+- **A shared note is a document before any script runs.** `/s/<code>` answers
+  server-rendered HTML (with `og:` tags) and `text/markdown` to whoever asks,
+  and a real `404` when the link is dead; the old `#/s/<code>` fragment still
+  opens the in-app reader. → `vn · share link`, `share-check`
 - **Publishing is a separate switch from sharing.** → `vz-check`
 - **Keys are per origin; what is shared is the list of models.** → `key-check`
 - **A rail lists what you own and what somebody gave you in one column, so the

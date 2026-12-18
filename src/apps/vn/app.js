@@ -3,7 +3,9 @@
  * Modes in the editor: WRITE (rich text) · VIEW (rendered).
  * Storage stays markdown; the rich surface is a view onto it.
  *
- * Routes: #/ (list) and #/n/:id (one note).
+ * Routes: #/ (list) and #/n/:id (one note). A shared note has a document
+ * address of its own: /s/<code>[/<note id>], rendered on the edge; the old
+ * #/s/<code> fragment still opens the same reader inside the app.
  * Autosave is silent (§6.5); the tab title gets a dot (§6.6).
  */
 
@@ -305,8 +307,10 @@ async function boot() {
     S.session = null;
   }
 
-  if (S.session) enterApp();
-  else if (isShareRoute()) route({ force: true });   // a public link needs no account
+  /* a shared link is a document on its own: signed in or not, it opens in the
+   * reader, not in the editor with a list behind it */
+  if (isShareRoute()) route({ force: true });
+  else if (S.session) enterApp();
   else leaveApp();
 }
 
@@ -691,9 +695,9 @@ function route(opts = {}) {
   if (hash === S.route && S.current && !opts.force) return;
   S.route = hash;
 
-  const shareMatch = hash.match(/^#\/s\/([A-Za-z0-9]{4,64})(?:\/([0-9a-f-]{36}))?$/i);
-  if (shareMatch) {
-    showShare(shareMatch[1], shareMatch[2] || null);
+  const target = shareTarget();
+  if (target) {
+    showShare(target.code, target.noteId);
     return;
   }
 
@@ -2218,7 +2222,7 @@ async function doPurge() {
  * Only the owner of the note sees this dialog at all. */
 
 function shareUrl(code) {
-  return location.origin + location.pathname + '#/s/' + code;
+  return location.origin + '/s/' + code;
 }
 
 function noteShares(noteId) {
@@ -2582,11 +2586,29 @@ async function copyPublicLink() {
 }
 
 /* ── the public reader ──────────────────────────────────────────────
- * #/s/<code> opens one shared subtree with no account, no list and no
- * editor. The database decides what comes back; this only draws it. */
+ * /s/<code> opens one shared subtree with no account, no list and no editor.
+ * Production answers that address at the edge with the whole document; locally
+ * the dev server hands back the app and this same reader draws it. The old
+ * #/s/<code> fragment still works, because links sent before this change are
+ * in chats and mailboxes already. The database decides what comes back; this
+ * only draws it. */
+
+function pathShare() {
+  const m = location.pathname.match(/^\/s\/([A-Za-z0-9]{4,64})(?:\/([0-9a-f-]{36}))?\/?$/i);
+  return m ? { code: m[1], noteId: m[2] || null } : null;
+}
+
+function hashShare(hash = location.hash) {
+  const m = String(hash || '').match(/^#\/s\/([A-Za-z0-9]{4,64})(?:\/([0-9a-f-]{36}))?$/i);
+  return m ? { code: m[1], noteId: m[2] || null } : null;
+}
+
+function shareTarget() {
+  return pathShare() || hashShare();
+}
 
 function isShareRoute(hash = location.hash) {
-  return /^#\/s\//.test(hash);
+  return !!(pathShare() || hashShare(hash));
 }
 
 let readerToken = 0;
@@ -2657,7 +2679,7 @@ function paintReaderNav(code, frag) {
     for (const n of byParent.get(parentId) || []) {
       const a = document.createElement('a');
       a.className = 'reader-link';
-      a.href = '#/s/' + code + '/' + n.id;
+      a.href = '/s/' + code + '/' + n.id;
       a.style.paddingLeft = (0.5 + depth * 0.85) + 'rem';
       a.textContent = n.title?.trim() || 'untitled';
       el.readerNav.append(a);
@@ -2777,7 +2799,9 @@ async function copyReaderToMine() {
     await loadNotes();
     btn.textContent = 'copied';
     toast('a copy is in your notes.');
-    setTimeout(() => { location.hash = '#/n/' + made.id; }, 900);
+    /* a real address, not a fragment on the share path: `/s/<code>` stays a
+     * share route, so the copy opens at `/#/n/<id>` */
+    setTimeout(() => { location.href = '/#/n/' + made.id; }, 900);
   } catch (err) {
     toast(friendly(err));
   } finally {

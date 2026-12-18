@@ -25,7 +25,9 @@ let srv = null;
 if (OWN_SERVER) {
   srv = createServer((q, r) => {
     const u = new URL(q.url, 'http://x').pathname;
-    const name = u === '/' ? '/index.html' : u;
+    // `/s/<code>[/<id>]` is a document in production (a Pages Function); locally
+    // the reader in the app draws it from index.html
+    const name = u === '/' || /^\/s\/[A-Za-z0-9]{4,64}(\/[0-9a-f-]{36})?\/?$/i.test(u) ? '/index.html' : u;
     try {
       const body = readFileSync(join(ROOT, name));
       r.writeHead(200, { 'content-type': MIME[name.slice(name.lastIndexOf('.'))] || 'text/plain' });
@@ -114,7 +116,7 @@ await op.click('#btn-share');
 await op.check('#share-public');
 await op.waitForFunction(() => !document.getElementById('share-link-row').hidden, { timeout: 15000 });
 const link = await op.inputValue('#share-link');
-check('the owner can make a public link', /#\/s\//.test(link), link.slice(0, 60));
+check('the owner can make a public link', /\/s\/[0-9a-z]{8,}$/i.test(link), link.slice(0, 60));
 await op.click('#share-x');
 
 /* ── 2. a stranger copies the whole subtree as markdown ───────────── */

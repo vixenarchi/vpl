@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>vn · notes</title>
 <meta name="description" content="vixen productivity lite — light notes.">
-<link rel="icon" href="icons/v.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/v.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1f1d1a">
 
 <!-- the shell: palette, type scale, page foundation. Copied into vendor/ by
      ./stage, so this app ships with its own copy of the shared look. -->
-<link rel="stylesheet" href="vendor/tokens.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/vendor/tokens.css">
+<link rel="stylesheet" href="/style.css">
 
 <!-- The saved theme is applied before first paint so nothing flashes. -->
-<script src="vendor/theme.js"></script>
+<script src="/vendor/theme.js"></script>
 </head>
 <body>
 
@@ -256,7 +256,7 @@
             title="put a copy of this in my own notes">copy to my notes</button>
     <button id="reader-copy" class="ghost reader-copy" type="button"
             title="copy a link to this chapter">copy link</button>
-    <a id="reader-home" class="reader-home" href="#/" hidden>my notes</a>
+    <a id="reader-home" class="reader-home" href="/" hidden>my notes</a>
   </header>
   <div class="reader-body">
     <nav id="reader-nav" class="reader-nav" aria-label="chapters"></nav>
@@ -267,9 +267,9 @@
   </div>
 </div>
 
-<script src="config.local.js"></script>
-<script type="module" src="vendor/gate.js"></script>
-<script type="module" src="app.js"></script>
+<script src="/config.local.js"></script>
+<script type="module" src="/vendor/gate.js"></script>
+<script type="module" src="/app.js"></script>
   <!-- settings: one component, the same in every app (vendor/settings.js) -->
   <dialog id="ai-dialog" class="dialog"></dialog>
 </body>
