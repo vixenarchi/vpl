@@ -164,9 +164,14 @@ ok(/No key is needed/i.test(gDoor), 'and says out loud that it needs no key', gD
  * missing key, it is the right answer */
 await pg.fill('#set-key', '');
 await pg.click('#ai-dialog [data-a=save]');
-await pg.waitForTimeout(250);
+/* A fixed wait is a guess about the machine: on a loaded laptop the save has
+ * not reached localStorage after 250 ms, and the suite calls that a bug. Poll
+ * for the state the click promises instead. */
+const gStore = await until(async () => {
+  const s = await pg.evaluate(() => JSON.parse(localStorage.getItem('vpl.ai') || '{}'));
+  return s.model === 'granite4.2:3b' && !s.key ? s : false;
+}, 3000) || await pg.evaluate(() => JSON.parse(localStorage.getItem('vpl.ai') || '{}'));
 const gSaved = (await pg.textContent('.set-msg') || '').trim();
-const gStore = await pg.evaluate(() => JSON.parse(localStorage.getItem('vpl.ai') || '{}'));
 ok(gStore.model === 'granite4.2:3b' && !gStore.key, 'it saves without a key', gSaved + ' · ' + JSON.stringify(gStore).slice(0, 90));
 
 /* back to a keyed provider so the rest of this suite is unchanged */

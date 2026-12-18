@@ -608,6 +608,32 @@ app still writes for itself). The shared-bin shell code itself did not enter the
 duplication list: what all apps share is one function and one drawn row, not
 copied blocks.
 
+### Eighteenth scan: the bug list is empty
+
+Version 0.3.3 closed every open bug. The 61 `javascript:S9383` findings were
+deliberate fire-and-forget calls (event handlers, boots, view repaints) and are
+now explicitly ignored with `void`; the 24 `Web:InputWithoutLabelCheck`
+findings were inputs, text areas and selects in `va`, `vc`, `vf`, `vi`, `vn`,
+`vr` and `vz`, and each got an `aria-label`. No line was added or removed, so
+the size and duplication measures did not move — the change is what the
+findings asked for, not a rewrite:
+
+| | scan 17 | scan 18 |
+| --- | --- | --- |
+| ncloc | 26,552 | 26,552 |
+| duplicated lines | 1,603 (4.7 %) | 1,603 (4.7 %) |
+| cyclomatic | 8,252 | 8,252 |
+| cognitive | 6,164 | 6,164 |
+| bugs | 85 | 0 |
+| code smells | 54 | 54 |
+| vulnerabilities | 0 | 0 |
+
+The fifty-four code smells and the top duplicated files are the same ones the
+seventeenth scan named; none of them is a bug, and none was touched by this
+sweep. A suite fix rides with the release: `settings-check` now polls for the
+saved model instead of waiting a fixed 250 ms, because on a loaded laptop the
+save arrived after the guess and `va` was reported broken twice.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

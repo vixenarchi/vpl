@@ -204,9 +204,9 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       p.setAttribute('aria-hidden', String(!active));
       if ('inert' in p) p.inert = !active;
     });
-    if (tab === 'key') paintAccount();
+    if (tab === 'key') void paintAccount();
     if (tab === 'theme') paintThemes();
-    if (tab === 'you') paintYou();
+    if (tab === 'you') void paintYou();
     paintMode();
   }
 

@@ -557,10 +557,10 @@ el['dir-title'].addEventListener('input', () => {
   titleTimer = setTimeout(saveTitle, 600);
 });
 el['dir-title'].addEventListener('blur', () => {
-  if (S.dirty) { clearTimeout(titleTimer); saveTitle(); }
+  if (S.dirty) { clearTimeout(titleTimer); void saveTitle(); }
 });
 el['dir-title'].addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(titleTimer); saveTitle(); el['dir-title'].blur(); }
+  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(titleTimer); void saveTitle(); el['dir-title'].blur(); }
 });
 
 async function saveTitle() {
@@ -722,7 +722,7 @@ async function binOne(n) {
   }
 }
 
-el['btn-del'].addEventListener('click', () => { if (S.current) binOne(S.current); });
+el['btn-del'].addEventListener('click', () => { if (S.current) void binOne(S.current); });
 
 function askPurge(n) {
   S.purging = n;
@@ -884,7 +884,7 @@ function paintReader(code, rows, atId) {
     name.textContent = n.title?.trim() || n.file_name || 'untitled';
     name.addEventListener('click', () => {
       if (n.kind === 'dir') paintReader(code, rows, n.id);
-      else readerDownload(n);
+      else void readerDownload(n);
     });
 
     const meta = document.createElement('span');
@@ -931,7 +931,7 @@ el['share-close'].addEventListener('click', () => el.share.close());
 el['share-public'].addEventListener('change', () => toggleLink());
 el['share-copy'].addEventListener('click', () => copyLink());
 el['share-renew'].addEventListener('click', () => renewLink());
-el['share-add'].addEventListener('submit', (e) => { e.preventDefault(); addPerson(); });
+el['share-add'].addEventListener('submit', (e) => { e.preventDefault(); void addPerson(); });
 
 async function openShare() {
   const cur = S.current;
@@ -1177,7 +1177,7 @@ el['btn-projects'].addEventListener('click', () => {
 
 window.addEventListener('hashchange', () => {
   if (S.guest) return;
-  route();
+  void route();
 });
 
 /* ── start ────────────────────────────────────────────────────────── */

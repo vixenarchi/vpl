@@ -1225,8 +1225,8 @@ $('#targets').addEventListener('change', async (e) => {
 });
 $('#ev-who').addEventListener('click', (e) => {
   if (!e.target.closest('.ev-clear')) return;
-  if (S.targets.length) selectTarget(S.targets[0].id);
-  else selectTarget(null);
+  if (S.targets.length) void selectTarget(S.targets[0].id);
+  else void selectTarget(null);
 });
 $('#notes').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); generate(); }

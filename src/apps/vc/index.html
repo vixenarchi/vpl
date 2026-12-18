@@ -136,7 +136,7 @@
           <p id="ev-none" class="muted none-line" hidden>no evidence yet. a report will be honest and useless.</p>
 
           <p id="art-msg" class="msg" aria-live="polite"></p>
-          <input id="file-input" type="file" multiple hidden
+          <input id="file-input" aria-label="upload artifacts" type="file" multiple hidden
                  accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.sql,.log,image/*,text/*">
         </section>
 
@@ -199,7 +199,7 @@
          aria-label="input title" spellcheck="false">
   <p id="art-file" class="art-file" hidden></p>
   <p id="art-from" class="art-from muted" hidden></p>
-  <textarea id="art-text" class="art-text" rows="14" spellcheck="false"
+  <textarea id="art-text" aria-label="artifact text" class="art-text" rows="14" spellcheck="false"
             placeholder="paste the text here"></textarea>
   <p id="art-dlg-msg" class="msg" aria-live="polite"></p>
   <div class="dialog-foot">
@@ -242,11 +242,11 @@
              aria-label="where the text comes from">
       <button id="lib-fetch" class="ghost" type="button" title="read the page through this app's door">read it</button>
       <button id="lib-file-btn" class="ghost" type="button" title="a pdf becomes text; the original stays">＋ pdf</button>
-      <input id="lib-file" type="file" hidden accept=".pdf,.txt,.md,.markdown,.csv,.json,.html">
+      <input id="lib-file" aria-label="upload standards" type="file" hidden accept=".pdf,.txt,.md,.markdown,.csv,.json,.html">
     </div>
     <p id="lib-src-msg" class="msg" aria-live="polite"></p>
     <p id="lib-file-line" class="art-file muted" hidden></p>
-    <textarea id="lib-text" class="art-text" rows="9" spellcheck="false"
+    <textarea id="lib-text" aria-label="standard text" class="art-text" rows="9" spellcheck="false"
               placeholder="paste the text — the part you are actually held to"></textarea>
     <p id="lib-msg" class="msg" aria-live="polite"></p>
     <div class="dialog-foot">

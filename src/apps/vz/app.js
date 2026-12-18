@@ -864,7 +864,7 @@ $('#share-make').onclick = async () => {
 
 $('#share-copy').onclick = () => {
   const v = $('#share-link').value;
-  if (v) copyText(v, 'the link is on the clipboard');
+  if (v) void copyText(v, 'the link is on the clipboard');
 };
 
 $('#share-add').onclick = async () => {
@@ -963,7 +963,7 @@ function when(iso) {
  * sheet", so pressing it must go back rather than open the same bin again. */
 $('#btn-bin').onclick = () => {
   if (!$('#binview').hidden) { $('#btn-bin-back').click(); return; }
-  openBin();
+  void openBin();
 };
 $('#btn-bin-back').onclick = () => {
   $('#btn-bin').classList.remove('on');

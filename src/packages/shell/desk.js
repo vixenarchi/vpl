@@ -575,7 +575,7 @@ export function deskScreen({
     }
     if (!shell.engine.hasKey()) {
       msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
-      openAi();
+      void openAi();
       return;
     }
 
@@ -619,7 +619,7 @@ export function deskScreen({
           took_ms: Date.now() - t0,
         }).catch(() => {});
       }
-      if (err.code === shell.engine.NO_KEY) openAi();
+      if (err.code === shell.engine.NO_KEY) void openAi();
       msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
     } finally {
       hooks.paintBusy(false);

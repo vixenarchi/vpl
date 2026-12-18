@@ -275,7 +275,7 @@ function toggleTheme() {
   document.documentElement.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.setItem('vpl.theme', dark ? 'light' : 'dark'); } catch {}
   paintThemeButtons();
-  if (S.current && S.mode === 'view') paintView(S.current);
+  if (S.current && S.mode === 'view') void paintView(S.current);
 }
 
 function paintThemeButtons() {
@@ -294,7 +294,7 @@ function paintThemeButtons() {
 
 /* ── boot ─────────────────────────────────────────────────────────── */
 
-boot();
+void boot();
 
 async function boot() {
   wire();
@@ -368,7 +368,7 @@ function enterApp() {
    * ready before anybody opens the settings — "no model key yet" in a suite whose
    * key is on the account is a lie the first press tells */
   mountShell().catch(() => {});
-  loadNotes();
+  void loadNotes();
   route();
 }
 
@@ -384,7 +384,7 @@ function leaveApp() {
 
 /* ── gate ─────────────────────────────────────────────────────────── */
 
-el.gateForm.addEventListener('submit', (e) => { e.preventDefault(); doAuth('login'); });
+el.gateForm.addEventListener('submit', (e) => { e.preventDefault(); void doAuth('login'); });
 el.btnRegister.addEventListener('click', () => doAuth('register'));
 
 /* the password can be looked at while typing: on a phone keyboard this is the
@@ -516,7 +516,7 @@ function wire() {
   el.importFile.addEventListener('change', () => {
     const file = el.importFile.files?.[0];
     el.importFile.value = '';
-    if (file) importZip(file);
+    if (file) void importZip(file);
   });
   el.btnExport.addEventListener('click', exportZip);
   wireZipDrop();
@@ -542,7 +542,7 @@ function wire() {
     const from = S.dragId;
     S.dragId = null;
     clearDropMarks();
-    reparent(from, null);
+    void reparent(from, null);
   });
 
   for (const tab of el.tabs) {
@@ -617,7 +617,7 @@ function wire() {
   el.sharePublic.addEventListener('change', togglePublicLink);
   el.shareCopy.addEventListener('click', copyPublicLink);
   el.shareRenew.addEventListener('click', renewPublicLink);
-  el.shareAdd.addEventListener('submit', (e) => { e.preventDefault(); addPerson(); });
+  el.shareAdd.addEventListener('submit', (e) => { e.preventDefault(); void addPerson(); });
   el.shareLeaveGo.addEventListener('click', leaveShare);
   el.shareCopyMsg.addEventListener('click', copyShareMessage);
 
@@ -653,7 +653,7 @@ function onKey(e) {
    * So the new note is Alt+N, which no browser claims. */
   if (e.altKey && !meta && !e.ctrlKey && e.key.toLowerCase() === 'n') {
     e.preventDefault();
-    newNote();
+    void newNote();
     return;
   }
 
@@ -683,7 +683,7 @@ function onKey(e) {
   }
 
   if (meta && e.key === 'Enter') {
-    if (S.current && !S.current.deleted_at) { e.preventDefault(); newChildNote(); }
+    if (S.current && !S.current.deleted_at) { e.preventDefault(); void newChildNote(); }
     return;
   }
 
@@ -714,7 +714,7 @@ function route(opts = {}) {
 
   const target = shareTarget();
   if (target) {
-    showShare(target.code, target.noteId);
+    void showShare(target.code, target.noteId);
     return;
   }
 
@@ -740,7 +740,7 @@ function route(opts = {}) {
   }
 
   if (noteMatch) {
-    openNote(noteMatch[1]);
+    void openNote(noteMatch[1]);
   } else {
     S.current = null;
     el.viewNote.hidden = true;
@@ -819,7 +819,7 @@ async function refreshLists() {
 async function loadNotes() {
   /* Warm the sanitiser beside the notes, not before the gate: this is the first
    * moment a note could be shown, and the two fetches are parallel. */
-  primeSanitizer();
+  void primeSanitizer();
   try {
     const [all, shares] = await Promise.all([
       db.listNotes(),
@@ -1051,7 +1051,7 @@ function listRow(n, depth, hasKids, collapsed, hidden) {
       back.title = 'put it back in your notes';
       back.setAttribute('aria-label', 'restore ' + (n.title?.trim() || 'untitled') + ' to your notes');
       back.textContent = 'restore';
-      back.addEventListener('click', (e) => { e.stopPropagation(); restoreNote(n); });
+      back.addEventListener('click', (e) => { e.stopPropagation(); void restoreNote(n); });
       row.classList.add('has-restore');
       row.append(back);
     }
@@ -1157,7 +1157,7 @@ function toggleTrash() {
   S.filter = '';
   paintTrashFrame();
   paintList();
-  if (opening) loadTrash();
+  if (opening) void loadTrash();
   if (S.showingTrash) {
     el.viewNote.hidden = true;
     el.viewNone.hidden = false;
@@ -1298,7 +1298,7 @@ function makeDraggable(li, row, n) {
     const from = S.dragId;
     S.dragId = null;
     clearDropMarks();
-    if (zone) dropNote(from, n.id, zone);
+    if (zone) void dropNote(from, n.id, zone);
   });
 
   row.addEventListener('pointerdown', (e) => startTouchHold(e, li, row, n));
@@ -1397,12 +1397,12 @@ function startTouchHold(e, li, row, n) {
     if (binDir) {
       const note = S.notes.find((x) => x.id === from) || S.trash.find((x) => x.id === from);
       if (!note) return;
-      if (binDir === 'trash') binNote(note);
-      else restoreNote(note);
+      if (binDir === 'trash') void binNote(note);
+      else void restoreNote(note);
       return;
     }
     if (targetId && zone) return dropNote(from, targetId, zone);
-    if (toRoot) reparent(from, null);
+    if (toRoot) void reparent(from, null);
   };
 
   const onUp = () => finish(true);
@@ -1410,7 +1410,7 @@ function startTouchHold(e, li, row, n) {
   const onMove = (ev) => {
     if (!lifted) {
       /* before the hold fires, movement means the person is scrolling */
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > HOLD_SLOP) finish(false);
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > HOLD_SLOP) void finish(false);
       return;
     }
     ev.preventDefault();
@@ -1508,8 +1508,8 @@ function wireBinDrop() {
     clearDropMarks();
 
     if (!dir || !note) return;
-    if (dir === 'trash') binNote(note);
-    else restoreNote(note);
+    if (dir === 'trash') void binNote(note);
+    else void restoreNote(note);
   });
 }
 
@@ -1527,7 +1527,7 @@ function dropNote(id, targetId, zone) {
   const i = sibs.findIndex((x) => x.id === targetId);
   if (i === -1) return reparent(id, parentId);
 
-  reparent(id, parentId, zone === 'before' ? i : i + 1);
+  void reparent(id, parentId, zone === 'before' ? i : i + 1);
 }
 
 /* Alt+Left: become a sibling of your parent (outdent) */
@@ -1536,7 +1536,7 @@ function outdent() {
   const n = S.current;
   if (!n || !n.parent_id || n.deleted_at) return;
   const parent = S.notes.find((p) => p.id === n.parent_id);
-  reparent(n.id, parent?.parent_id || null);
+  void reparent(n.id, parent?.parent_id || null);
 }
 
 /* Alt+Right: nest under the previous sibling */
@@ -1547,7 +1547,7 @@ function nestUnderPrevious() {
   const sibs = siblingsOf(n.parent_id);
   const i = sibs.findIndex((s) => s.id === n.id);
   if (i <= 0) return toast('no previous sibling to nest under.');
-  reparent(n.id, sibs[i - 1].id);
+  void reparent(n.id, sibs[i - 1].id);
 }
 
 /* Alt+Up / Alt+Down: previous or next note in visual order */
@@ -1918,7 +1918,7 @@ function setMode(mode, opts = {}) {
   } else {
     const painted = paintView(S.current);
     /* the renderer is async; put the column back once the markdown is there */
-    if (keep) painted.then(() => restoreView(keep));
+    if (keep) void painted.then(() => restoreView(keep));
   }
 
   updateStatus();
@@ -3031,7 +3031,7 @@ function wireZipDrop() {
     e.preventDefault();
     el.list.classList.remove('drop-zip');
     const file = Array.from(e.dataTransfer.files || []).find((f) => /\.zip$/i.test(f.name));
-    if (file) importZip(file);
+    if (file) void importZip(file);
     else toast('drop a .zip of markdown');
   });
 }

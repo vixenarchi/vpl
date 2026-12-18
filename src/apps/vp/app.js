@@ -350,7 +350,7 @@ async function boot() {
   d.setFullYear(d.getFullYear() + 1);
   $('#mk-until').value = d.toISOString().slice(0, 10);
 
-  db.onAuthChange((s) => { if (!s) showGate(); });
+  void db.onAuthChange((s) => { if (!s) showGate(); });
 
   /* the shared settings dialog speaks REST to `vpl_ai` on its own */
   /* `aiShell` loads with the dock (see mountShell), which sets this too */
@@ -387,7 +387,7 @@ function wireWatch() {
 }
 
 wireWatch();
-boot();
+void boot();
 
 /* ── the settings dialog, and the dock ─────────────────────────────
  * Same dialog as every other app, same dock. The dock reads what is on

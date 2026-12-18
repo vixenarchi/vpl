@@ -34,13 +34,13 @@
   <p class="dialog-sep">about <span class="muted">— one line, shown beside the picker</span></p>
   <input id="tpl-about" type="text" maxlength="200" placeholder="what it is for" aria-label="what it is for">
   <p class="dialog-sep">task <span class="muted">— the prompt: what to do with the pile</span></p>
-  <textarea id="tpl-task" rows="5" spellcheck="false"
+  <textarea id="tpl-task" aria-label="task prompt" rows="5" spellcheck="false"
             placeholder="e.g. Write a one-page offer from the inputs: scope, price, dates."></textarea>
   <p class="dialog-sep">shape <span class="muted">— optional: the answer's exact shape</span></p>
-  <textarea id="tpl-shape" rows="4" spellcheck="false"
+  <textarea id="tpl-shape" aria-label="answer shape" rows="4" spellcheck="false"
             placeholder="e.g. Three sections — scope, price, dates — then a table of the figures."></textarea>
   <p class="dialog-sep">system <span class="muted">— optional: the voice and the rules</span></p>
-  <textarea id="tpl-system" rows="3" spellcheck="false"
+  <textarea id="tpl-system" aria-label="system prompt" rows="3" spellcheck="false"
             placeholder="e.g. You write offers a firm can sign. You invent no price the inputs do not support."></textarea>
   <p id="tpl-msg" class="msg" aria-live="polite"></p>
   <div class="dialog-foot">

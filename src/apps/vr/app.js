@@ -165,14 +165,14 @@ async function boot() {
 
   saveTheme(document.documentElement.dataset.theme || 'light');
   $('#gate-theme').onclick = toggleTheme;
-  $('#gate-form').addEventListener('submit', (e) => { e.preventDefault(); login(); });
+  $('#gate-form').addEventListener('submit', (e) => { e.preventDefault(); void login(); });
   $('#btn-register').onclick = () => login(true);
   $('#btn-google').onclick = async () => {
     try { await db.signInWithGoogle(); }
     catch (e) { say($('#gate-msg'), e.message || String(e), 'bad'); }
   };
 
-  db.onAuthChange((s) => { if (!s && !S.guest) showGate(); });
+  void db.onAuthChange((s) => { if (!s && !S.guest) showGate(); });
   S.session = await db.session();
   if (!S.session) return showGate();
   await enter();
@@ -1000,7 +1000,7 @@ function wireGlossary() {
   $('#glossary-x').onclick = () => dlg.close();
   $('#term-add-b').onclick = addTermFromForm;
   $('#term-word').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#term-mean').focus(); } });
-  $('#term-mean').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTermFromForm(); } });
+  $('#term-mean').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void addTermFromForm(); } });
   $('#term-suggest').onclick = suggestTerms;
   $('#term-list').addEventListener('click', async (e) => {
     const del = e.target.closest('button[data-del-term]');
@@ -1163,7 +1163,7 @@ async function ask(messages) {
   const c = aiCfg();
   /* our own GPU is authenticated by the suite's door: there is no key to paste */
   if (!c.key && ai.needsKey(c.url)) {
-    openAiDialog();
+    void openAiDialog();
     SET?.say?.('no key yet — paste one here, once', 'bad');
     throw new Error('no model key');
   }
@@ -1682,14 +1682,14 @@ function wireChrome() {
     if (!row) return;
     const p = S.projects.find((x) => x.id === row.dataset.id);
     document.body.dataset.rail = '';   // the drawer on a phone closes behind you
-    if (p) openProject(p);
+    if (p) void openProject(p);
   });
 
   $('#req-add').setAttribute('aria-label', 'a new requirement');
   $('#req-add').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    addRow(e.target.value);
+    void addRow(e.target.value);
   });
   $('#req-add').addEventListener('input', () => {
     const v = $('#req-add').value.trim();
@@ -1751,7 +1751,7 @@ function wireChrome() {
     const axis = e.target.dataset.axis;
     if (axis) {
       if (e.target.value === '__new') {
-        addWord(axis, (word) => queue(rowId, axis === 'importance' ? 'strength' : axis, word));
+        void addWord(axis, (word) => queue(rowId, axis === 'importance' ? 'strength' : axis, word));
         return;
       }
       if (axis === 'importance' && !isOwner()) return;
@@ -1881,7 +1881,7 @@ function wireChrome() {
     const row = tr.dataset.id ? tr : tr.previousElementSibling;
     if (!row?.dataset.id) return;
     e.preventDefault();
-    moveRow(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+    void moveRow(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
   });
 }
 
@@ -1957,7 +1957,7 @@ async function purgeProject(id) {
   } catch (e) { console.error(e); }
 }
 
-boot();
+void boot();
 
 /* ── the settings dialog, and the dock ─────────────────────────────
  * Same dialog as every other app, same dock. The dock reads what is on

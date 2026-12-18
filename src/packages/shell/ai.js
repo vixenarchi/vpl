@@ -497,7 +497,7 @@ export function mountAccountAi({ box, read }) {
     signedIn = !!(await sessionId());
     await repaint();
   }
-  init();
+  void init();
   return { paint: repaint, refresh: init };
 }
 

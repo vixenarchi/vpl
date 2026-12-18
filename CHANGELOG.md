@@ -8,6 +8,22 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-18
+
+### Fixed
+
+- the Sonar bug list is empty: all 85 `javascript:S9383` and
+  `Web:InputWithoutLabelCheck` findings are closed. The 61 deliberate
+  fire-and-forget calls in the apps and the shell — event handlers, boots and
+  view repaints — are marked with `void`; the 24 unlabelled inputs, text areas
+  and selects in `va`, `vc`, `vf`, `vi`, `vn`, `vr` and `vz` carry an
+  `aria-label` in the language the field already speaks. The eighteenth scan
+  reports 0 bugs, 0 vulnerabilities, 54 code smells, 1,603 duplicated lines
+  (4.7 %), ncloc 26,552, cyclomatic 8,252 and cognitive 6,164
+- `settings-check` polls for the model that the save promises instead of
+  waiting 250 ms: under a loaded gate `va` missed that guess twice and was
+  reported as a broken save, while the save itself was fine
+
 ## [0.3.2] - 2026-12-18
 
 ### Fixed

@@ -119,7 +119,7 @@ async function boot() {
   }
   saveTheme(document.documentElement.dataset.theme || 'light');
   $('#gate-theme').onclick = toggleTheme;
-  $('#gate-form').addEventListener('submit', (e) => { e.preventDefault(); login(); });
+  $('#gate-form').addEventListener('submit', (e) => { e.preventDefault(); void login(); });
   $('#btn-register').onclick = () => login(true);
   $('#btn-google').onclick = async () => {
     try { await db.signInWithGoogle(); }
@@ -127,7 +127,7 @@ async function boot() {
   };
   $('#btn-out').onclick = async () => { await db.signOut(); location.reload(); };
 
-  db.onAuthChange((s) => { if (!s) showGate(); });
+  void db.onAuthChange((s) => { if (!s) showGate(); });
   S.session = await db.session();
   if (!S.session) return showGate();
   await enter();
@@ -189,7 +189,7 @@ function wireChrome() {
   $('#btn-bin').onclick = toggleBin;
 $('#btn-bin-empty').onclick = emptyBin;
 
-$('#note-form').addEventListener('submit', (e) => { e.preventDefault(); addNote(); });
+$('#note-form').addEventListener('submit', (e) => { e.preventDefault(); void addNote(); });
   $('#notes-ai').onclick = notesWithAi;
   $('#ctx-save').onclick = saveContext;
   $('#ctx-formulate').onclick = formulateContext;
@@ -1284,7 +1284,7 @@ async function paintShares() {
     li.querySelector('button').onclick = async () => {
       await db.revokeShare(r.id);
       say($('#share-msg'), 'revoked', 'ok');
-      paintShares();
+      void paintShares();
     };
     ul.append(li);
   });
@@ -1311,7 +1311,7 @@ function wireShare() {
       const row = await db.makeLink(S.project.id);
       $('#share-link').value = shareLink(row);
       say($('#share-msg'), 'link ready — copy it, anyone with it can read', 'ok');
-      paintShares();
+      void paintShares();
     } catch (e) { say($('#share-msg'), e.message, 'bad'); }
   };
   $('#share-copy').onclick = async () => {
@@ -1332,7 +1332,7 @@ function wireShare() {
       await db.shareWith(S.project.id, email, $('#share-role').value);
       say($('#share-msg'), `shared with ${email}`, 'ok');
       $('#share-email').value = '';
-      paintShares();
+      void paintShares();
     } catch (e) { say($('#share-msg'), e.message, 'bad'); }
   };
 }
@@ -1491,7 +1491,7 @@ async function ask(messages) {
   /* Our own GPU is authenticated by the suite's door, so there is no key to
    * paste and asking for one would be a wall in front of a working model. */
   if (!c.key && ai.needsKey(c.url)) {
-    openAiDialog();
+    void openAiDialog();
     SET?.say?.('no key yet — paste one here, once', 'bad');
     throw new Error('no model key');
   }
@@ -1550,7 +1550,7 @@ async function saveTitle() {
   } catch (e) { console.error(e); }
 }
 
-boot();
+void boot();
 
 /* ── the settings dialog, and the dock ─────────────────────────────
  * Same dialog as every other app, same dock. The dock reads what is on

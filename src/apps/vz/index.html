@@ -140,16 +140,16 @@
 
   <p class="dialog-sep">a public link — anyone with it can read</p>
   <div class="share-link-row">
-    <input id="share-link" type="text" readonly placeholder="no link yet">
+    <input id="share-link" aria-label="public link" type="text" readonly placeholder="no link yet">
     <button id="share-make" class="ghost" type="button">make link</button>
   </div>
   <button id="share-copy" class="ghost" type="button">copy the link</button>
 
   <p class="dialog-sep">one person</p>
   <div class="share-person-row">
-    <input id="share-email" type="text" spellcheck="false" autocapitalize="none"
+    <input id="share-email" aria-label="email or username" type="text" spellcheck="false" autocapitalize="none"
            placeholder="name@example.com or a username">
-    <select id="share-role">
+    <select id="share-role" aria-label="share role">
       <option value="view">can read</option>
       <option value="edit">can write</option>
     </select>
@@ -185,7 +185,7 @@
   <p>One pair per line, as <code>key=value</code> or with a tab between them.
     A JSON object pastes as many keys at once; a value may be a quoted string
     or a block of code.</p>
-  <textarea id="paste-text" rows="10" spellcheck="false"
+  <textarea id="paste-text" aria-label="pasted text" rows="10" spellcheck="false"
             placeholder="db.host=db2.dev.local&#10;db.user=db2admin&#10;db.password=db2admin"></textarea>
   <p id="paste-msg" class="msg" aria-live="polite"></p>
   <div class="dialog-foot">

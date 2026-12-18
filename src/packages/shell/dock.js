@@ -346,7 +346,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     const q = input.value.trim();
     if (!q) return input.focus();
     input.value = '';
-    ask(q);
+    void ask(q);
   });
 
   el.addEventListener('click', (e) => {
