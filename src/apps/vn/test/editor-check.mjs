@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import * as zip from '../lib/zip.js';
 
 const PORT = process.env.PORT || 8102;
-const BASE = `http://127.0.0.1:${PORT}/`;
+const BASE = process.env.VN_URL || `http://127.0.0.1:${PORT}/`;
 const EMAIL = process.env.VPL_EMAIL;
 const PASS = process.env.VPL_PASS;
 if (!EMAIL || !PASS) {
