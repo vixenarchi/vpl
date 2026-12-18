@@ -76,7 +76,7 @@ const el = {
   gateMsg: $('gate-msg'),
 
   app: $('app'),
-  btnList: $('btn-projects'), btnNew: $('btn-new'), btnHelp: $('btn-help'),
+  btnList: $('btn-projects'), btnNew: $('btn-new'), btnRefresh: $('btn-refresh'), btnHelp: $('btn-help'),
   btnTheme: $('btn-theme'), gateTheme: $('gate-theme'), readerTheme: $('reader-theme'), btnOut: $('btn-out'), btnSettings: $('btn-settings'),
 
   bar: document.querySelector('.bar'),
@@ -503,6 +503,27 @@ function wire() {
   el.btnList.addEventListener('click', () => el.list.classList.toggle('open'));
   el.btnNew.addEventListener('click', newNote);
   el.btnChild.addEventListener('click', () => newChildNote());
+
+  /* The tree is a live view of what other people and other tabs do to this
+   * account: a share arrives, a share is taken back, a note is binned or
+   * renamed. The button forces it; a click away from the tree, a window
+   * focus, or a tab coming back refreshes it quietly (throttled, and the
+   * shared refreshInFlight keeps one trip in the air). */
+  el.btnRefresh.addEventListener('click', () => { void refreshTree(true); });
+  document.addEventListener('click', (e) => {
+    if (!S.session || el.app.hidden || isShareRoute()) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || t.closest('#list') || t.closest('#btn-refresh') || t.closest('dialog')) return;
+    /* A click on a control is a command with its own work; a quiet refresh
+     * racing it can put the share it just removed back into `S.shares`. Only
+     * a click on the page itself (reading pane, empty space) refreshes. */
+    if (t.closest('button, a, input, textarea, select, label, [contenteditable], summary')) return;
+    void refreshTree(false);
+  });
+  const canQuiet = () => S.session && !el.app.hidden && !isShareRoute()
+    && !document.querySelector('dialog[open]');
+  window.addEventListener('focus', () => { if (canQuiet()) void refreshTree(false); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && canQuiet()) void refreshTree(false); });
   el.btnHelp.addEventListener('click', () => el.help.showModal());
   el.helpClose.addEventListener('click', () => el.help.close());
 
@@ -814,6 +835,43 @@ async function refreshLists() {
   return refreshInFlight;
 }
 
+let lastAutoRefresh = 0;
+
+/* Force or quiet refresh of the tree. Quiet ones are throttled so a click in
+ * the note does not make a request on every click; a forced one always asks
+ * and spins its icon until the answer is painted. */
+async function refreshTree(force = false) {
+  if (!force) {
+    const now = Date.now();
+    if (now - lastAutoRefresh < 2000) return;
+    lastAutoRefresh = now;
+  }
+  if (force) {
+    el.btnRefresh.disabled = true;
+    el.btnRefresh.classList.add('spinning');
+    el.btnRefresh.setAttribute('aria-busy', 'true');
+  }
+  try {
+    await refreshLists();
+    /* The tree is the truth: if the note on screen is no longer readable (its
+     * owner unshared it, binned it, or it was deleted elsewhere), close the
+     * stale pane rather than leaving words that cannot be saved. */
+    if (S.current && !S.showingTrash && !S.current.deleted_at && !S.byId.has(S.current.id)) {
+      S.current = null;
+      if (location.hash.startsWith('#/n/')) location.hash = '';
+      else route({ force: true });
+    }
+  } catch (err) {
+    if (force) toast(friendly(err));
+  } finally {
+    if (force) {
+      el.btnRefresh.disabled = false;
+      el.btnRefresh.classList.remove('spinning');
+      el.btnRefresh.removeAttribute('aria-busy');
+    }
+  }
+}
+
 /* ── the tree ─────────────────────────────────────────────────────── */
 
 async function loadNotes() {
@@ -858,6 +916,12 @@ async function loadNotes() {
     S.trash = visible.filter((n) => n.deleted_at)
       .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
     paintList();
+    /* The shares may have arrived after a deep-linked note was painted: now the
+     * grant is known, the share button (and the edit role, if any) can be true. */
+    if (S.current) {
+      paintCurrentControls();
+      if (!canEdit(S.current) && S.mode === 'write') setMode('view', { force: true });
+    }
     const sharedBinned = S.binnedRoots.size;
     db.countTrash().then((n) => {
       S.trashCount = (n || 0) + sharedBinned;
@@ -904,10 +968,15 @@ function listSignature(rows) {
   return [
     S.showingTrash ? 'bin' : 'live',
     S.filter,
-    S.collapsed.size,
+    [...S.collapsed].sort().join(','),
     rows.length,
     rows.map((n) => n.id + ':' + (n.title || '').length + ':' + (n.preview || '').length
-      + ':' + (n.parent_id || '-') + ':' + (n.position ?? 0)).join('|'),
+      + ':' + (n.parent_id || '-') + ':' + (n.position ?? 0)
+      /* A row's badge is part of the picture: unsharing a note changes no
+       * title, child or order, and before this the signature called the old
+       * SHARED badge "the same list" and never repainted it. */
+      + ':' + (noteTone(n) || '') + ':' + (noteBadge(n) || '')
+      + ':' + (n._shared ? 'b' : '')).join('|'),
   ].join('~');
 }
 
@@ -1702,26 +1771,13 @@ async function openNote(id) {
    * first note. */
   await primeSanitizer();
 
-  const inBin = !!S.current.deleted_at || isBinnedShare(S.current);
-  const owned = S.current.user_id === myId();
   const editable = canEdit(S.current);
 
   el.viewNone.hidden = true;
   el.viewNote.hidden = false;
   el.title.value = S.current.title || '';
-  el.title.readOnly = !editable;
   paintWrite();
-
-  el.btnDel.textContent = inBin ? 'restore' : 'delete';
-  el.btnDel.classList.toggle('restore', inBin);
-  el.btnDel.hidden = !owned;         // not yours to bin
-  /* An addressee cannot share this onward, but they can stop being an addressee:
-   * a door that only opens one way is not a door. */
-  el.btnShare.hidden = inBin || (!owned && !myGrant(S.current));
-  el.btnChild.disabled = !editable;
-  for (const tab of el.tabs) tab.disabled = !editable;
-
-  paintTone();
+  paintCurrentControls();
 
   setMode(editable ? S.mode : 'view', { force: true });
   markListCurrent(id);
@@ -2159,6 +2215,30 @@ async function flush() {
   if (S.saveAgain && S.dirty) await flush();
 }
 
+/* What the open note lets this viewer do: delete only when it is theirs, share
+ * when it is theirs or when a grant reaches it, edit only with the role. It is
+ * called both when a note opens and after the tree's shares arrive, because a
+ * deep link can open a shared note before `listShares` has returned — and then
+ * `myGrant` knows nothing and the one button that lets the person unshare it
+ * stays hidden for the whole visit. */
+function paintCurrentControls() {
+  const note = S.current;
+  if (!note) return;
+  const inBin = !!note.deleted_at || isBinnedShare(note);
+  const owned = note.user_id === myId();
+  const editable = canEdit(note);
+  el.title.readOnly = !editable;
+  el.btnDel.textContent = inBin ? 'restore' : 'delete';
+  el.btnDel.classList.toggle('restore', inBin);
+  el.btnDel.hidden = !owned;         // not yours to bin
+  /* An addressee cannot share this onward, but they can stop being an addressee:
+   * a door that only opens one way is not a door. */
+  el.btnShare.hidden = inBin || (!owned && !myGrant(note));
+  el.btnChild.disabled = !editable;
+  for (const tab of el.tabs) tab.disabled = !editable;
+  paintTone();
+}
+
 /* the colour of the header is the same answer the list gives */
 function paintTone() {
   const tone = S.current ? noteTone(S.current) : null;
@@ -2558,6 +2638,8 @@ function paintShare() {
     role.addEventListener('change', async () => {
       try {
         replaceShare(await db.setShareRole(g.id, role.value));
+        paintList();
+        paintTone();
         shareMsg('permission changed.');
       } catch (err) {
         shareMsg(friendly(err));
@@ -2590,6 +2672,7 @@ function paintShare() {
         indexShares();
         paintShare();
         paintList();
+        paintTone();
         shareMsg('removed.');
       } catch (err) {
         shareMsg(friendly(err));
@@ -2614,6 +2697,7 @@ function paintShare() {
           replaceShare(await db.allowShare(g.id));
           paintShare();
           paintList();
+          paintTone();
           shareMsg(g.email + ' can open it now.');
         } catch (err) {
           allow.disabled = false;
@@ -2645,6 +2729,7 @@ async function togglePublicLink() {
     }
     paintShare();
     paintList();
+    paintTone();
   } catch (err) {
     el.sharePublic.checked = !!pub;      // put the switch back where it was
     shareMsg(friendly(err));
@@ -2720,6 +2805,7 @@ async function addPerson() {
     el.shareEmail.value = '';
     paintShare();
     paintList();
+    paintTone();
   } catch (err) {
     shareMsg(friendly(err));
   }
@@ -2740,6 +2826,7 @@ async function renewPublicLink() {
     replaceShare(await db.addPublicLink(note.id));
     paintShare();
     paintList();
+    paintTone();
     shareMsg('new link. the old one is dead.');
   } catch (err) {
     shareMsg(friendly(err));

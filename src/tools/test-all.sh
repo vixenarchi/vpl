@@ -282,6 +282,10 @@ if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   # there); the owner's note is untouched. A stranger can neither bin nor delete
   # somebody else's grant.
   run "vn · a shared note waits in your bin" node leave-check.mjs
+  # The tree follows other people's changes: a force button in the bar, a
+  # quiet refresh on a click away, and an owner unshare that clears SHARED at
+  # once; a deep-linked shared note gets its remove button once shares arrive.
+  run "vn · tree refresh and unshare" env PORT="${PORT[vn]}" node refresh-check.mjs
   run "vn · taking it with you" env PORT="${PORT[vn]}" node take-check.mjs
   # end to end as a stranger: two throwaway accounts of its own, its own server on
   # 8099, RLS exercised for real, and it refuses to run against a non-local

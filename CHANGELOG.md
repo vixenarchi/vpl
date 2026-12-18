@@ -8,6 +8,32 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-18
+
+### Fixed
+
+- an owner's unshare now clears the SHARED badge on the note and the shared
+  tone in the open note's header without a reload: the tree's list signature
+  includes each row's tone and badge, and every share change (role, remove,
+  allow, public link, new link, new person) repaints the tree
+- a note shared into your root and opened from a link no longer stays stuck
+  in the root: when a deep link painted the note before the share list arrived,
+  the share/leave button stayed hidden for the whole visit; the note controls
+  are repainted once shares load and the dialog offers the leave affordance
+- the tree is a live view: a new refresh button with a rotate icon forces the
+  tree from the server, and clicking away from the tree, returning to the
+  window or tab refreshes it quietly (throttled to 2 s). A click on a control
+  does not race it, so removing a person no longer puts the share back
+- the main pane, tree, markdown source and dialogs show a real scrollbar in
+  Chrome on Linux instead of the invisible overlay bar
+
+### Added
+
+- `vn · tree refresh and unshare` (14 checks): owner unshare clears the badge
+  without reload, guest force-refresh picks up a new share, a click away drops
+  a revoked share, a deep-linked shared child gets its share/leave button when
+  shares arrive, and a long note reserves a visible scrollbar
+
 ## [0.3.4] - 2026-12-18
 
 ### Fixed

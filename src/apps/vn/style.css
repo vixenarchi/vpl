@@ -29,6 +29,38 @@
 [data-theme='dark'] .rendered th,
 [data-theme='dark'] .rendered td { border-color: var(--line); }
 
+
+/* A scrollbar is a map: the pane that scrolls must show where it is. Chrome
+ * on Linux draws overlay scrollbars that appear only while hovering, which made
+ * a long note look like a page with no way down. Explicit scrollbar styling
+ * keeps the track and thumb in view on the main pane, the tree, the markdown
+ * source and the dialogs, in both themes. */
+.main, .list-items, .md-source, dialog {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) var(--paper-2);
+}
+.main { scrollbar-gutter: stable; }
+.main::-webkit-scrollbar, .list-items::-webkit-scrollbar,
+.md-source::-webkit-scrollbar, dialog::-webkit-scrollbar {
+  width: 10px; height: 10px;
+}
+.main::-webkit-scrollbar-track, .list-items::-webkit-scrollbar-track,
+.md-source::-webkit-scrollbar-track, dialog::-webkit-scrollbar-track {
+  background: var(--paper-2);
+}
+.main::-webkit-scrollbar-thumb, .list-items::-webkit-scrollbar-thumb,
+.md-source::-webkit-scrollbar-thumb, dialog::-webkit-scrollbar-thumb {
+  background: var(--line-strong); border-radius: 999px;
+  border: 2px solid var(--paper-2);
+}
+.main::-webkit-scrollbar-thumb:hover, .list-items::-webkit-scrollbar-thumb:hover,
+.md-source::-webkit-scrollbar-thumb:hover, dialog::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3);
+}
+#btn-refresh .refresh-icon { display: block; }
+#btn-refresh.spinning .refresh-icon { animation: vn-spin 0.7s linear infinite; }
+@keyframes vn-spin { to { transform: rotate(360deg); } }
+
 /* ── buttons ────────────────────────────────────────────────────── */
 button {
   background: transparent;
