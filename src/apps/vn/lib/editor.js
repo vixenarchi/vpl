@@ -217,21 +217,35 @@ export function mdToHtml(md) {
  * is visible, but not words.
  */
 export function htmlToMd(root) {
-  const blocks = (root) => {
-  const out = [];
+  /* What counts as a block here: anything that must start its own line in
+   * markdown. Used to tell an inline run from a block a container is holding
+   * (see the paragraph branch below). */
+  const BLOCK = /^(p|div|ul|ol|li|h[1-6]|blockquote|pre|hr|section|table)$/;
+  const isBlock = (n) => n.nodeType === 1 && (
+    BLOCK.test(n.tagName.toLowerCase())
+    || n.classList?.contains('blk-box') || n.classList?.contains('blk-code'));
 
-  const walkInline = (node) => {
+  /* Markdown's emphasis wraps a word, not the space beside it: `** text**` is
+   * literal asterisks in every renderer. The DOM keeps a word-boundary space
+   * inside <strong> after a toolbar click, so the space moves back outside. */
+  const wrap = (inner, mark) => {
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner);
+    if (!m || !m[2]) return inner;
+    return m[1] + mark + m[2] + mark + m[3];
+  };
+
+  const walkNodes = (nodes) => {
     let s = '';
-    for (const child of node.childNodes) {
+    for (const child of nodes) {
       if (child.nodeType === 3) { s += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
       if (child.nodeType !== 1) continue;
       const tag = child.tagName.toLowerCase();
-      const inner = walkInline(child);
+      const inner = walkNodes(child.childNodes);
       switch (tag) {
-        case 'strong': case 'b': s += `**${inner}**`; break;
-        case 'em': case 'i': s += `*${inner}*`; break;
-        case 's': case 'del': case 'strike': s += `~~${inner}~~`; break;
-        case 'code': s += '`' + inner + '`'; break;
+        case 'strong': case 'b': s += wrap(inner, '**'); break;
+        case 'em': case 'i': s += wrap(inner, '*'); break;
+        case 's': case 'del': case 'strike': s += wrap(inner, '~~'); break;
+        case 'code': s += inner ? '`' + inner + '`' : ''; break;
         case 'a': s += `[${inner}](${child.getAttribute('href') || ''})`; break;
         case 'br': s += '\n'; break;
         case 'img': break;
@@ -241,72 +255,91 @@ export function htmlToMd(root) {
     return s;
   };
 
-  for (const node of root.childNodes) {
+  /* one node → its markdown blocks (an array, because a container can hold
+   * several: a paragraph holding a list is a paragraph and a list) */
+  const one = (node) => {
     if (node.nodeType === 3) {
       const t = node.nodeValue.trim();
-      if (t) out.push(t);
-      continue;
+      return t ? [t] : [];
     }
-    if (node.nodeType !== 1) continue;
+    if (node.nodeType !== 1) return [];
 
     const tag = node.tagName.toLowerCase();
 
     if (node.classList?.contains('blk-code')) {
       const lang = node.dataset.lang || '';
       const code = node.querySelector('pre')?.textContent ?? '';
-      out.push('```' + lang + '\n' + code.replace(/\n$/, '') + '\n```');
-      continue;
+      return ['```' + lang + '\n' + code.replace(/\n$/, '') + '\n```'];
     }
 
     if (/^h[1-6]$/.test(tag)) {
       const n = Math.min(Number(tag[1]), 4);
-      out.push('#'.repeat(n) + ' ' + walkInline(node).trim());
-      continue;
+      return ['#'.repeat(n) + ' ' + walkNodes(node.childNodes).trim()];
     }
 
-    if (tag === 'hr') { out.push('---'); continue; }
+    if (tag === 'hr') return ['---'];
 
     if (tag === 'blockquote') {
-      const body = walkInline(node).trim().split('\n');
-      out.push(body.map((l) => '> ' + l).join('\n'));
-      continue;
+      const body = walkNodes(node.childNodes).trim().split('\n');
+      return [body.map((l) => '> ' + l).join('\n')];
     }
 
     if (tag === 'ul' || tag === 'ol') {
       const items = [...node.querySelectorAll(':scope > li')];
       const lines = items.map((li, idx) => {
-        const t = walkInline(li).trim();
+        const t = walkNodes(li.childNodes).trim();
         return (tag === 'ol' ? `${idx + 1}. ` : '- ') + t;
       });
-      out.push(lines.join('\n'));
-      continue;
+      return [lines.join('\n')];
     }
 
     if (tag === 'pre') {
       const code = node.textContent.replace(/\n$/, '');
-      out.push('```\n' + code + '\n```');
-      continue;
+      return ['```\n' + code + '\n```'];
     }
 
     /* anything boxed stays boxed */
     if (node.classList?.contains('blk-box')) {
       const inner = blocks(node).join('\n\n').trim();
-      out.push('::: box\n' + inner + '\n:::');
-      continue;
+      return ['::: box\n' + inner + '\n:::'];
+    }
+
+    /* A contenteditable paragraph can end up holding a block: the toolbar's
+     * bullet button on a paragraph line leaves a <ul> inside the <p> in some
+     * browsers. Walking that as one run of inline text lost the bullets and
+     * ran the items together ("alphabeta"). So the container is split: inline
+     * runs become paragraphs, block children are converted as blocks. */
+    if ([...node.children].some(isBlock)) {
+      const parts = [];
+      let run = [];
+      const flush = () => {
+        if (!run.length) return;
+        const t = walkNodes(run).trim();
+        if (t) parts.push(t);
+        run = [];
+      };
+      for (const child of node.childNodes) {
+        if (isBlock(child)) { flush(); parts.push(...one(child)); } else run.push(child);
+      }
+      flush();
+      return parts;
     }
 
     /* paragraph or stray div — an empty one is a blank line, kept as a line
      * holding a single non-breaking space (see mdToHtml) */
-    const t = walkInline(node).trim();
-    out.push(t || '\u00a0');
-  }
-
-  return out;
+    const t = walkNodes(node.childNodes).trim();
+    return [t || '\u00a0'];
   };
 
   /* No "\n{3,} → \n\n" here: that rule was the bug that ate the blank lines.
    * Every block is separated by one blank line, and an empty paragraph is a
    * block of its own, so a run of them is a run of blank lines. */
+  const blocks = (n) => {
+    const parts = [];
+    for (const child of n.childNodes) parts.push(...one(child));
+    return parts;
+  };
+
   return blocks(root).join('\n\n').replace(/^\n+/, '').replace(/\n+$/, '') + '\n';
 }
 

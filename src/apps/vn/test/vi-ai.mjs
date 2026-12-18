@@ -47,10 +47,13 @@ const canned = [
   'customer: roofing firms of 20-80 people in Croatia and Austria\nproblem: quotes live in Excel and nobody knows the margin\nsize: about 1 900 firms, [assumption] 15 % would pay 200 EUR a month\nproves it: five firms hand over one real quote to rebuild',
 ];
 let call = 0;
+let slowNext = false;
 const sent = [];
 await pg.route('**/api/chat', async (route) => {
   try { sent.push(JSON.parse(route.request().postData() || '{}')); } catch {}
   const content = canned[Math.min(call++, canned.length - 1)];
+  /* one slow answer, so the waiting state can be seen before it lands */
+  if (slowNext) { slowNext = false; await new Promise((r) => setTimeout(r, 1500)); }
   await route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -103,8 +106,20 @@ await pg.press('#proj-title', 'Enter');
 await pg.waitForTimeout(500);
 
 // ── the balloon: ideas are proposed, not inserted
+/* I-1: a slow model used to look like a dead button — no message, no counter,
+ * the button still enabled. Now the panel counts the seconds and the button
+ * says it is waiting. */
+slowNext = true;
 await pg.click('#notes-ai');
-await pg.waitForSelector('.panel[data-stage="ideation"] .bubble', { timeout: 15000 });
+const ticking = await pg.waitForFunction(
+  () => /thinking — \d+s/.test(document.getElementById('notes-msg')?.textContent || ''),
+  null, { timeout: 6000 },
+).then(() => true).catch(() => false);
+ok(ticking, 'while the model works, the panel says "thinking — Ns"');
+ok(await pg.locator('#notes-ai').isDisabled(), 'and the button is disabled while waiting');
+/* the busy balloon is already there; the answer is the one that is not busy */
+await pg.waitForSelector('.panel[data-stage="ideation"] .bubble:not(.bubble-busy)', { timeout: 15000 });
+ok(!(await pg.locator('#notes-ai').isDisabled()), 'the button comes back when the answer lands');
 ok((await pg.locator('.note').count()) === 0, 'nothing hits the wall before you agree');
 const bt = await pg.textContent('.panel[data-stage="ideation"] .bubble-text');
 ok((bt.match(/\n/g) || []).length >= 3, 'the balloon lists the ideas');

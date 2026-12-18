@@ -19,10 +19,13 @@ const AUDIT_NOUNS = {
   target: 'control', targets: 'controls', targetCount: 'controls',
   batch: false,
 };
+/* The batch row is a candidate; the pile of evidence under them is their
+ * documents. Both were called "candidates" once, and under the job-ad template
+ * two panels on one screen carried the same title. */
 const TENDER_NOUNS = {
   rule: 'condition', rules: 'conditions',
-  ruleCount: 'conditions', proofCount: 'candidates',
-  proof: 'candidate', proofs: 'candidates',
+  ruleCount: 'conditions', proofCount: 'documents',
+  proof: 'document', proofs: 'documents',
   target: 'candidate', targets: 'candidates', targetCount: 'candidates',
   batch: true,
 };

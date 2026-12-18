@@ -16,7 +16,7 @@ const putInto = (...a) => dockMod?.putInto(...a) ?? false;
  * without a ledger is a mystery.
  */
 import * as db from './lib/db.js';
-import { writeAi, readAi, accountAi } from './vendor/ai.js';
+import { writeAi, readAi, accountAi, saveAccountAi } from './vendor/ai.js';
 import { plainAuthError } from './vendor/words.js';
 
 /* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
@@ -106,12 +106,22 @@ async function enterApp() {
   $('#who').textContent = displayName(S.session);
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
-  /* a code spends the issuer's key, so say plainly when there is none */
-  try {
-    const mine = await accountAi();
-    $('#key-warn').hidden = !!mine?.key;
-  } catch { $('#key-warn').hidden = true; }
+  /* a code spends the issuer's key, so say plainly when there is none — and
+   * stop the slips from being made: a code that is refused at the door is a
+   * dead slip that still reads "waiting" in the ledger. */
+  await refreshKeyState();
   await paintAll();
+}
+
+async function refreshKeyState() {
+  let has = false;
+  try { has = !!(await accountAi())?.key; } catch { has = false; }
+  S.hasKey = has;
+  $('#key-warn').hidden = has;
+  $('#mk-go').disabled = !has;
+  if (has) $('#mk-go').removeAttribute('title');
+  else $('#mk-go').title = 'save a model key on your account first';
+  return has;
 }
 
 $('#gate-form').addEventListener('submit', async (e) => {
@@ -150,6 +160,10 @@ $('#btn-google').addEventListener('click', async () => {
 
 /* ── making slips ─────────────────────────────────────────────────── */
 $('#mk-go').addEventListener('click', async () => {
+  if (!(await refreshKeyState())) {
+    msg($('#mk-msg'), 'save a model key on your account first — ⚙ settings', 'bad');
+    return;
+  }
   const count = Number($('#mk-count').value) || 1;
   const credits = Number($('#mk-credits').value) || 1;
   const until = $('#mk-until').value || null;
@@ -244,12 +258,24 @@ $('#rd-go').addEventListener('click', async () => {
   }
 });
 
-$('#rd-use').addEventListener('click', () => {
+/* A key is one per person, not one per origin: the browser's localStorage is
+ * scoped to this host, so "every app here uses it" was false until the key also
+ * went to the account (vpl_ai), which every app adopts when a person signs in. */
+$('#rd-use').addEventListener('click', async () => {
   const key = $('#rd-key').dataset.key;
   const model = $('#rd-key').dataset.model;
   if (!key) return;
-  writeAi({ url: DOOR, model, key });
-  msg($('#rd-use-msg'), 'in this browser now — every app here uses it until you change it', 'ok');
+  const next = { url: DOOR, model, key };
+  writeAi(next);
+  msg($('#rd-use-msg'), 'in this browser now…', 'busy');
+  try {
+    await saveAccountAi(next);
+    msg($('#rd-use-msg'), 'on your account — every app here uses it when you sign in', 'ok');
+    /* redeeming on the making account too? the slips button wakes up */
+    refreshKeyState().catch(() => {});
+  } catch (err) {
+    msg($('#rd-use-msg'), `in this browser only — the account refused it: ${err.message || err}`, 'bad');
+  }
 });
 
 $('#rd-copy').addEventListener('click', async () => {
@@ -392,6 +418,11 @@ function wireSettings() {
   });
   const gear = document.getElementById('btn-ai');
   if (gear) gear.onclick = () => SET.open();
+  const warnOpen = document.getElementById('key-warn-open');
+  if (warnOpen) warnOpen.onclick = () => SET && SET.open();
+  /* saved a key in the dialog? the slips button wakes up as soon as it closes */
+  const dlg = document.getElementById('ai-dialog');
+  if (dlg) dlg.addEventListener('close', () => { refreshKeyState().catch(() => {}); });
 }
 
 /* wireSettings() runs from mountShell: it needs the settings module, which is

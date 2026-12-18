@@ -2883,13 +2883,14 @@ async function exportZip() {
   if (!S.current) return;
   try {
     toast('collecting…');
-    const { tree } = await db.exportBundle(S.current.id);
+    const { root, tree } = await db.exportBundle(S.current.id);
     /* the same mapping the server uses, so an export is a bundle that imports
      * back into the same shape */
+    const fileName = (t) => String(t || 'untitled').replace(/[/\\:*?"<>|]+/g, '-').trim().slice(0, 120) || 'untitled';
     const files = [];
     const walk = (nodes, prefix) => {
       for (const n of nodes) {
-        const name = String(n.title || 'untitled').replace(/[/\\:*?"<>|]+/g, '-').trim().slice(0, 120) || 'untitled';
+        const name = fileName(n.title);
         const kids = n.children || [];
         if (kids.length) {
           /* a container with words of its own keeps them as a file inside itself */
@@ -2900,7 +2901,18 @@ async function exportZip() {
         }
       }
     };
-    walk(tree, '');
+    /* The note the export starts from is the folder of the bundle, and its own
+     * words travel too — the old walk started at its children, so a leaf note
+     * exported nothing and a parent's own text was left behind. A leaf is one
+     * `<name>.md`; a note with children is `<name>/` and, when it has words of
+     * its own, `<name>/<name>.md` beside them. */
+    const top = fileName(root?.title ?? S.current.title);
+    if ((tree || []).length) {
+      if ((root?.body || '').trim()) files.push({ path: `${top}/${top}.md`, body: root.body });
+      walk(tree, `${top}/`);
+    } else {
+      files.push({ path: `${top}.md`, body: root?.body ?? S.current.body ?? '' });
+    }
     if (!files.length) throw new Error('nothing to export');
     toast(`packing ${files.length} notes…`);
     const zip = await import('./lib/zip.js');

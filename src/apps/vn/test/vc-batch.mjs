@@ -106,8 +106,11 @@ await pg.selectOption('#template', 'tender');
 await wait(1200);
 
 chk('the piles are named by the pack', (await txt('#std-head')) === 'conditions'
-  && (await txt('#ev-head')) === 'candidates'
+  && (await txt('#ev-head')) === 'documents'
   && (await txt('#tgt-head')) === 'candidates', `${await txt('#std-head')} / ${await txt('#ev-head')} / ${await txt('#tgt-head')}`);
+/* C-1: both piles used to be called "candidates", so two panels on one screen
+ * carried the same title */
+chk('no two piles share a title', (await txt('#ev-head')) !== (await txt('#tgt-head')));
 chk('the add buttons follow the pack',
   (await txt('#btn-add-standard')).includes('condition')
   && (await txt('#btn-add-target')).includes('candidate'));

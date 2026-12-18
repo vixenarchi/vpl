@@ -220,6 +220,12 @@ ok((await pg.inputValue('#out-body')).includes('boxes:'), 'the answer carries th
 ok((await pg.textContent('#gen-msg')).includes('read it'), 'the app says it is a draft to read');
 ok(lastUser.includes('brief ' + STAMP) && lastUser.includes('Inventory:'), 'every input was sent to the model');
 ok(lastUser.includes('system context'), 'the template reached the model as a task');
+/* A-1: with an address in the example shape the model invented hostnames
+ * (person.example.com:1234, db.example.com:1432) and the drawing showed them
+ * as facts. The shape now says a host is copied from the inputs or left empty. */
+ok(/Never invent a hostname/.test(lastUser) && /host: ""/.test(lastUser),
+  'A-1 the shape says a host is copied from the inputs, never invented');
+ok(!/host: api\.example\.hr/.test(lastUser), 'A-1 and the example no longer carries a made-up address');
 
 /* ── notes change the next answer ───────────────────────────────── */
 await pg.fill('#notes', 'no invented addresses — say what is missing');

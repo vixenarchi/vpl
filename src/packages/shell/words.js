@@ -14,14 +14,31 @@
  *     in one file.
  */
 
+/* A gate takes a name; the account row wants an address. A bare name is an
+ * account at @vpl.local, and that mapping is the same in every app — vf was the
+ * one that passed the raw name to the server and refused the suite's own login. */
+export function toAuthEmail(v) {
+  const t = String(v ?? '').trim();
+  return t.includes('@')
+    ? t.toLowerCase()
+    : t.toLowerCase().replace(/\s+/g, '') + '@vpl.local';
+}
+
 /* Supabase answers a failed sign-in with its own English. This is the translation:
  * three human sentences and a fallback that keeps the provider's words only when
- * we have nothing better to say. */
+ * we have nothing better to say.
+ *
+ * The body of a refused auth call from GoTrue is `{error_code, msg}`, not
+ * `{message}` — reading only `.message` turned it into "[object Object]" on
+ * screen. Both shapes are read here. */
 export function plainAuthError(err) {
-  const m = String(err?.message || err || '');
-  if (/already registered/i.test(m)) return 'that address already has an account — sign in instead';
-  if (/invalid format|validate email/i.test(m)) return 'that does not look like an address';
-  if (/invalid login credentials/i.test(m)) return 'wrong address or password';
+  const m = String(err?.message || err?.msg || err?.error_description
+    || (typeof err === 'string' ? err : '') || '');
+  const code = String(err?.error_code || '');
+  const both = m + ' ' + code;
+  if (/already registered|user_already_exists/i.test(both)) return 'that address already has an account — sign in instead';
+  if (/invalid format|validate email|email_address_invalid/i.test(both)) return 'that does not look like an address';
+  if (/invalid login credentials|invalid_credentials/i.test(both)) return 'wrong address or password';
   return m || 'could not sign in';
 }
 

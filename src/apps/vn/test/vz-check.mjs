@@ -94,6 +94,8 @@ ok(await until(async () => (await pg.locator('#pairs .pair').count()) === 3, 100
 // ── editing: key and value, saved as you type
 await pg.locator('#pairs [data-edit]').first().click();
 await pg.waitForTimeout(300);
+ok((await pg.locator('#pairs .e-foot .msg').first().textContent()).trim() === '',
+  'an editor opens with nothing said yet — not "saved" before a save');
 await pg.fill('#pairs .e-val', 'line one\nline two');
 ok(await until(async () => (await pg.locator('#pairs .e-foot .msg').first().textContent()).trim() === 'saved'),
   'the value saves by itself');
@@ -210,6 +212,12 @@ ok(/shared sheet/.test(guestBanner) && /copy/.test(guestBanner),
 ok((await gp.locator('#pairs .pair').count()) > 0, 'and the keys');
 ok(await gp.locator('#projects').isHidden(), 'a guest has no rail of projects');
 ok(await gp.locator('#add').isHidden(), 'and no add box');
+/* Z-1: the owner's row tools were still drawn for a public reader, and pressing
+ * ✎ opened an editor on a read-only row — a save failed with 400 while the
+ * screen said "saved" */
+ok((await gp.locator('#pairs .row-tools').count()) === 0,
+  'and a public reader is offered no edit or bin tools on a row');
+ok((await gp.locator('#pairs [data-edit]').count()) === 0, 'no pencil, so no false "saved"');
 
 // ── the same link, signed in with a grant: the add box is back
 const ownerKeys = Number((await pg.textContent('#proj-meta')).match(/(\d+) keys/)[1]);

@@ -222,6 +222,9 @@ lane vn
 if [ -n "${VPL_EMAIL:-}" ] && [ -n "${VPL_PASS:-}" ]; then
   run "vn · mode" env PORT="${PORT[vn]}" node mode-check.mjs
   run "vn · markdown" env PORT="${PORT[vn]}" node md-check.mjs
+  # what the editor writes down (bold at a word boundary, a list inside a
+  # paragraph) and what the zip carries (a leaf, and a parent's own words)
+  run "vn · editor round trip" env PORT="${PORT[vn]}" node editor-check.mjs
   run "vn · dock" env PORT="${PORT[vn]}" node dock-check.mjs
   # the bin is a drop target as well as a button, and only a real drag proves
   # the target still takes a note — a moved bin is silent otherwise

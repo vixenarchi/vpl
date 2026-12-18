@@ -655,6 +655,11 @@ function paintMeta(shown) {
   if (!S.project) return;
   const n = S.reqs.length;
   const bits = [`${n} row${n === 1 ? '' : 's'}`];
+  /* how hard the sheet is, in one line: the number a reader of requirements
+   * looks for first */
+  const weight = (k) => S.reqs.filter((r) => r.strength === k).length;
+  const must = weight('must'), opt = weight('optional'), wish = weight('wish');
+  if (n) bits.push(`${must} must · ${opt} optional · ${wish} wish`);
   if (shown !== n) bits.push(`${shown} shown`);
   if (S.role !== 'owner') bits.push(S.role === 'edit' ? 'you may write, not decide' : 'read only');
   $('#proj-meta').textContent = bits.join(' · ');
@@ -1531,7 +1536,10 @@ function toMarkdown() {
     L.push(`## ${theme}`, '');
     for (const r of rows) {
       L.push(`- ${(r.statement || r.title || '(no sentence)').trim()}`);
-      const meta = [r.strength, r.kind].filter(Boolean);
+      /* What a person reads, not what the table holds: the ref is the sheet's
+       * internal handle and stays out of the copy (vr-check's rule); how hard
+       * it is, what kind, and whether it is agreed or only drafted, travels. */
+      const meta = [r.strength, r.kind, r.status].filter(Boolean);
       if (r.file_name) meta.push('file: ' + r.file_name);
       L.push(`  _${meta.join(' · ')}_`);
     }

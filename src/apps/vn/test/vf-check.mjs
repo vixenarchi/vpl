@@ -70,6 +70,31 @@ async function login(pg, who) {
 const br = await chromium.launch();
 const tmp = mkdtempSync(join(tmpdir(), 'vf-check-'));
 
+/* ── 0. the gate takes the suite's username ─────────────────────────
+ * G-1: vf passed the bare name straight to the server while the other eight
+ * apps map it to <name>@vpl.local — so the one account for the whole suite was
+ * refused here, and the refusal (a GoTrue body with `msg`, not `message`) was
+ * printed as "[object Object]". */
+{
+  const gctx = await br.newContext({ viewport: { width: 1100, height: 800 } });
+  const g = await gctx.newPage();
+  let sentEmail = '';
+  g.on('request', (r) => {
+    if (!/\/auth\/v1\/token\?grant_type=password/.test(r.url())) return;
+    try { sentEmail = JSON.parse(r.postData() || '{}').email || ''; } catch { /* ignore */ }
+  });
+  await g.goto(B, { waitUntil: 'networkidle' });
+  await g.fill('#email', 'SomeName');
+  await g.fill('#pass', 'not-the-password');
+  await g.click('#btn-login');
+  ok(await until(async () => (await g.textContent('#gate-msg')).trim() !== 'signing in…' && (await g.textContent('#gate-msg')).trim() !== '', 12000),
+    'a bare username is sent and answered');
+  ok(sentEmail === 'somename@vpl.local', 'the gate maps a bare name to <name>@vpl.local', sentEmail);
+  const refusal = (await g.textContent('#gate-msg')).trim();
+  ok(refusal === 'wrong address or password', 'a refusal is a sentence, not [object Object]', JSON.stringify(refusal));
+  await gctx.close();
+}
+
 /* ── 1. the owner makes a folder and puts two files in it ────────────── */
 const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
 const pg = await ctx.newPage();
@@ -177,6 +202,10 @@ ok(await until(async () => (await ap.textContent('#reader-title') || '').include
 ok(!(await ap.locator('#app').isVisible()), 'the visitor gets the reader, not the app');
 ok((await ap.textContent('#reader-role') || '').toLowerCase().includes('download'),
   'the reader says what a visitor may do');
+/* G-4: a read-only visitor must not be shown the owner's tools */
+ok((await ap.locator('#reader-items .del').count()) === 0
+  && (await ap.locator('#reader-items [title*="recycle"]').count()) === 0,
+  'and the reader offers no delete tools to a visitor');
 
 ok(await until(async () => {
   const t = await ap.textContent('#reader-items') || '';

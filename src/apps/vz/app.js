@@ -505,6 +505,11 @@ $('#pager').addEventListener('click', (e) => {
   renderSheet();
 });
 
+/* who may change a row: the owner, or somebody given write; a reader of a
+ * public link is neither, and must not be shown the owner's tools at all —
+ * a pencil that opens an editor which cannot save is a lie */
+const mayWrite = () => S.role === 'owner' || S.role === 'edit';
+
 function pairHTML(r) {
   const open = S.openId === r.id;
   const editing = S.editId === r.id;
@@ -521,10 +526,10 @@ function pairHTML(r) {
     <div class="pair-line">
       <button class="key" type="button" data-reveal title="${open ? 'fold the value' : 'show the value'}">${esc(r.key)}</button>
       <span class="${valClass}">${valText}</span>
-      <span class="row-tools">
+      ${mayWrite() ? `<span class="row-tools">
         <button type="button" data-edit title="edit this key">✎</button>
         <button type="button" data-bin title="move to the recycle bin">✕</button>
-      </span>
+      </span>` : ''}
     </div>
     ${editing ? editHTML(r) : ''}
   </li>`;
@@ -541,7 +546,7 @@ function editHTML(r) {
     <textarea class="e-val" rows="${Math.min(12, Math.max(3, (r.value || '').split('\n').length + 1))}"
               spellcheck="true" aria-label="value">${esc(r.value || '')}</textarea>
     <div class="e-foot">
-      <span class="msg" data-state="ok">saved</span>
+      <span class="msg"></span>
       <span class="grow"></span>
       <button class="ghost" type="button" data-save>save</button>
       <button class="ghost" type="button" data-close title="close">✕</button>
@@ -563,11 +568,13 @@ $('#pairs').addEventListener('click', async (e) => {
     return renderSheet();
   }
   if (e.target.closest('[data-edit]')) {
+    if (!mayWrite()) return;
     S.editId = S.editId === id ? null : id;
     S.openId = id;
     return renderSheet();
   }
   if (e.target.closest('[data-bin]')) {
+    if (!mayWrite()) return;
     await db.binPair(id);
     S.pairs = S.pairs.filter((x) => x.id !== id);
     S.openId = S.openId === id ? null : S.openId;
@@ -597,6 +604,7 @@ $('#pairs').addEventListener('input', (e) => {
 
 async function saveEdit(li, r, alsoClose) {
   clearTimeout(S.saveTimer);
+  if (!mayWrite()) return;
   const key = li.querySelector('.e-key').value.trim();
   const value = li.querySelector('.e-val').value;
   const note = li.querySelector('.e-foot .msg');
@@ -609,7 +617,7 @@ async function saveEdit(li, r, alsoClose) {
     if (alsoClose) { S.editId = null; renderSheet(); }
     else { msg(note, 'saved', 'ok'); renderMeta(); }
   } catch (err) {
-    msg(note, err.message || 'could not save', 'bad');
+    msg(note, err?.message || err?.msg || 'could not save', 'bad');
   }
 }
 

@@ -7,7 +7,8 @@
  * folders.
  */
 import * as who from './who.js';
-import { plainAuthError } from './words.js';
+import { plainAuthError, toAuthEmail } from './words.js';
+export { toAuthEmail };
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
@@ -50,13 +51,6 @@ export function lowerField(el) {
     el.value = low;
     try { el.setSelectionRange(at, at); } catch { /* not focusable yet */ }
   });
-}
-
-export function toAuthEmail(v) {
-  const t = v.trim();
-  return t.includes('@')
-    ? t.toLowerCase()
-    : t.toLowerCase().replace(/\s+/g, '') + '@vpl.local';
 }
 
 /* The name in the corner is the suite's, not this app's (vendor/who.js):

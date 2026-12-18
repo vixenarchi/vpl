@@ -66,6 +66,40 @@ await pg.waitForTimeout(600);
 ok(await pg.locator('#codes-none').isVisible(), 'with no slips it says so');
 ok(await pg.locator('#keys-none').isVisible(), 'and no keys');
 
+/* a slip is spent at the door against the maker's own key; a maker with no
+ * key on the account is stopped instead of warned. Give the maker one (the
+ * door is never called with it here, so a placeholder will do) and remember
+ * what was there so the suite can put it back. */
+const REST = async (page, method, path, body) => page.evaluate(async ([m, p, b]) => {
+  const cfg = window.__VPL_CONFIG__;
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  const tok = JSON.parse(localStorage.getItem(k)).access_token;
+  const sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+  const row = b && p.startsWith('vpl_ai') ? { user_id: sub, ...b } : b;
+  const r = await fetch(cfg.url + '/rest/v1/' + p, {
+    method: m,
+    headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok, 'content-type': 'application/json',
+      ...(m === 'POST' ? { prefer: 'resolution=merge-duplicates,return=minimal' } : {}) },
+    ...(row ? { body: JSON.stringify(row) } : {}),
+  });
+  return r.status;
+}, [method, path, body]);
+const OWN_KEY_ROW = 'vpl_ai?select=url,model,api_key';
+const beforeOwnerKey = await pg.evaluate(async () => {
+  const cfg = window.__VPL_CONFIG__;
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  const tok = JSON.parse(localStorage.getItem(k)).access_token;
+  const r = await fetch(cfg.url + '/rest/v1/vpl_ai?select=url,model,api_key', {
+    headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok } });
+  return (await r.json())[0] || null;
+});
+ok(await REST(pg, 'POST', 'vpl_ai?on_conflict=user_id', { url: 'https://api.terg.hr/vp/v1',
+  model: 'vpl/nemotron-3.5-lightning-30b-a3b', api_key: 'vp_00000000000000000000000000000000' }) < 300,
+  'the maker puts a model key on the account');
+await pg.reload({ waitUntil: 'networkidle' });
+await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });
+ok(await until(async () => await pg.locator('#key-warn').isHidden()), 'with a key on the account the warning is gone');
+
 /* ── make two slips ──────────────────────────────────────────────── */
 await pg.fill('#mk-count', '2');
 await pg.fill('#mk-credits', '5');
@@ -111,11 +145,30 @@ const model = (await gp.textContent('#rd-model')).trim();
 ok(model.length > 0, 'and the model name comes along (' + model + ')');
 ok((await gp.textContent('#rd-msg')).includes('5 calls'), 'the allowance is said out loud');
 
+const beforeGuestKey = await gp.evaluate(async () => {
+  const cfg = window.__VPL_CONFIG__;
+  const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+  const tok = JSON.parse(localStorage.getItem(k)).access_token;
+  const r = await fetch(cfg.url + '/rest/v1/vpl_ai?select=url,model,api_key', {
+    headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok } });
+  return (await r.json())[0] || null;
+});
 await gp.click('#rd-use');
 ok(await until(async () => (await gp.textContent('#rd-use-msg')).includes('every app')), 'one click puts it into this browser');
 const local = await gp.evaluate(() => JSON.parse(localStorage.getItem('vpl.ai') || '{}'));
 ok(local.url === 'https://api.terg.hr/vp' && /^vp_/.test(local.key) && local.model === model,
   'localStorage now holds the door, the key and the model');
+ok(await until(async () => {
+  const got = await gp.evaluate(async () => {
+    const cfg = window.__VPL_CONFIG__;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+    const tok = JSON.parse(localStorage.getItem(k)).access_token;
+    const r = await fetch(cfg.url + '/rest/v1/vpl_ai?select=api_key', {
+      headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok } });
+    return (await r.json())[0]?.api_key || '';
+  });
+  return got === local.key;
+}), 'and on the account, so the other apps (another origin) adopt it');
 
 ok(await until(async () => (await gp.locator('#keys li').count()) >= 1), 'the key is in the guest\'s list');
 ok((await gp.textContent('#keys')).includes('5 calls left'), 'with its allowance counted');
@@ -175,6 +228,23 @@ ok(await revoked(pg), 'a revoked key reads "revoked"');
 await gp.reload({ waitUntil: 'networkidle' });
 await gp.waitForTimeout(1600);
 ok((await gp.textContent('#keys')).includes('revoked'), 'the guest sees it too, on their next visit');
+
+/* tidy: the account rows this suite touched go back to what they were */
+const restoreKey = async (page, prev, who) => {
+  if (prev) {
+    await REST(page, 'POST', 'vpl_ai?on_conflict=user_id', prev);
+  } else {
+    await page.evaluate(async () => {
+      const cfg = window.__VPL_CONFIG__;
+      const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+      const tok = JSON.parse(localStorage.getItem(k)).access_token;
+      await fetch(cfg.url + '/rest/v1/vpl_ai?user_id=not.is.null', { method: 'DELETE',
+        headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok } });
+    });
+  }
+};
+await restoreKey(pg, beforeOwnerKey);
+await restoreKey(gp, beforeGuestKey);
 
 /* the guest tries a used code and a made-up one on purpose; both answer 400 */
 const real = errors.filter((e) => !/Failed to load resource: the server responded with a status of 400/.test(e));

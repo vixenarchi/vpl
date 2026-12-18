@@ -25,7 +25,7 @@ import * as who from './vendor/who.js';
  * for the signed-in screen: they are fetched in `mountChrome()` instead of
  * being static imports, so the gate does not carry them. */
 import { mountRail } from './vendor/rail.js';
-import { plainAuthError, guestLine } from './vendor/words.js';
+import { plainAuthError, guestLine, toAuthEmail } from './vendor/words.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -1058,7 +1058,7 @@ function toggleTheme() {
 }
 
 async function doAuth(kind) {
-  const email = el.email.value.trim();
+  const email = toAuthEmail(el.email.value);
   const pass = el.pass.value;
   if (!email || !pass) return msg('#gate-msg', 'an address and a password', 'bad');
   msg('#gate-msg', kind === 'up' ? 'making the account…' : 'signing in…', 'busy');

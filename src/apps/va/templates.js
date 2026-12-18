@@ -13,13 +13,21 @@ export const BOXES = `boxes:
   - id: api
     label: Public API
     kind: service      # service | db | queue | gateway | k8s | vm | external | person
-    host: api.example.hr:443
+    host: ""           # copied from the inputs; never invented; empty when unknown
     note: one clause about what it is responsible for
     attrs: {}          # namespace, image, replicas - anything true and useful
 arrows:
   - from: person
     to: api
     label: https`;
+
+/* What goes wrong when the shape shows a host: the model copies the example
+ * and invents an address (person.example.com:1234, db.example.com:1432) and the
+ * drawing then presents it as a fact. The rule is stated where the shape is. */
+const HOST_RULE = `\`host\` is an observed fact, never a guess: copy it from the inputs
+exactly, hostname and port as written. When the inputs give no address, write
+\`host: ""\` and start the note with \`[no address]\`. Never invent a hostname, a
+port or an IP, and never add a port the inputs did not state.`;
 
 export const TEMPLATES = [
   {
@@ -39,8 +47,10 @@ ${BOXES}
 
 The system itself is one box, \`kind: external\`. Every box needs a \`note\`; every
 arrow needs both ends to exist and a label saying what crosses it. No box
-without an arrow. Names must match the inputs exactly.`,
-    system: 'You draw system context diagrams and write the paragraph that goes with them. You never invent a name, an address or a system that the inputs do not mention.',
+without an arrow. Names must match the inputs exactly.
+
+${HOST_RULE}`,
+    system: 'You draw system context diagrams and write the paragraph that goes with them. You never invent a name, an address or a system that the inputs do not mention, and host is empty when the inputs do not state one.',
   },
   {
     id: 'overview',
@@ -63,10 +73,11 @@ ${BOXES}
 \`\`\`
 
 \`id\` is lowercase and stable; \`kind\` comes from the closed list in the comment
-and nothing else; everything cloud-specific goes in \`attrs\`. A box with no
-address says \`host: ""\` and starts its note with \`[no address]\`. An arrow to an
-id that is not a box is an error.`,
-    system: 'You describe software architectures as a short reading plus a list of boxes and arrows. You keep names exactly as the inputs give them and you mark what you assumed.',
+and nothing else; everything cloud-specific goes in \`attrs\`. An arrow to an
+id that is not a box is an error.
+
+${HOST_RULE}`,
+    system: 'You describe software architectures as a short reading plus a list of boxes and arrows. You keep names exactly as the inputs give them, you mark what you assumed, and you never invent a host, a port or an address.',
   },
   {
     id: 'terraform',

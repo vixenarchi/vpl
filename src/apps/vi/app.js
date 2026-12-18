@@ -514,7 +514,11 @@ function funnelMarkdown() {
     for (const i of list) {
       const text = (i.text || '').trim().replace(/\n+/g, ' ');
       out.push(`- ${stage === 'selected' ? '**' + text + '**' : text}${i.reason?.trim() ? ' — ' + i.reason.trim() : ''}`);
-      if (i.exploration?.trim()) out.push(`  ${i.exploration.trim().replace(/\n+/g, ' ')}`);
+      /* the exploration is written as lines (customer / problem / size / proof);
+       * flattening them into one sentence made a copied funnel unreadable */
+      if (i.exploration?.trim()) {
+        out.push(i.exploration.trim().split('\n').map((l) => '  ' + l.trim()).join('\n'));
+      }
     }
     out.push('');
   }
@@ -606,6 +610,27 @@ function setStage(stage) {
   if (window.innerWidth > 740 && stage !== 'ideation') $(t)?.focus({ preventScroll: true });
 }
 
+/* ── what the model is doing, while it is doing it ──────────────────
+ * A Granite answer takes 40–120 s (a cold GPU more). The desk apps print a
+ * ticking sentence for exactly that reason (jobdesk.js); vi's AI buttons were
+ * their own code and drifted: a long call looked like a dead button. One helper
+ * now disables the button, says what it is waiting for, and counts the seconds. */
+function thinking(btn, msgEl, what, fn) {
+  const started = Date.now();
+  const was = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'thinking…'; }
+  const tick = () => {
+    const s = Math.max(1, Math.round((Date.now() - started) / 1000));
+    say(msgEl, `thinking — ${s}s. ${what}`, 'busy');
+  };
+  tick();
+  const h = setInterval(tick, 1000);
+  return Promise.resolve().then(fn).finally(() => {
+    clearInterval(h);
+    if (btn) { btn.disabled = false; btn.textContent = was; }
+  });
+}
+
 /* ── the balloon ──────────────────────────────────────────────────
  * The model never writes into a field silently. It says something in a balloon,
  * and the person either takes it or drops it. That is the whole etiquette. */
@@ -672,7 +697,8 @@ async function formulateContext() {
   if (!raw) return say(msg, 'write a pile of words first, then formulate', 'bad');
   bubble('context', { text: 'reading your notes', busy: true });
   try {
-    const out = (await ask(prompts.context(raw))).trim();
+    const out = (await thinking($('#ctx-formulate'), msg, 'reading takes a moment.',
+      () => ask(prompts.context(raw)))).trim();
     bubble('context', {
       text: out,
       label: 'use these sentences',
@@ -821,13 +847,17 @@ async function killNote(n) {
 async function notesWithAi() {
   if (!canWrite()) return;
   const msg = $('#notes-msg');
+  const btn = $('#notes-ai');
+  if (btn.disabled) return;
   bubble('ideation', { text: 'thinking of a few', busy: true });
   try {
-    const out = await ask(prompts.ideate(S.project.title, S.project.context,
-      working().map((i) => i.text)));
+    const out = await thinking(btn, msg, 'a few ideas take a minute.', () =>
+      ask(prompts.ideate(S.project.title, S.project.context,
+        working().map((i) => i.text))));
     const lines = out.split('\n').map((l) => l.replace(/^\s*[-*\d.)]+\s*/, '').trim())
       .filter((l) => l.length > 3).slice(0, 8);
     if (!lines.length) throw new Error('the model returned nothing usable');
+    say(msg, `${lines.length} proposed — take them, or drop the bubble`, 'ok');
     bubble('ideation', {
       text: lines.map((l, i) => `${i + 1}. ${l}`).join('\n'),
       label: `put ${lines.length} on the wall`,
@@ -915,7 +945,8 @@ async function exploreWithAi() {
         say(msg, `search said: ${e.message.slice(0, 80)} — sketching on assumptions`, 'bad');
       }
     }
-    const out = (await ask(prompts.explore(n.text, S.project.context, n.exploration, facts))).trim();
+    const out = (await thinking($('#explore-ai'), msg, 'a sketch takes a minute.', () =>
+      ask(prompts.explore(n.text, S.project.context, n.exploration, facts)))).trim();
     say(msg, '', '');
     bubble('exploration', {
       text: out,
@@ -1025,7 +1056,8 @@ async function suggestWithAi() {
   if (list.length < 2) return say($('#pick-msg'), 'explore at least two ideas first', 'bad');
   bubble('selection', { text: 'weighing the two', busy: true });
   try {
-    const out = await ask(prompts.select(list));
+    const out = await thinking($('#pick-ai'), $('#pick-msg'), 'weighing takes a moment.',
+      () => ask(prompts.select(list)));
     const best = pickOut(out, list);
     bubble('selection', {
       text: `${best.idea ? best.idea.text : 'no clear pick'}\n\n${best.why || 'the model gave no reason — ask it again, or write your own'}`,
@@ -1066,7 +1098,8 @@ async function simulateWithAi() {
   if (!c) return say(msg, 'nothing is chosen yet — pick one idea in select, then simulate', 'bad');
   bubble('simulation', { text: 'sketching the tests', busy: true });
   try {
-    const out = (await ask(prompts.simulate(c, S.project.context, $('#sim-text').value))).trim();
+    const out = (await thinking($('#sim-ai'), msg, 'tests take a moment.', () =>
+      ask(prompts.simulate(c, S.project.context, $('#sim-text').value)))).trim();
     say(msg, '', '');
     bubble('simulation', {
       text: out,
