@@ -8,6 +8,31 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-18
+
+### Fixed
+
+- the independent lab audit's medium finding (AUD-05): an editor could not bin a
+  row it wrote, but could permanently delete that row while it was live. The bin
+  trigger now lets an editor bin or restore a row whose `user_id` is its own
+  while still protecting the owner's rows and project; a new
+  `vpl_delete_is_the_owners()` lets only the project's owner destroy a row
+  (`20261231000600_a_guest_bins_its_row_but_does_not_destroy_it.sql`). The
+  `vr-share` suite walks the whole shape — bin own, delete refused, restore,
+  then the owner's delete — and the owner's project is the only one that can go
+- the rest of the audit's documentation/report mismatches: `vn_shares` does have
+  an `owner_id` (leave it to the database), `vpl-api.mjs post` no longer adds a
+  `user_id` to any `*_shares` table, `vi_ideas.pos` is refused as `PGRST204`
+  (PostgREST's schema cache, not `42703`), a guest share is refused as `42501
+  new row violates row-level security policy`, and `api.md` lists
+  `vn_notes.preview` and `vr_reqs.category`; `bin.md`, `security.md` and the
+  `vpl-apps` / `vpl-notes` skills say the same as the database
+- `va · canvas` now waits for the answer with no box list to arrive (and fails
+  on that wait) instead of checking the drawing button after a fixed 15 s
+  guess; under a loaded gate the old answer was still in the box
+- documentation counts measured on the live project after the migration: 42
+  tables, 147 policies, 99 migrations and 93 public SQL functions
+
 ## [0.3.3] - 2026-12-18
 
 ### Fixed

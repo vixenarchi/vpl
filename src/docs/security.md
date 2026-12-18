@@ -196,7 +196,9 @@ the project's owner or the guest's work disappears into the owner's own file.
   a trigger on every table with `deleted_at`, because a policy cannot say "this
   column only".
 - **BUG-3** an editor destroyed rows for good in five tables → one delete rule:
-  your own row, or the owner of the project.
+  the owner of the project. The editor may bin or restore its own row, but a
+  delete of its own live or binned row is refused (`vpl_delete_is_the_owners`,
+  20261231000600; found by the independent lab audit, AUD-05).
 - **BUG-4** a `view` guest inserted an idea → insert asks for `edit`, everywhere.
 - **BUG-5** a guest's row was invisible to the owner → read asks for the project's
   owner as well as the caller.

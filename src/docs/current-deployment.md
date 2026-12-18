@@ -105,14 +105,14 @@ PostgREST:
 - shared by the shell — `user_roles`, `vpl_ai`
 - front door (outside this repository) — `posts`
 
-**147 row level security policies** and **98 numbered migrations**: a policy is a
+**147 row level security policies** and **99 numbered migrations**: a policy is a
 row permission, never a column, and a policy that changes is dropped before the new
 one is written, because policies are OR'd and an old one left in place silently
 widens the new one. A shared thing's grant carries `binned_at`, set only by a
 security-definer `<prefix>_share_bin` (one per shares table, eight in all), so its
 addressee can put it in their bin without touching the owner's row.
 
-**92 public SQL functions**, and they are where the rules live rather than in
+**93 public SQL functions**, and they are where the rules live rather than in
 the browser: share codes (`vn_read_share`, `vz_read_share`), shared-bin grants
 (`*_share_bin`), ownership (`*_decisions_are_the_owners`,
 `vpl_owner_is_not_a_field`), guard triggers (`vp_keys_guard`, `vp_codes_guard`,

@@ -17,6 +17,11 @@ One table column, one block of CSS, seven apps.
   with `is null` or `not is null`. Nothing is copied to a second table, nothing
   is archived, no id changes — so a restore puts the row back exactly where it
   was, in the same order.
+- **An editor bins its own row; only the owner destroys.** The owner may
+  move any row in the document. An editor may move a row whose `user_id` is its
+  own, but the permanent delete is the owner's alone: `vpl_bin_is_the_owners()`
+  and `vpl_delete_is_the_owners()` enforce both halves. A guest-written row can
+  wait in the project's bin; it cannot leave it for good by the guest's hand.
 - **A shared thing waits in your bin before the link goes for good.** A grant
   addressed to you lives in `<prefix>_shares` with a nullable `binned_at`.
   Removing a shared row sets `binned_at` for the caller's own email only

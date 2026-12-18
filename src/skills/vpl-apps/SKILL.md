@@ -39,18 +39,18 @@ Not signed in? `node <this skill dir>/../vpl-notes/scripts/vpl-notes.mjs signup 
 
 | table | insert body |
 |---|---|
-| `vn_shares` (notes) | `{ note_id, email, role, pending }` — **no** `owner_id` |
+| `vn_shares` (notes) | `{ note_id, email, role, pending }` — `owner_id` exists; leave it to the database, which writes you |
 | every other `*_shares` | `{ project_id, owner_id, email, role, pending }` — **`owner_id` required** |
 
 - Omitting `owner_id` on a project share → `403 42501 new row violates row-level security policy for table "vr_shares"`.
-- Sending `owner_id` to `vn_shares` → `400 PGRST204 Could not find the 'user_id' column of 'vn_shares'…` (the app and `src/tools/vpl-api.mjs` add `user_id`; shares name `owner_id`).
+- Naming a foreign `owner_id` on `vn_shares` → `403 42501 new row violates row-level security policy for table "vn_shares"`; naming your own is allowed. `user_id` is not a column of any share table.
 
-`owner_id` is your own `user_id`; the script fills it from the token cache.
+`owner_id` is your own `user_id`; the script fills it from the token cache. `src/tools/vpl-api.mjs post` leaves share tables alone, so it no longer adds `user_id` to a share.
 
 **Sharing is the owner's alone** (since the 2026-11-26 findings, `src/docs/security.md`).
 `share` therefore works for the person who owns the project and answers `403
-insufficient_privilege` for anybody the project was merely shared with — that
-refusal is the fix, not a broken command. If a guest asks you to pass a document
+42501 new row violates row-level security policy` for anybody the project was
+merely shared with — that refusal is the fix, not a broken command. If a guest asks you to pass a document
 on, tell them the owner has to do it.
 
 ## Rows per app, verified against the live project
@@ -69,7 +69,8 @@ Projects take `{ title }`, plus `template` for `vd`/`vc`/`va`. `user_id` and
 
 **The order column is not the same everywhere.** `vi_ideas` (like `vn_notes`)
 has **`position`**; `vr_reqs` / `vr_themes` / `vc_targets` have **`pos`**. Sending
-`pos` to `vi_ideas` is refused: `400 42703 column vi_ideas.pos does not exist`.
+`pos` to `vi_ideas` is refused: `400 PGRST204 Could not find the 'pos' column of
+'vi_ideas' in the schema cache` (PostgREST's cache, not PostgreSQL 42703).
 Read ideas with `select=position,text&order=position.asc,created_at.asc`, or simply
 `order=created_at.asc`. The example at the top uses `pos` because it is `vr_reqs`.
 
@@ -94,8 +95,9 @@ parked / selected / simulated; `*_shares.role` view / edit.
 Measured, and now enforced by the database (`20261224000000` in
 `src/supabase/migrations/`):
 
-- an **editor** writes words: rows, text, an answer. It may **bin** a row it
-  wrote; it may not bin the owner's project or destroy anything for good.
+- an **editor** writes words: rows, text, an answer. It may **bin or restore** a
+  row it wrote; it may not bin the owner's project, and only the owner destroys
+  anything for good (`vpl_delete_is_the_owners`).
 - an **editor** may run a check in `vc` (the counts follow the run) and may not
   write a verdict by hand.
 - the **owner** decides what is in the document, where it sits, whether it goes,

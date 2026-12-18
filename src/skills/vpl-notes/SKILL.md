@@ -65,8 +65,9 @@ the lock, not the key. **Never ask for a service key**: it skips every rule here
 | trap | what happens | what to do |
 |---|---|---|
 | insert into `vn_notes` without `user_id` | `403 42501 new row violates row-level security policy for table "vn_notes"` | send `user_id`; the script fills it from the cache |
-| insert into `vn_shares` with `user_id` | `400 PGRST204 Could not find the 'user_id' column of 'vn_shares' in the schema cache` — the column is `owner_id`, written by the database | insert without it (the script does) |
-| `src/tools/vpl-api.mjs post vn_shares …` | the same `PGRST204`: that tool adds `user_id` to every row | use this skill's `share` verb |
+| insert into `vn_shares` with `user_id` | `400 PGRST204 Could not find the 'user_id' column of 'vn_shares' in the schema cache` — the column is `owner_id`; leave it out and the database writes you | insert without it (the script does) |
+| naming a foreign `owner_id` on `vn_shares` | `403 42501 new row violates row-level security policy for table "vn_shares"` | use `share`; it never names the owner |
+| `src/tools/vpl-api.mjs post` on a share table | the tool no longer adds `user_id` to `*_shares`; a project share still needs your `owner_id` | for notes use this skill's `share` verb |
 | sharing with an address that has no account | the grant is stored `pending` and grants **nothing** | check `rpc vn_account_exists {"who":"email"}`; the script reports which case happened |
 | sharing with `role` outside the closed list | `23514 violates check constraint` | `role` is `view` or `edit` only |
 | patching rows with no filter | writes **every** row you own | always `id=eq.<uuid>` |

@@ -161,9 +161,9 @@ clock and that is a bill, not a setting to flip in passing.
 
 - **Postgres** — 42 tables, one set per app (`vn_notes`, `vi_projects`,
   `vr_projects`, `vz_pairs`, `vd_projects`, `vc_projects`, `vp_keys`,
-  `va_projects`, `vf_nodes`, …), **147 row level security policies**, **98
+  `va_projects`, `vf_nodes`, …), **147 row level security policies**, **99
   migrations** applied in order.
-- **SQL functions** — 92 of them, and they are where the rules live:
+- **SQL functions** — 93 of them, and they are where the rules live:
   share codes (`vn_read_share`, `vz_read_share`, …), shared-bin grants
   (`*_share_bin` for each shares table), ownership checks
   (`*_decisions_are_the_owners`, `vpl_owner_is_not_a_field`), guard triggers

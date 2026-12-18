@@ -200,8 +200,13 @@ async function main(argv) {
       const row = await bodyOf(body) ?? {};
       /* the person's id is part of the row, not a default in the database: the
        * insert policy asks whether user_id is you, and a row without one is
-       * refused with 42501. The apps send it too; so does this. */
-      if (row.user_id === undefined) {
+       * refused with 42501. The apps send it too; so does this.
+       *
+       * A share table is the exception: it names the owner `owner_id` (and
+       * vn_shares writes it itself). Adding `user_id` there turns a security
+       * refusal into a PGRST204 about a column that does not exist — the
+       * difference between "you may not" and "this tool is broken". */
+      if (!table.endsWith('_shares') && row.user_id === undefined) {
         const c = readCache();
         if (c?.user_id) row.user_id = c.user_id;
       }

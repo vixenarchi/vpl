@@ -206,6 +206,37 @@ const good = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${row.id}`, {
 });
 ok(good.ok, 'but the database accepts text from the same editor');
 
+/* AUD-05: an editor may bin its own row, but may not destroy it — not while
+ * live and not from the bin. The row the guest typed above is the one to ask. */
+const guestRow = await until(async () => {
+  const q = await fetch(`${URL_}/rest/v1/vr_reqs?select=id,deleted_at,user_id&project_id=eq.${projId}&statement=eq.${encodeURIComponent('The guest shall be allowed to add a sentence.')}`, {
+    headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken },
+  });
+  return (await q.json())[0] || false;
+}, 10000);
+ok(!!guestRow, 'the guest-written row is there');
+if (guestRow) {
+  const binOwn = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${guestRow.id}`, {
+    method: 'PATCH',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+  });
+  ok(binOwn.ok, 'an editor may put the row it wrote in the bin');
+  const delOwn = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${guestRow.id}`, {
+    method: 'DELETE',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken },
+  });
+  const saidOwn = await delOwn.text();
+  ok(delOwn.status === 403 && /only the owner/.test(saidOwn),
+    'but the editor cannot destroy it for good: ' + (saidOwn || delOwn.status));
+  const backOwn = await fetch(`${URL_}/rest/v1/vr_reqs?id=eq.${guestRow.id}`, {
+    method: 'PATCH',
+    headers: { apikey: KEY, Authorization: 'Bearer ' + guestToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deleted_at: null }),
+  });
+  ok(backOwn.ok, 'and the editor may restore the row it wrote');
+}
+
 // ── a shared document can become one of your own
 const beforeCopy = await sp.locator('#rows tr[data-id]').count();
 await sp.click('#btn-own');
