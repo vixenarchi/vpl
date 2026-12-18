@@ -68,6 +68,21 @@ const D = deskScreen({
   emptyLine: 'no jobs yet. one job is one document you have to write.',
   TEMPLATES, DEFAULT_TEMPLATE, templateById,
   tplLabel: (t) => t.label,
+  screen: {
+    word: 'documents',
+    railLabel: 'jobs',
+    briefPlaceholder: 'what is asked of this job — a sentence is enough',
+    briefAria: 'what is asked of this job',
+    inputsNote: 'tender papers, minutes, notes, a pdf — what the model reads.',
+    answerHead: 'output',
+    outNone: "the document appears here. read it, change it, print it — what is written is yours, not the model's.",
+    welcome: {
+      title: 'inputs in, a document out',
+      paragraph: 'A job is a pile of papers and the thing you have to write from them: an offer out of a tender, a summary out of a contract, a plan out of minutes. The model reads the pile and proposes; you keep what is true.',
+      start: 'start a job',
+      fine: 'every figure must come from your papers — a number the model made up is the one thing this app cannot catch for you.',
+    },
+  },
   shell,
   hooks: H,
 });

@@ -19,14 +19,182 @@ import {
 import * as who from './who.js';
 import { mountRail } from './rail.js';
 
+/* ── the screen the desk apps share (vd, va; vc brings its own) ──────
+ * The bar, the rail of jobs, the two sides of the desk and the welcome card
+ * were copied into each app's index.html word for word — the largest duplicate
+ * block left in the page. One renderer builds them before the app wires
+ * anything, from the same options the desk already takes plus what the app
+ * calls its paper (`screen`). An app with its own static markup (vc's check
+ * with its rows and library) is left alone: `#app` is not empty.
+ *
+ * Written into the page on purpose: the app owns the ids, the shell owns the
+ * shape; tests and CSS still ask for `#proj-title`, `#artifacts`, `#welcome`.
+ */
+export function renderDesk(options = {}) {
+  const host = $('#app');
+  if (!host || host.children.length) return false;
+  const parts = String(document.title || '').split(' · ');
+  const mark = options.mark || parts[0] || '';
+  const word = options.word || parts[1] || '';
+  const thing = options.thing || 'job';
+  const rail = options.railLabel || 'jobs';
+  const welcome = options.welcome || {};
+  const attr = (v, fallback = '') => esc(String(v ?? fallback));
+  const pickAria = options.selectAria ? ` aria-label="${attr(options.selectAria)}"` : '';
+
+  host.innerHTML = `
+  <header class="bar">
+    <button id="btn-projects" class="icon" type="button" title="${attr(rail)}" aria-label="${attr(rail)}">☰</button>
+    <a class="brand" href="#/" title="${attr(mark + (word ? ' · ' + word : ''))}">
+      <span class="brand-mark" aria-hidden="true">${attr(mark)}</span>
+      <span class="brand-word">${attr(word)}</span>
+    </a>
+    <button id="btn-new" class="icon" type="button" title="a new ${attr(thing)}" aria-label="a new ${attr(thing)}">＋</button>
+    <span class="grow"></span>
+    <span id="who" class="who"></span>
+    <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
+    <button id="btn-out" class="ghost" type="button" title="sign out">out</button>
+  </header>
+
+  <div class="body">
+    <nav id="projects" class="projects" aria-label="${attr(rail)}">
+      <div class="proj-head">
+        <span>${attr(rail)}</span>
+        <span class="grow"></span>
+        <button id="btn-bin" class="job-bin" type="button" aria-pressed="false" hidden
+                title="the recycle bin of inputs"><span class="bin-mark" aria-hidden="true">🗑️</span><span class="bin-word">inputs</span><span id="bin-count"></span></button>
+        <button id="btn-job-bin" class="job-bin" type="button" aria-pressed="false"
+                title="${attr(rail)} in the recycle bin"><span class="bin-mark" aria-hidden="true">🗑️</span><span class="bin-word">${attr(rail)}</span><span id="job-bin-count"></span></button>
+      </div>
+      <div id="job-bin-banner" class="bin-banner" hidden>
+        <span class="bin-banner-title">recycle bin · ${attr(rail)}</span>
+        <span id="job-bin-note" class="bin-banner-note">nothing in it</span>
+      </div>
+      <ul id="proj-list" class="proj-list"></ul>
+      <p id="proj-none" class="proj-none muted">${attr(options.emptyLine)}</p>
+    </nav>
+
+    <main id="spec" class="spec" hidden>
+      <input id="proj-title" class="title" type="text" placeholder="untitled ${attr(thing)}"
+             aria-label="${attr(thing)} title" autocomplete="off" spellcheck="false">
+      <textarea id="brief" class="brief w-only" rows="1"
+                placeholder="${attr(options.briefPlaceholder, 'what is asked of this ' + thing + ' — a sentence is enough')}"
+                aria-label="${attr(options.briefAria, 'what is asked of this ' + thing)}"></textarea>
+
+      <div class="pick-row o-only">
+        <label for="template">what to make</label>
+        <select id="template"${pickAria}></select>${options.pickExtra || ''}
+        <span id="template-about" class="muted"></span>
+      </div>
+
+      <div class="spec-tools">
+        <p id="proj-meta" class="proj-meta muted"></p>
+        <span class="grow"></span>
+        <button id="btn-own" class="ghost" type="button" hidden>copy to mine</button>
+        <button id="btn-copy" class="ghost" type="button">copy</button>
+        <button id="btn-print" class="ghost" type="button" title="ctrl+p">print</button>
+        <button id="btn-share" class="ghost o-only" type="button">share</button>
+      </div>
+      <p id="guest-banner" class="guest-banner" hidden></p>
+
+      <div class="work">
+        <section class="side inputs">
+          <div class="side-head">
+            <h2>inputs</h2>
+            <span id="art-count" class="count muted"></span>
+            <span class="grow"></span>
+            <button id="btn-add-text" class="ghost w-only" type="button">＋ text</button>
+            <button id="btn-add-file" class="ghost w-only" type="button">＋ file</button>
+          </div>
+          <p class="side-note muted">${options.inputsNote || ''}</p>
+          <div id="bin-banner" class="bin-banner" hidden>
+            <span class="bin-banner-title">${attr(options.binTitle, 'recycle bin')}</span>
+            <span id="bin-banner-note" class="bin-banner-note">nothing in it</span>
+            <button id="btn-bin-empty" class="bin-empty" type="button" hidden>empty all</button>
+          </div>
+          <ul id="artifacts" class="artifacts"></ul>
+          <p id="art-none" class="muted" hidden>nothing to read yet. paste a text or bring a file.</p>
+          <p id="art-msg" class="msg" aria-live="polite"></p>
+          <input id="file-input" type="file" multiple hidden
+                 accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.sql,.log,image/*,text/*">
+        </section>
+
+        <section class="side output">
+          <div class="side-head">
+            <h2>${attr(options.answerHead, 'output')}</h2>
+            <span id="out-meta" class="count muted"></span>
+            <span class="grow"></span>
+            <select id="out-versions" class="versions" aria-label="earlier versions" hidden></select>${options.outputHeadExtra || ''}
+          </div>
+
+          <div id="out-none" class="out-none">
+            <p class="muted">${options.outNone || ''}</p>
+            <button id="btn-first-generate" class="primary w-only" type="button">generate</button>
+          </div>
+
+          <textarea id="out-body" class="doc" spellcheck="true" hidden
+                    aria-label="the generated document"></textarea>${options.outputExtra || ''}
+
+          <form id="gen" class="gen w-only" autocomplete="off">
+            <input id="notes" class="notes" type="text"
+                   placeholder="notes on the last answer — what to change" aria-label="notes on the last answer">
+            <button id="btn-generate" class="primary" type="submit">generate</button>
+          </form>
+          <p id="gen-msg" class="msg gen-msg" aria-live="polite"></p>${options.outputTail || ''}
+        </section>
+      </div>
+    </main>
+
+    <section id="welcome" class="welcome">
+      <div class="welcome-card">
+        <span class="welcome-mark" aria-hidden="true">v</span>
+        <h2>${welcome.title || ''}</h2>
+        <p>${welcome.paragraph || ''}</p>
+        <button id="btn-first" class="primary" type="button">${attr(welcome.start, 'start a ' + thing)}</button>
+        <p class="welcome-fine muted">${welcome.fine || ''}</p>
+      </div>
+    </section>
+  </div>`;
+
+  const extra = options.artFrom ? '<p id="art-from" class="art-from muted" hidden></p>' : '';
+  document.body.insertAdjacentHTML('beforeend', `
+<dialog id="art-dialog" class="dialog wide">
+  <button id="art-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2 id="art-head">input</h2>
+  <input id="art-title" class="art-title" type="text" placeholder="${attr(options.artPlaceholder, 'what is this — tender, minutes, note')}"
+         aria-label="input title" spellcheck="false">
+  <p id="art-file" class="art-file" hidden></p>${extra}
+  <textarea id="art-text" class="art-text" rows="14" spellcheck="false"
+            placeholder="paste the text here"></textarea>
+  <p id="art-dlg-msg" class="msg" aria-live="polite"></p>
+  <div class="dialog-foot">
+    <button id="art-del" class="ghost danger w-only" type="button">remove</button>
+    <span class="grow"></span>
+    <button id="art-x2" class="ghost" type="button">cancel</button>
+    <button id="art-save" class="primary w-only" type="button">keep it</button>
+  </div>
+</dialog>`);
+
+  const tail = [];
+  if (!document.getElementById('ai-dialog')) tail.push('<dialog id="ai-dialog" class="dialog"></dialog>');
+  if (!document.getElementById('print-doc')) tail.push('<pre id="print-doc" class="print-doc"></pre>');
+  if (!document.getElementById('toast')) tail.push('<div id="toast" role="status" aria-live="polite"></div>');
+  if (tail.length) document.body.insertAdjacentHTML('beforeend', tail.join('\n'));
+  return true;
+}
+
 export function deskScreen({
   S, db, app, thing = 'job', emptyLine = '', purgeExtra = '', shareIntro = '',
   TEMPLATES, DEFAULT_TEMPLATE, templateById, tplLabel = (t) => t.label,
+  /* how this app's desk differs in looks: what it calls a job, the sentences,
+   * the controls only it has (see renderDesk) */
+  screen = null,
   /* what the shell brings after sign-in, read and set through the app's own
    * variables: ai, engine, settings, AI, dock, mounted */
   shell,
   hooks = {},
 }) {
+  renderDesk({ app, thing, emptyLine, ...(screen || {}) });
   let _loadSeq = 0;
   const key = (what) => app + '.' + what;
   const lastField = (...a) => shell.dock?.lastField(...a) ?? null;

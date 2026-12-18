@@ -548,6 +548,39 @@ relay — is unchanged. Fifteenth scan:
 (The duplication percentage rose a tenth because the removed www code was
 mostly unique; the line count fell by 1,722.)
 
+### Sixteenth scan: the desk screen is the shell's
+
+`vd/index.html` and `va/index.html` carried the desk's body markup nearly word
+for word: the bar, the rail with its two bins, the title and brief fields, the
+template picker, the inputs and output sides, the welcome card, the input
+dialog, the settings/print/toast tail. The words that differed were the app's
+(`documents` / `architecture`, the welcome sentences, va's drawing and
+hand-off), so `renderDesk()` in `packages/shell/desk.js` builds the screen from
+the desk's existing options plus a `screen` object, before the app wires a
+single listener. `vd/index.html` went 178 → 29 lines and `va/index.html`
+235 → 57 (its own template dialog stays static). `vc` keeps its static check
+markup — it was already at 7.2 % — and `renderDesk` returns without touching
+an `#app` that already has children.
+
+This scan also carries the `vn` share-link function from 0.2.0, which is why
+ncloc rose while duplication fell:
+
+| | cut 14 | without www | scan 16 |
+| --- | --- | --- | --- |
+| ncloc | 27,494 | 25,772 | 26,200 |
+| duplicated lines | 1,779 (5.0 %) | 1,720 (5.1 %) | 1,603 (4.7 %) |
+| cyclomatic | 7,951 | 7,789 | 8,034 |
+| cognitive | 5,818 | 5,706 | 5,868 |
+| bugs | 89 | 88 | 84 |
+| code smells | 55 | 47 | 54 |
+| vulnerabilities | 0 | 0 | 0 |
+
+Neither `vd/index.html` nor `va/index.html` is in the duplication list any
+more. Left at the top, all JavaScript now: `vd/app.js` 69.2 %,
+`va/app.js` 31.2 %, `vr/app.js` 12.4 %, `vi/app.js` 13.9 %, `vc/app.js` 14.8 %
+— the desk's artifact/bin/versions wiring and the project rows and labels each
+app still writes for itself.
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

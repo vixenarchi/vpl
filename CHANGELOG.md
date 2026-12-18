@@ -8,6 +8,22 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Changed
+
+- the desk screen `vd` and `va` shared — the bar, the rail with its two bins,
+  the two sides, the welcome card, the input dialog and the shared tail — is
+  now built by `renderDesk()` in `packages/shell/desk.js`, from the options the
+  desk already took plus an app's `screen`; `vd/index.html` 178 → 29 lines and
+  `va/index.html` 235 → 57, and both are gone from Sonar's duplication list.
+  `vc` keeps its own static check markup (it was already at 7.2 %), and
+  `renderDesk` leaves a non-empty `#app` alone
+- Sonar scan 16: duplicated lines 1,720 → 1,603 (5.1 → 4.7 %), ncloc
+  25,772 → 26,200 (the `vn` share-link function from 0.2.0 and `renderDesk`
+  are in), complexity 8,034, cognitive 5,868, bugs 84, code smells 54,
+  vulnerabilities 0
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

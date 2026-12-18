@@ -100,6 +100,47 @@ const D = deskScreen({
   thing: 'job',
   emptyLine: 'no jobs yet. one job is one picture you have to draw in words.',
   TEMPLATES, DEFAULT_TEMPLATE, templateById, tplLabel: templateName,
+  screen: {
+    word: 'architecture',
+    railLabel: 'jobs',
+    briefPlaceholder: 'what is asked of this job — a sentence is enough',
+    briefAria: 'what is asked of this job',
+    pickExtra: `<button id="tpl-add" class="ghost tpl-btn" type="button"
+                title="write your own template — a name and a prompt" aria-label="new template">＋</button>
+        <button id="tpl-del" class="ghost tpl-btn" type="button" hidden
+                title="remove this template from the list" aria-label="delete this template">✕</button>`,
+    selectAria: 'which template this job uses',
+    inputsNote: 'documents, minutes, a diagram, an inventory — what the model reads.',
+    answerHead: 'the answer',
+    outputHeadExtra: '<button id="btn-draw" class="ghost" type="button" title="the box list, drawn" hidden>drawing</button>',
+    outNone: "the answer appears here. read it, change it, print it — what is written is yours, not the model's.",
+    outputExtra: `<div id="draw" class="draw" hidden>
+            <div class="draw-bar">
+              <div id="draw-views" class="views" role="group" aria-label="which view">
+                <button type="button" class="view on" data-view="all">everything</button>
+                <button type="button" class="view" data-view="context">context</button>
+                <button type="button" class="view" data-view="overview">inside</button>
+                <button type="button" class="view" data-view="deployment">deployment</button>
+              </div>
+              <span id="draw-count" class="count muted"></span>
+            </div>
+            <p id="draw-strip" class="strip" aria-live="polite" hidden></p>
+            <svg id="draw-svg" class="draw-svg" role="img" aria-label="the box list, drawn"></svg>
+            <p class="draw-hint muted">text is the truth: the drawing reads it, and a drag writes
+              <code>x</code> and <code>y</code> back into the list.</p>
+          </div>`,
+    outputTail: `<div id="handoff" class="handoff o-only">
+            <button id="btn-hand" class="ghost" type="button">hand it over ▸</button>
+            <span id="hand-msg" class="count muted">an agent with a shell does the work; you keep what comes back</span>
+          </div>
+          <ul id="jobs" class="jobs"></ul>`,
+    welcome: {
+      title: 'the pile in, the picture out',
+      paragraph: 'A job is a pile and the thing you have to make from it: a context out of a brief, an overview out of a repository, terraform out of a plan, a reading out of an inventory of what already runs. The model reads the pile and proposes; you keep what is true.',
+      start: 'start a job',
+      fine: 'every address, name and version must come from your pile — what the model made up is the one thing this app cannot catch for you.',
+    },
+  },
   shell,
   hooks: H,
 });

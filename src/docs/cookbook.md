@@ -48,7 +48,13 @@ runs, outputs, bucket and `copyToMe`). The screen side is
 empty `<section id="gate">` and a `<script type="module" src="vendor/gate.js">`
 before `app.js`; the name and the word come from the page's title. The job-desk
 screen is
-`src/packages/shell/jobdesk.js` — `jobDesk({ S, db, engine: () => engine, hooks })`
+`src/packages/shell/desk.js` — `deskScreen({ S, db, app, screen, shell, hooks })`
+and `renderDesk()`: the shell writes the desk's body markup (bar, rail, two
+sides, welcome, input dialog) into `#app` from the app's `screen` options
+before the app wires anything, so a desk page keeps only its head and three
+script tags; `vc` keeps its static check markup (`renderDesk` leaves a
+non-empty `#app` alone). `src/packages/shell/jobdesk.js` —
+`jobDesk({ S, db, engine: () => engine, hooks })`
 returns the inputs pile, the bin, the guest page and the dock's context. It is staged into `vendor/db.js`
 like the rest of the shell; an app's `lib/db.js` imports from `../vendor/db.js`
 and keeps only what is its own (column lists, prefix, its own sections).
