@@ -186,6 +186,20 @@ flush_jobs() {
 FORCE=1
 run "stage (the shell every app carries)" ./src/tools/stage.sh --check
 
+# ── 0b. one version: file, changelog entry, tag ─────────────────────
+# A version that lives only in a file is a wish; a tag without a changelog line
+# is a mystery. All three, or the gate is not green.
+ver=$(cat VERSION 2>/dev/null)
+if [[ "${ver:-}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+   && grep -q "^## \[$ver\]" CHANGELOG.md \
+   && git tag -l "v$ver" | grep -qx "v$ver"; then
+  echo "version: $ver — in VERSION, in CHANGELOG.md, tagged v$ver"
+  pass=$((pass+1))
+else
+  echo "version: FAILED — VERSION='${ver:-}' needs SemVer, a '## [$ver]' entry in CHANGELOG.md, and the tag v$ver"
+  fail=$((fail+1)); failed+=("version")
+fi
+
 # ── 1. every file parses ────────────────────────────────────────────
 syntax=0
 for f in src/apps/*/app.js src/packages/shell/*.js src/apps/*/lib/*.js; do

@@ -294,6 +294,26 @@ Run the proof with `./src/tools/test-all.sh`, or one at a time from `src/apps/vn
 - **A clear must name the row it clears.** `vpl_ai?user_id=not.is.null` on a table
   one person can see the whole of is everybody's key. → `key-check`
 
+## The version
+
+- **One version, the whole suite, and it is SemVer.** Nine apps, `api`, the
+  shell, the agent and the migrations ship from one commit and one gate; apps do
+  not carry their own numbers. It sits in `VERSION` at the root. → the gate's
+  `version` group
+- **A feature raises 0.X; a fix raises 0.X.X.** `0.y.z` is initial development:
+  a feature (new app, new capability, changed format/sharing/API) moves `0.y+1.0`,
+  a fix (defect, wording, style, perf, dedup, docs) only `0.y.z+1`. Breaking is
+  allowed in `0.X`, never silently in a fix; `1.0.0` is the public launch.
+  → `src/docs/versioning.md`
+- **A version is a file, a changelog line and a tag, pushed together.**
+  `VERSION` + `## [<version>] - date` in `CHANGELOG.md` + annotated tag
+  `v<version>` on the same commit; `git push && git push --tags`. A change that
+  is pushed without a bump is invisible in the history. → `./src/tools/test-all.sh`
+  `version`
+- **Before SemVer, `v1.0-suite` … `v1.5.1-editor` were working snapshots.**
+  They stay in the history as they were and are not read as SemVer; SemVer
+  starts at `v0.1.0`. → `src/docs/versioning.md`
+
 ## The suite is the argument
 
 - **A group that is not in the test list is green by absence.** Add the suite

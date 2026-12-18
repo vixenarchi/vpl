@@ -50,6 +50,14 @@ assertions is an instrument, not a suite — `vi-real` and the two `va-*-handoff
 walks print what a real model said for a person to read, and stay out on purpose. If a group fails twice, it
 is a break, not a slow neighbour — the runner retries once and prints both runs.
 
+**Version the change.** The suite carries one SemVer version in `VERSION`:
+a **feature** raises **0.X** (and ships `0.y+1.0`), a **fix** raises **0.X.X**.
+Move the `CHANGELOG.md` lines under `## [<new version>] - today`, commit the
+change with them, tag `v<new version>` on that commit, and push commits and tags.
+A change pushed without a bump is invisible; the gate's `version` group fails
+until the file, the changelog entry and the tag all exist
+(`src/docs/versioning.md`).
+
 ## What goes where
 
 ```
@@ -195,6 +203,8 @@ Never push the dump: it creates tables without `if not exists`.
 - **`src/skills/`** — the same thing as two runnable skills (`vpl-notes`,
   `vpl-apps`), with `src/skills/README.md` saying how to install them.
 - `src/docs/rules.md` — the index: rule, why, which test proves it.
+- `src/docs/versioning.md` — SemVer 0.x: what a feature and a fix bump, what a version consists of.
+- `CHANGELOG.md` — what changed in each version.
 - `src/docs/cookbook.md` — recipes: add a table, add a tab, add an app, add a bin.
 - `src/docs/<app>.md` — what each app is, and what it deliberately is not.
 - `src/docs/evolution_history/doc_01_build-notes.md` — the chronology and the arguments behind decisions.

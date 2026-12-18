@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to vpl. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the version is
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). What a feature and a
+fix mean in these numbers is in
+[`src/docs/versioning.md`](src/docs/versioning.md).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-18
+
+First version tracked under SemVer. The old tags `v1.0-suite` … `v1.5.1-editor`
+(23–24 Nov) were working snapshots before the suite had a versioning rule; from
+this one on, a feature raises **0.X**, a fix raises **0.X.X**.
+
+### Added
+
+- Nine apps — `vn` notes, `vi` idea funnel, `vr` requirements, `vz` dictionary,
+  `vd` documents, `vc` compliance, `vp` keys and credits, `va` architecture,
+  `vf` files — sharing one account, one look, one database
+- `api` — one relay to model providers, a search door, a metered `vp` doorway,
+  an allowlist and per-user limits
+- `src/packages/shell` — bar, rail, dock, settings, themes, sign-in card, share
+  dialog, desk machinery, staged into each app's `vendor/`
+- `src/agent` — the worker that takes a `va` job and writes the answer back
+- document reading in `vf` (pdf.js, map-reduce up to 1000 pages), versioned
+  documents in `vd`, drawings and templates in `va`, bins, sharing by link and
+  by person in every app, pagination everywhere
+- tools: `stage`, `deploy`, `test-all`, `backup`, `secrets-check`, `vpl-api`,
+  `vpl-mcp`, `map`
+- documentation: rules with proofs, cookbook, lessons learned, limitations,
+  best practices, where things run, SonarQube history (`src/docs/`)
+
+### Changed
+
+- the shell was deduplicated across the suite (Sonar duplication 18.0 % → 5.1 %,
+  ncloc 30,462 → 25,772, across 14 cuts)
+- a model key reaches every app through the account (`vpl_ai`), not only the
+  browser where it was entered
+- the sign-in gate and the share dialog are shell markup, not nine copies
+- the `www` site left the repository (it stays on Cloudflare, deployed from its
+  own working copy)
+- a refusal says where the key went; a slip without a key is refused at the
+  button; a cold 524 or a slow 502 is retried once
+
+### Fixed
+
+- `vn`: bold at a word boundary (`** Bold**`) and toolbar lists flattening to
+  `alphabeta`; export zip starting below the note
+- the outside tester's report: suite username mapping in `vf` and a readable
+  auth error, a public `vz` reader seeing edit tools and a false "saved", `vp`
+  writing "every app" key to one origin, `vi`'s silent AI wait now ticking, two
+  CANDIDATES panels in `vc`, invented hostnames in `va`, `vr` markdown copy
+  losing its status
+- the "3.3 GB tab" (a repaint loop on the notes list, not a leak), CRLF in
+  markdown, the empty guest sign-in, a folder binned or purged without its
+  subtree, the two-minute freeze, and fixed waits turned into polls
+- security: 4 vulnerabilities → 0, rating D → A (1.0)
+
+### Security
+
+- anonymous sign-ins off; an `Origin` is required at the door; per-row share
+  role checks; policy lookups indexed; auth users 563 → 76
+
+### Removed
+
+- `src/apps/www` and its test — the company site, not part of the suite

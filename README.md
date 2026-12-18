@@ -10,7 +10,8 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 
 ![made without a framework](https://img.shields.io/badge/framework-none-b4531f)
 ![no build step](https://img.shields.io/badge/build-none-0f7f7a)
-![license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
+[license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
+[![version](https://img.shields.io/badge/version-0.1.0-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
 
 ---
 
@@ -29,6 +30,8 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 | 🗂️ | **vf** | files: folders of documents, sketches and zips, shared by link | **<https://vf.terg.hr>** |
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
+
+**Version 0.1.0** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
 
 **What costs money:** nothing to start. The parts that talk to a model need a key — yours from any provider — or credits bought at [vp](https://vp.terg.hr), where one credit is one call whatever its size.
 
@@ -105,6 +108,8 @@ Every rule that has cost somebody a bug is in **[`src/docs/rules.md`](src/docs/r
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | the page an assistant should read first: three commands, ten rules that bite, where things live |
 | [`src/docs/start-here.md`](src/docs/start-here.md) | the tour, in the order the suite was built |
+| [`src/docs/versioning.md`](src/docs/versioning.md) | SemVer 0.x: what a feature (0.X) and a fix (0.X.X) bump, and how a version ships |
+| [`CHANGELOG.md`](CHANGELOG.md) | what changed in each version |
 | [`src/docs/current-deployment.md`](src/docs/current-deployment.md) | what exists and where it runs: every address, every table, every provider |
 | [`src/docs/where-things-run.md`](src/docs/where-things-run.md) | the same inventory including the front door and what is still the editor's |
 | [`src/docs/cookbook.md`](src/docs/cookbook.md) | recipes: run one app, add a table, add a bin, add a ninth app, deploy, back up |
