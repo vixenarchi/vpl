@@ -114,7 +114,7 @@ chapters). A row is never an orphan: the container is what a person deletes.
 
 Columns that matter to an agent, per app:
 
-- **`vn_notes`** — `id, user_id, title, body, tags, parent_id, position, preview, is_public, deleted_at, created_at, updated_at`. `body` is markdown; `preview` is the short line the tree shows.
+- **`vn_notes`** — `id, user_id, title, body, tags, parent_id, position, preview, is_public, deleted_at, created_at, updated_at`. `body` is markdown; `preview` is the short line the tree shows. **`is_public` is a legacy flag; the public door is `/s/<code>`** (a live code in `vn_shares`), not an ACL on the row — a direct `PATCH is_public=true` is refused and anon REST returns `[]` by design.
 - **`vi_ideas`** — `id, project_id, user_id, text, stage, color, reason, exploration, explored_at, position, deleted_at, created_at, updated_at`. **The order column is `position`, not `pos`**; an insert with `pos` fails `400 PGRST204 Could not find the 'pos' column of 'vi_ideas' in the schema cache` (PostgREST 204, not PostgreSQL 42703).
 - **`vr_reqs`** — `id, project_id, user_id, ref, kind, strength, theme, theme_id, category, title, statement, detail, asis, tobe, horizon, source, verification, metric, target, conditions, clause, status, pos, file_*, deleted_at, updated_*`. One requirement is one testable sentence.
 - **`vr_themes`** — `id, project_id, parent_id, name, pos`. Two levels, enforced by a trigger: a theme, and a subtheme under it.

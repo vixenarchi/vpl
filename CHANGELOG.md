@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-18
+
+### Fixed
+
+- `api.md` now says plainly that `vn_notes.is_public` is a legacy flag and the
+  public door is `/s/<code>` (a live code in `vn_shares`), not an ACL on the
+  row; a direct `PATCH is_public=true` is refused and anon REST returns `[]`
+  by design (BUG-01 withdrawn by research after the clarification)
+- the vn share dialog's public action reads “share a **public link** — anyone
+  who has it can read” instead of just “share a link”, so it cannot be read
+  as an account-wide ACL
+
 ## [0.3.6] - 2026-12-18
 
 ### Fixed
