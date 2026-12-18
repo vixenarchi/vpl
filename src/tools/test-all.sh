@@ -13,7 +13,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 PROD=${VPL_PROD:-0}
-PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 www=8108 vf=8109)
+PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 vf=8109)
 declare -A PORT
 for p in "${PORTS[@]}"; do PORT[${p%%=*}]=${p#*=}; done
 
@@ -26,7 +26,7 @@ trap cleanup EXIT
 [ -f "$HOME/.config/vpl/test.env" ] && set -a && . "$HOME/.config/vpl/test.env" && set +a
 
 if [ "$PROD" != "1" ]; then
-  for app in vn vi vr vz vd vc vp va vf www; do
+  for app in vn vi vr vz vd vc vp va vf; do
     if ! curl -sf -o /dev/null "http://127.0.0.1:${PORT[$app]}/"; then
       PORT="${PORT[$app]}" OAUTH_PORT=0 ./src/serve "$app" >"/tmp/test-all-$app.log" 2>&1 &
       started+=($!)
@@ -216,13 +216,6 @@ run "bundle" node src/apps/vn/test/bundle-check.mjs
 # a table pasted from a chat used to arrive as one run-on paragraph
 run "paste" node src/apps/vn/test/paste-check.mjs
 run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE_URL="http://127.0.0.1:${PORT[vn]}" VPL_OTHER_URL="http://127.0.0.1:${PORT[vi]}" node src/apps/vn/test/password-check.mjs
-# the front door and the reader: a page of words, and one shared note shown as an
-# article. Runs against a local copy of the site, staged the same way it deploys.
-run "www · the door and the reader" env WWW_URL="${WWW_URL:-http://127.0.0.1:${PORT[www]}}" node src/apps/vn/test/www-read.mjs
-# the address other people use: the front door is elsewhere now, the reader is
-# still here, and the apex still points at www
-run "www · the public address" env WWW_PUBLIC=1 node src/apps/vn/test/www-read.mjs
-
 # ── 3. each app's own suite ─────────────────────────────────────────
 cd src/apps/vn/test
 lane vn

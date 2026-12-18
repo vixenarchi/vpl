@@ -27,7 +27,6 @@ most common is to keep the same fact in two apps.
 | work the model does in the background | **va** |
 | bytes: a file, a PDF, a photo | **vf** |
 | a key to give someone | **vp** |
-| the public page | **www** |
 
 **A copy is a promise to keep two things equal.** Moving something between apps
 is a deliberate copy (clipboard markdown), not a link. Copy it, then delete the
@@ -122,7 +121,7 @@ browser profiles. The suite has no account switcher and will not grow one.
 
 ## Publishing
 
-- **`www` is the public page; everything else is private by default.**
+- **Everything is private by default.**
 - **A published sheet in `vz` is a public address.** Treat the code as public
   information by definition.
 - **Before publishing, ask who the address is for.** A page for yourself belongs

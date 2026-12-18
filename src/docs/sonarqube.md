@@ -525,6 +525,29 @@ differs from va's and vc's), `vd/index.html` 42.5 % and `va/index.html` 30.9 %
 (the desk's body markup), then the three `www` pages at ~25 % (their shared
 header and footer).
 
+### www is not part of this repository
+
+`src/apps/www` (the front door and its reader, `vpl-www` / `read.terg.hr`) was
+the company's site, not an application of the suite. It was removed from the
+repository together with its test (`src/apps/vn/test/www-read.mjs`), its page in
+the docs, the two gate groups, the port in `test-all.sh`, the `www` branch in
+`src/deploy`, and the mentions in the deployment docs. `tools/backup.sh` reads
+the public anon key from `vn`'s config now. Everything else — nine apps and the
+relay — is unchanged. Fifteenth scan:
+
+| | cut 14 | without www |
+| --- | --- | --- |
+| ncloc | 27,494 | 25,772 |
+| duplicated lines | 1,779 (5.0 %) | 1,720 (5.1 %) |
+| cyclomatic | 7,951 | 7,789 |
+| cognitive | 5,818 | 5,706 |
+| bugs | 89 | 88 |
+| code smells | 55 | 47 |
+| vulnerabilities | 0 | 0 |
+
+(The duplication percentage rose a tenth because the removed www code was
+mostly unique; the line count fell by 1,722.)
+
 ## What to do next
 
 1. The Dockerfile copy: narrow it or accept it in SonarQube with the

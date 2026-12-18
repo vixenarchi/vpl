@@ -1,17 +1,15 @@
 # Where things run, and who provides what — 30 November 2026
 
 A one-page inventory: every address, every account, every piece of code that
-answers a request, and which provider it runs on. Written because the answer is
-no longer obvious — the front door moved to its own build, its data moved into our
-database, and the last of the editor that made it is one repository we keep for
-reference.
+answers a request, and which provider it runs on. Written because the answer
+stops being obvious once more than one provider is involved.
 
 Everything here was checked by a command on the date above.
 
 ## 1. The three accounts
 
 - **Cloudflare** — the domain `terg.hr` (zone `aa1ccc…`), DNS, certificates and
-  eleven Pages projects. This is the one thing the project owns outright: the
+  ten Pages projects. This is the one thing the project owns outright: the
   addresses. Free plan.
 - **Supabase** — project **vixen**, `ebhrjstllsazywbxnbqt`, West Europe (London).
   Postgres, row level security, auth and storage. Free plan.
@@ -25,9 +23,6 @@ Nothing else is registered anywhere. No server, no VM, no container, no bill.
 
 | address | Pages project | what answers |
 | --- | --- | --- |
-| `www.terg.hr` | `w3` | React build + three Pages Functions (articles, sitemap) |
-| `terg.hr` | `vpl-www` | only a Cloudflare redirect rule to `www` |
-| `read.terg.hr` | `vpl-www` | one Pages Function, then static files |
 | `vn.terg.hr` | `vpl` | static files |
 | `vi.terg.hr` | `vpl-vi` | static files |
 | `vr.terg.hr` | `vpl-vr` | static files |
@@ -38,7 +33,7 @@ Nothing else is registered anywhere. No server, no VM, no container, no bill.
 | `va.terg.hr` | `vpl-va` | static files |
 | `api.terg.hr` | `vpl-api` | the model relay: door, limit, fetch, key redemption |
 
-Eleven Pages projects, one per address plus the reader's host. `GET
+Ten Pages projects, one per address. `GET
 api.terg.hr/chat` answers 405 by design — the relay is POST only.
 
 ## 3. Our own code that runs on somebody else's edge
@@ -47,10 +42,6 @@ Cloudflare **Pages Functions** (Workers runtime). There are no standalone Worker
 (`/workers/scripts` is empty) and no Supabase Edge Functions (`functions list` is
 empty) — so this list is the whole of it:
 
-- `src/apps/www/functions/[[path]].js` — on `vpl-www`. One rule: the reader and
-  any path ending in a file extension are served from this deployment, every
-  other path on `read.terg.hr` goes to `/read`. Nothing else is rewritten; the
-  proxy that carried `www.terg.hr` is gone.
 - `src/apps/api/functions/` — on `vpl-api`: `chat.js` and `search.js` (the relay
   itself), `fetch.js` (the search proxy), `vp.js` and `vp/[[path]].js` (redeeming a
   key or a code), and four that are not routes — `_door.js` (who may call),
@@ -61,10 +52,6 @@ empty) — so this list is the whole of it:
 - `src/apps/vz/functions/p/[code].js` and `p/[code]/[key].js` — on `vpl-vz`: a
   published dictionary answers on its own address, and a code that opens nothing
   says so as JSON.
-- `functions/_lib.js`, `functions/news/[slug].js`, `functions/sitemap.xml.js` — on
-  `w3`. An article published a minute ago is already a page with a title, a
-  canonical and its text in the HTML; the sitemap merges the build's list with the
-  database's. No webhook, no CI, no token in a table.
 
 Everything else is static: plain files, uploaded, served from Cache.
 
@@ -178,19 +165,15 @@ clock and that is a bill, not a setting to flip in passing.
   already. Confirmation mail is off. Roles are `user_roles` + `has_role()`; a
   verified `@terg.hr` address is granted admin by a trigger, and one address
   outside the domain is written down by name in a migration.
-- **Storage** — five buckets: `vr-files`, `vd-files`, `vc-files`, `va-files`,
-  `article-figures`.
+- **Storage** — four buckets: `vr-files`, `vd-files`, `vc-files`, `va-files`.
 - **PostgREST** is the only API surface the apps use. No realtime subscriptions, no
   edge functions, no server-side code of ours runs inside Supabase at all.
 
 ## 5. What we use of Cloudflare
 
 - **DNS** for `terg.hr` and every subdomain; **Universal SSL** for all of them.
-- **Pages** — eleven projects, each deployed by `./src/deploy <app>` (which is
-  `wrangler pages deploy`); `w3` and `vpl-www` also carry Functions.
-- **One redirect rule** — `terg.hr` → `www.terg.hr`, path and query preserved.
-- **Caching** — HTML at the edge for a minute on the article route
-  (`s-maxage=60`), everything else from Cache.
+- **Pages** — ten projects, each deployed by `./src/deploy <app>` (which is
+  `wrangler pages deploy`).
 - **AI Crawl Control** — Cloudflare now serves its own managed `robots.txt` for the
   zone: Googlebot, Bingbot, Twitterbot and facebookexternalhit are allowed, a long
   list of AI crawlers is not. That used to be the editor's decision; it is ours now
@@ -198,39 +181,16 @@ clock and that is a bill, not a setting to flip in passing.
 - **AI Search** — the zone injects `agent:instructions` meta tags and publishes
   `/.well-known/search`. We did not write those; they can be turned off.
 
-## 6. What is still tied to Lovable
+## 6. The front door is a separate project
 
-**At runtime: nothing.** `www.terg.hr` serves our build from our repository; it
-reads our Supabase project; sign-in is Supabase OAuth; fonts are served by us; the
-proxy that fetched `terg.lovable.app` was deleted (`8d80af4` in `vpl`); no page
-makes a request to any host but its own and the database.
-
-**In repositories: three leftovers, none of them used.**
-
-- `vixenarchi/terg` — the editor's own copy, still private, still syncing if
-  somebody opens the project there. Upstream's last commit is "Add project README";
-  it is kept as a reference for what was built and can be archived or deleted.
-- `w3/drizzle.config.ts` — asks for `LOVABLE_DB_MIGRATION_URL`; our schema lives in
-  `vpl/src/supabase/migrations` now. Dead.
-- `w3/supabase/functions/` — two Deno functions from the editor (`article-figure`,
-  `_shared/cron-auth.ts`) that were never deployed anywhere; the figures bucket is
-  public and the site reads it directly. Dead.
-- `w3/README.md` — the editor's product specification, not documentation of this
-  site. `docs/google-sign-in.md` and `docs/publishing.md` are ours.
-
-**In their cloud: one abandoned database.** The editor's managed Supabase project
-still holds a copy of the two articles from before the move. Nothing reads it. It
-can be left to rot; deleting it is a click in their portal.
+`www.terg.hr` is built and deployed from `vixenarchi/w3`, outside this
+repository and outside these applications. Nothing in this suite depends on it.
 
 ## 7. How it is checked
 
-- `./src/tools/test-all.sh` — 77 named groups in four lanes, about fourteen
-  minutes: every app's own suite, the shared shell, the front door and the
-  reader, the public addresses, secrets over the whole history, and a browser pass
-  over what changed. Nothing it needs is a secret: the suites answer their own
-  model and search doors.
+- `./src/tools/test-all.sh` — the named groups in lanes: every app's own suite,
+  the shared shell, secrets over the whole history, and a browser pass over what
+  changed. Nothing it needs is a secret: the suites answer their own model and
+  search doors.
 - `./src/tools/stage.sh --check` — every app carries the current shell.
 - `./src/tools/secrets-check.sh` — gitleaks over every commit, every file.
-- `WWW_PUBLIC=1 node src/apps/vn/test/www-read.mjs` — the addresses from outside:
-  six routes, six titles, one canonical each, the article's text in the HTML, and
-  the apex still pointing at `www`.

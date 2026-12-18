@@ -5,9 +5,8 @@ and checked against the live system that day: the Cloudflare API for every addre
 the Supabase project's own migrations for every table, and the gate for every
 claim about behaviour.
 
-This page is about the **applications and the relay they talk to**. The front door
-has its own page ([`www.md`](www.md)) and the inventory that includes it is
-[`where-things-run.md`](where-things-run.md).
+This page is about the **applications and the relay they talk to**. The inventory
+is [`where-things-run.md`](where-things-run.md).
 
 ## The shape
 
@@ -78,9 +77,6 @@ notes goes through the shared `api.terg.hr/chat` like every other app.
 `functions/p/[code]/[key].js`: a published dictionary answers on its own address
 without the app, and a code that opens nothing says so as JSON rather than a stack
 trace.
-
-**`read.terg.hr` (project `vpl-www`)** — `functions/[[path]].js`, the reader's one
-rule (see [`www.md`](www.md)).
 
 Everything else the apps do happens in the browser and in the database. There are
 no standalone Cloudflare Workers (`/workers/scripts` is empty) and no Supabase Edge

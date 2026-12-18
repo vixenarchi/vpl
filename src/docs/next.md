@@ -9,12 +9,10 @@ with the parts that *are* decided marked as such.
 
 ## The order the person asked for
 
-1. Polish `www.terg.hr` and publish it — plan in `src/docs/www.md`, waiting on six
-   imprint fields.
-2. Marketing: what this is called, who it is for, how it is described.
-3. Design: one look, carried from the product to the front door.
-4. Pitch: the story in one page, for a customer, a partner, or an investor.
-5. Business model: free / paid, and where the line runs.
+1. Marketing: what this is called, who it is for, how it is described.
+2. Design: one look, carried from the product to the front door.
+3. Pitch: the story in one page, for a customer, a partner, or an investor.
+4. Business model: free / paid, and where the line runs.
 
 ## Facts the marketing cannot contradict
 

@@ -188,8 +188,6 @@ Never push the dump: it creates tables without `if not exists`.
   proves, what is closed, what is open. Read this one first after a break.
 - **`src/docs/reminders.md`** — the practical memory: where the hidden things live,
   the traps that cost time, and what to run in ten minutes.
-- **`src/docs/www.md`** — the front door (`www.terg.hr`): the page, the six imprint
-  fields only the owner can give, and the publish steps.
 - **`src/docs/next.md`** — the phase after the code: marketing, design, pitch, the
   business model. Marked as questions, not decisions.
 - **`src/docs/api.md`** — how an agent does the work without a browser: sign in, the

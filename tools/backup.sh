@@ -84,7 +84,7 @@ if [ -d "$CONFIG" ]; then
 fi
 
 # ── the only data that is public ─────────────────────────────────────────────
-ANON="$(grep -oE 'eyJ[A-Za-z0-9_.-]{40,}' "$ROOT/src/apps/www/config.local.js" 2>/dev/null | head -1)"
+ANON="$(grep -oE 'eyJ[A-Za-z0-9_.-]{40,}' "$ROOT/src/apps/vn/config.local.js" 2>/dev/null | head -1)"
 if [ -n "$ANON" ]; then
   if curl -sf -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
       "https://ebhrjstllsazywbxnbqt.supabase.co/rest/v1/posts?select=*" \
