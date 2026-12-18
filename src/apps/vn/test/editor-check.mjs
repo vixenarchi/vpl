@@ -90,6 +90,30 @@ check(conv.olInP === '1. one\n2. two',
 check(conv.listPlain === '- alpha\n- beta', 'V-2 a plain list still converts as before', JSON.stringify(conv.listPlain));
 check(conv.normal === 'hello **world**', 'V-1 plain bold is unchanged', JSON.stringify(conv.normal));
 
+/* ── numbered lists across the N/M switch ─────────────────────────────
+ * A loose markdown list (blank line between items) used to become three
+ * one-item <ol>s, so every item displayed "1." and the numbers were lost when
+ * saved back. One list, its start kept. */
+const lists = await page.evaluate(async () => {
+  const { mdToHtml, htmlToMd } = await import('/lib/editor.js');
+  const box = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
+  const loose = box(mdToHtml('1. one\n\n2. two\n\n3. three'));
+  const started = box(mdToHtml('3. third\n4. fourth'));
+  return {
+    looseOls: loose.querySelectorAll('ol').length,
+    looseItems: loose.querySelectorAll('li').length,
+    looseMd: htmlToMd(loose).trim(),
+    startAttr: started.querySelector('ol')?.getAttribute('start'),
+    startMd: htmlToMd(started).trim(),
+  };
+});
+check(lists.looseOls === 1 && lists.looseItems === 3,
+  'a loose numbered list stays one list of three', JSON.stringify(lists));
+check(lists.looseMd === '1. one\n2. two\n3. three',
+  'and keeps its numbers through the rich editor', JSON.stringify(lists.looseMd));
+check(lists.startAttr === '3' && lists.startMd === '3. third\n4. fourth',
+  'a list that starts at three stays at three', JSON.stringify(lists.startMd));
+
 /* ── the same through the screen: a note, the toolbar, the markdown ── */
 const mkNote = async (patch) => page.evaluate(async (p) => {
   const db = await import('/lib/supabase.js');
@@ -107,6 +131,44 @@ const openNote = async (id, title) => {
   await page.waitForSelector('#editable', { state: 'visible', timeout: 15000 });
   await page.waitForTimeout(250);
 };
+/* ── switching to md mode must not throw you to the end ──────────────
+ * Assigning a textarea's value and focusing it scrolled a long note to its
+ * last line; coming back to the rich surface scrolled to the top. The same
+ * share of the note must be on screen in both directions. */
+const longTitle = STAMP + ' long';
+const longBody = Array.from({ length: 80 }, (_, i) =>
+  `Paragraph ${i}: ` + 'lorem ipsum dolor sit amet '.repeat(5)).join('\n\n');
+const longId = await mkNote({ title: longTitle, body: longBody });
+made.push(longId);
+await openNote(longId, longTitle);
+const writeRatio = await page.evaluate(() => {
+  const m = document.querySelector('.main');
+  m.scrollTop = Math.round((m.scrollHeight - m.clientHeight) * 0.3);
+  return m.scrollTop / Math.max(1, m.scrollHeight - m.clientHeight);
+});
+await page.click('#btn-src');
+await page.waitForTimeout(350);
+const mdView = await page.evaluate(() => {
+  const s = document.getElementById('md-source');
+  const max = Math.max(1, s.scrollHeight - s.clientHeight);
+  return { ratio: s.scrollTop / max, caret: s.value.length ? s.selectionStart / s.value.length : 0, hidden: s.hidden };
+});
+check(!mdView.hidden && Math.abs(mdView.ratio - writeRatio) < 0.08,
+  'switching to md mode keeps your place, not the end of the note',
+  `was ${writeRatio.toFixed(2)}, now ${mdView.ratio.toFixed(2)}`);
+check(mdView.caret < 0.95,
+  'and the caret is not parked at the last character', mdView.caret.toFixed(2));
+await page.click('#btn-src');
+await page.waitForTimeout(350);
+const backRatio = await page.evaluate(() => {
+  const m = document.querySelector('.main');
+  return { ratio: m.scrollTop / Math.max(1, m.scrollHeight - m.clientHeight), focus: document.activeElement?.id };
+});
+check(Math.abs(backRatio.ratio - writeRatio) < 0.08,
+  'coming back to ordinary text keeps the place too',
+  `was ${writeRatio.toFixed(2)}, now ${backRatio.ratio.toFixed(2)}`);
+check(backRatio.focus === 'editable', 'and the caret is back on the rich surface', backRatio.focus);
+
 /* the bullet button on a line, as a person presses it */
 const bulletTitle = STAMP + ' bullets';
 const bulletId = await mkNote({ title: bulletTitle, body: 'alpha' });

@@ -135,23 +135,27 @@ export function mdToHtml(md) {
       continue;
     }
 
-    /* lists */
-    if (/^\s*[-*+]\s+/.test(line)) {
-      const buf = [];
-      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-        buf.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
-        i++;
+    /* lists — a blank line between items does not end the list: markdown's
+     * loose list is still one list (CommonMark), and splitting it into
+     * separate <ol>s made every item display "1." */
+    const UL = /^\s*[-*+]\s+/;
+    const OL = /^\s*(\d+)[.)]\s+/;
+    if (UL.test(line) || OL.test(line)) {
+      const ordered = OL.test(line);
+      const re = ordered ? OL : UL;
+      const start = ordered ? Number(line.match(OL)[1]) : 1;
+      const items = [];
+      while (i < lines.length) {
+        if (re.test(lines[i])) { items.push(lines[i].replace(re, '')); i++; continue; }
+        if (!lines[i].trim()) {
+          let j = i + 1;
+          while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length && re.test(lines[j])) { i = j; continue; }
+        }
+        break;
       }
-      out.push(`<ul>${buf.map((t) => `<li>${inline(t)}</li>`).join('')}</ul>`);
-      continue;
-    }
-    if (/^\s*\d+[.)]\s+/.test(line)) {
-      const buf = [];
-      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-        buf.push(lines[i].replace(/^\s*\d+[.)]\s+/, ''));
-        i++;
-      }
-      out.push(`<ol>${buf.map((t) => `<li>${inline(t)}</li>`).join('')}</ol>`);
+      const lis = items.map((t) => `<li>${inline(t)}</li>`).join('');
+      out.push(ordered ? `<ol${start !== 1 ? ` start="${start}"` : ''}>${lis}</ol>` : `<ul>${lis}</ul>`);
       continue;
     }
 
@@ -286,9 +290,10 @@ export function htmlToMd(root) {
 
     if (tag === 'ul' || tag === 'ol') {
       const items = [...node.querySelectorAll(':scope > li')];
+      const start = tag === 'ol' ? (Number(node.getAttribute('start')) || 1) : 1;
       const lines = items.map((li, idx) => {
         const t = walkNodes(li.childNodes).trim();
-        return (tag === 'ol' ? `${idx + 1}. ` : '- ') + t;
+        return (tag === 'ol' ? `${start + idx}. ` : '- ') + t;
       });
       return [lines.join('\n')];
     }

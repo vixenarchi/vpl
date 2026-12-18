@@ -8,6 +8,21 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-18
+
+### Fixed
+
+- `vn`: switching a long note between ordinary text (N) and its markdown source
+  (M) no longer jumps to the last line or back to the first. Assigning a
+  textarea's value put its caret at the end and focusing scrolled there; the
+  view now keeps the same share of the scroll and of the text in both directions
+  (and between write and view too). A new note starts in ordinary text, not in
+  whichever mode the previous note was left in
+- `vn`: a loose ordered list (a blank line between items, as markdown allows)
+  used to become one list per item, so every item rendered as `1.` and the
+  numbers were rewritten to `1.` on save. It is now one list; a list that starts
+  at another number keeps that number (`<ol start="…">`)
+
 ## [0.2.1] - 2026-12-18
 
 ### Changed

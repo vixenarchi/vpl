@@ -1524,6 +1524,7 @@ async function openCreated(note) {
   S.fetched.add(note.id);        // this row arrived with its body
   S.dirty = false;
   S.mode = 'write';
+  S.src = false;
   S.lastSaved = new Date(note.updated_at);
 
   await loadNotes();
@@ -1717,8 +1718,15 @@ function paintWrite() {
     : 'the markdown this note is stored as (Ctrl+M)';
 
   const body = S.current.body || '';
-  if (useSrc) el.mdSource.value = body;
-  else {
+  if (useSrc) {
+    if (el.mdSource.value !== body) {
+      el.mdSource.value = body;
+      /* Assigning .value puts the caret at the end, and focusing then scrolls
+       * a long note to its last line. A note opens at its beginning. */
+      try { el.mdSource.setSelectionRange(0, 0); } catch { /* older browsers */ }
+      el.mdSource.scrollTop = 0;
+    }
+  } else {
     /* Rendering a long note builds thousands of nodes, and doing it again for a
      * body that is already on screen throws the old ones away for nothing — which
      * is exactly what a click on the open note, or a switch back to the list and
@@ -1729,6 +1737,83 @@ function paintWrite() {
       S.renderedNote = S.current.id;
       S.renderedBody = body;
     }
+  }
+}
+
+/* ── keeping your place across N ↔ M and write ↔ view ───────────────
+ * Assigning a textarea's value moves its caret to the end and focusing it
+ * scrolls there; rendering the other surface resets the column to the top.
+ * On a long note that threw the person from the paragraph they were reading to
+ * the last line (write → md) and back to the first line (md → write). The note
+ * keeps its place instead: the same share of the scroll and the same share of
+ * the text, in both directions. */
+function caretRatioIn(root) {
+  const total = (root.textContent || '').length;
+  if (!total) return 0;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !root.contains(sel.focusNode)) return 0;
+  const r = document.createRange();
+  r.selectNodeContents(root);
+  try { r.setEnd(sel.focusNode, sel.focusOffset); } catch { return 0; }
+  return Math.max(0, Math.min(1, r.toString().length / total));
+}
+
+function currentScrollBox() {
+  if (S.mode === 'write' && S.src) return el.mdSource;
+  return el.editable.closest('.main') || document.scrollingElement;
+}
+
+function captureView() {
+  const box = currentScrollBox();
+  const max = Math.max(0, box.scrollHeight - box.clientHeight);
+  const ratio = max > 0 ? Math.max(0, Math.min(1, (box.scrollTop || 0) / max)) : 0;
+  let caret = 0;
+  if (S.mode === 'write') {
+    if (S.src) caret = el.mdSource.value.length ? el.mdSource.selectionStart / el.mdSource.value.length : 0;
+    else caret = caretRatioIn(el.editable);
+  }
+  return { ratio, caret: Math.max(0, Math.min(1, caret || 0)) };
+}
+
+function placeCaretByRatio(root, ratio) {
+  const total = (root.textContent || '').length;
+  if (!total) return;
+  const want = Math.round(Math.max(0, Math.min(1, ratio || 0)) * total);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  let node;
+  while ((node = walker.nextNode())) {
+    const len = node.nodeValue.length;
+    if (seen + len >= want) {
+      const r = document.createRange();
+      r.setStart(node, Math.max(0, Math.min(len, want - seen)));
+      r.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return;
+    }
+    seen += len;
+  }
+}
+
+function restoreView(v) {
+  if (!v) return;
+  if (S.mode === 'write' && S.src) {
+    const md = el.mdSource;
+    const pos = Math.round((v.caret || 0) * md.value.length);
+    try { md.setSelectionRange(pos, pos); } catch { /* ignore */ }
+    md.focus({ preventScroll: true });
+    const max = Math.max(0, md.scrollHeight - md.clientHeight);
+    md.scrollTop = Math.round((v.ratio || 0) * max);
+  } else if (S.mode === 'write') {
+    el.editable.focus({ preventScroll: true });
+    placeCaretByRatio(el.editable, v.caret || 0);
+    const main = el.editable.closest('.main');
+    if (main) main.scrollTop = Math.round((v.ratio || 0) * Math.max(0, main.scrollHeight - main.clientHeight));
+  } else {
+    const main = el.rendered?.closest('.main');
+    if (main) main.scrollTop = Math.round((v.ratio || 0) * Math.max(0, main.scrollHeight - main.clientHeight));
   }
 }
 
@@ -1744,10 +1829,11 @@ function toggleSource() {
   if (!S.current || !canEdit(S.current)) return;
   if (S.mode !== 'write') { setMode('write'); return; }
 
+  const view = captureView();
   takeSurface();
   S.src = !S.src;
   paintWrite();
-  (S.src ? el.mdSource : el.editable).focus();
+  restoreView(view);
   updateStatus();
 }
 
@@ -1759,6 +1845,8 @@ function setMode(mode, opts = {}) {
   if (!MODES.includes(mode)) mode = 'write';
 
   if (mode === S.mode && !opts.force) return;
+
+  const keep = opts.force ? null : captureView();
 
   /* leaving write: make sure the markdown is current */
   if (S.mode === 'write' && S.dirty) scheduleSave();
@@ -1774,9 +1862,12 @@ function setMode(mode, opts = {}) {
 
   if (mode === 'write') {
     paintWrite();
-    (S.src ? el.mdSource : el.editable).focus();
+    if (keep) restoreView(keep);
+    else (S.src ? el.mdSource : el.editable).focus({ preventScroll: true });
   } else {
-    paintView(S.current);
+    const painted = paintView(S.current);
+    /* the renderer is async; put the column back once the markdown is there */
+    if (keep) painted.then(() => restoreView(keep));
   }
 
   updateStatus();
