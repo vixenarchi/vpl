@@ -115,6 +115,7 @@ chapters). A row is never an orphan: the container is what a person deletes.
 Columns that matter to an agent, per app:
 
 - **`vn_notes`** — `id, user_id, title, body, tags, parent_id, position, is_public, deleted_at, created_at, updated_at`. `body` is markdown.
+- **`vi_ideas`** — `id, project_id, user_id, text, stage, color, reason, exploration, explored_at, position, deleted_at, created_at, updated_at`. **The order column is `position`, not `pos`**; an insert with `pos` fails `42703 column vi_ideas.pos does not exist`.
 - **`vr_reqs`** — `id, project_id, user_id, ref, kind, strength, theme, theme_id, title, statement, detail, asis, tobe, horizon, source, verification, metric, target, conditions, clause, status, pos, file_*, deleted_at, updated_*`. One requirement is one testable sentence.
 - **`vr_themes`** — `id, project_id, parent_id, name, pos`. Two levels, enforced by a trigger: a theme, and a subtheme under it.
 - **`vz_pairs`** — `id, project_id, key, value, deleted_at`. **The key is the identity and ignores case.**
@@ -158,8 +159,10 @@ Two things the browser never tells you, and a first insert gets wrong:
   is refused: `403 new row violates row-level security policy` / `42501`. The
   tool fills it from your token; raw HTTP must send it.
 - **`id`, `created_at`, `updated_at` are defaults.** Do not send them.
-- **`position` (`pos`)** is the order inside the container. Send it, or the new
-  row lands wherever the default puts it. The apps send `pos = count + 1`.
+- **The order inside the container is `position` or `pos`, per table.** `vn_notes`
+  and `vi_ideas` name it `position`; `vr_reqs`, `vr_themes` and `vc_targets` name
+  it `pos`. Send it, or the new row lands wherever the default puts it; `vi_ideas`
+  orders by `position` and then `created_at`.
 
 A note, over raw HTTP:
 

@@ -57,7 +57,7 @@ on, tell them the owner has to do it.
 
 | app | rows | a row that is known to insert |
 |---|---|---|
-| `vi` | `vi_ideas` | `{ text }` |
+| `vi` | `vi_ideas` | `{ text }` — its order column is `position`, **not** `pos` |
 | `vr` | `vr_reqs`, `vr_themes` | `{ statement, kind, strength, status, pos }` |
 | `vz` | `vz_pairs` | `{ key, value }` — the key ignores case |
 | `vd` | `vd_artifacts`, `vd_outputs` | `{ title, kind: 'note' }` |
@@ -66,6 +66,12 @@ on, tell them the owner has to do it.
 
 Projects take `{ title }`, plus `template` for `vd`/`vc`/`va`. `user_id` and
 `project_id` are added by the script when they are missing.
+
+**The order column is not the same everywhere.** `vi_ideas` (like `vn_notes`)
+has **`position`**; `vr_reqs` / `vr_themes` / `vc_targets` have **`pos`**. Sending
+`pos` to `vi_ideas` is refused: `400 42703 column vi_ideas.pos does not exist`.
+Read ideas with `select=position,text&order=position.asc,created_at.asc`, or simply
+`order=created_at.asc`. The example at the top uses `pos` because it is `vr_reqs`.
 
 Closed lists (anything else is `23514 violates check constraint`) and every
 column are in `src/docs/api.md` in this repository; `./src/tools/map.sh` lists the tables
@@ -76,8 +82,9 @@ parked / selected / simulated; `*_shares.role` view / edit.
 
 ## What "done" means
 
-1. `get` the rows back with `order=pos.asc` and show what you wrote — the same rows
-   the app reads, not a summary of your intent.
+1. `get` the rows back with the order that table actually has (`position` for
+   `vi_ideas`/`vn_notes`, `pos` for `vr_reqs`/`vr_themes`/`vc_targets`) and show
+   what you wrote — the same rows the app reads, not a summary of your intent.
 2. `share` printed the role and the address that was asked for.
 3. Say what you did not check: you have no browser, so you did not see the page.
    Give the person the app's address and the account to open it with.

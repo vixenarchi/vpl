@@ -166,9 +166,9 @@ Almost nothing, on purpose.
   `ideation | parked | selected | simulated`.
 
 Two tables, one level of nesting, no joins across apps. `vi_projects` and
-`vi_ideas` are owner-only through RLS; sharing (public link plus per-email view
-/ edit) reuses the `vn` shape with `vi_` names when it is built, and is a
-deliberate next step, not part of the first screen.
+`vi_ideas` are owner-only through RLS; sharing (`vi_shares`: public link via the
+app, or per-email view/edit) reuses the `vn` shape. `vi_ideas` is ordered by
+**`position`**, not `pos`.
 
 ## The model, and why nothing is "smart"
 

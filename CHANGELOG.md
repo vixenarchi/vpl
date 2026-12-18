@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-18
+
+### Fixed
+
+- `vi_ideas` has `position`, not `pos` (found by the research-lab director using
+  the `vpl-apps` skill): the skill's "what done means" and `api.md` now name the
+  order column per table (`position` for `vn_notes` / `vi_ideas`, `pos` for
+  `vr_reqs` / `vr_themes` / `vc_targets`), and `vi.md` reflects the sharing and
+  order columns that actually exist
+
 ## [0.3.1] - 2026-12-18
 
 ### Changed
