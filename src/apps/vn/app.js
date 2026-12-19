@@ -908,7 +908,10 @@ async function loadNotes() {
     S.byId = new Map(all.map((n) => {
       const had = before?.get(n.id);
       if (had && S.fetched.has(n.id) && typeof had.body === 'string') {
-        return [n.id, { ...n, body: had.body }];
+        /* keep a title being typed over a server snapshot that was asked for
+         * before the save landed */
+        const title = S.current?.id === n.id && S.dirty ? S.current.title : n.title;
+        return [n.id, { ...n, title, body: had.body }];
       }
       return [n.id, n];
     }));
@@ -926,8 +929,10 @@ async function loadNotes() {
     /* The tree is what you are looking at; the bin is a place you go to. Its rows
      * arrive when it is opened (loadTrash), and until then the button carries a
      * number — a count is a header, not a page of notes. */
-    S.notes = visible.filter((n) => !n.deleted_at);
-    S.trash = visible.filter((n) => n.deleted_at)
+    /* the tree and the open note share the same row objects, so a local
+     * rename and a server refresh can never disagree about the title */
+    S.notes = visible.filter((n) => !n.deleted_at).map((n) => S.byId.get(n.id) || n);
+    S.trash = visible.filter((n) => n.deleted_at).map((n) => S.byId.get(n.id) || n)
       .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
     paintList();
     /* The shares may have arrived after a deep-linked note was painted: now the
@@ -984,13 +989,22 @@ function listSignature(rows) {
     S.filter,
     [...S.collapsed].sort().join(','),
     rows.length,
-    rows.map((n) => n.id + ':' + (n.title || '').length + ':' + (n.preview || '').length
-      + ':' + (n.parent_id || '-') + ':' + (n.position ?? 0)
+    rows.map((n) => JSON.stringify([
+      n.id,
+      /* the words themselves, not their lengths: a same-length rename used to
+       * leave the old title in the tree, and a forced refresh compared the
+       * same lengths and skipped the repaint again */
+      n.title || '',
+      n.preview || '',
+      n.parent_id || '-',
+      n.position ?? 0,
       /* A row's badge is part of the picture: unsharing a note changes no
        * title, child or order, and before this the signature called the old
        * SHARED badge "the same list" and never repainted it. */
-      + ':' + (noteTone(n) || '') + ':' + (noteBadge(n) || '')
-      + ':' + (n._shared ? 'b' : '')).join('|'),
+      noteTone(n) || '',
+      noteBadge(n) || '',
+      n._shared ? 'b' : '',
+    ])).join('|'),
   ].join('~');
 }
 

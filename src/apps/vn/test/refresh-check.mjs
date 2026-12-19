@@ -163,11 +163,44 @@ ok(await gp.evaluate(() => !document.getElementById('share-leave').hidden),
 await gp.click('#share-close');
 await gp.unroute('**/rest/v1/vn_shares*');
 
+/* ── VN-TITLE-01: a same-length rename reaches the tree, and refresh keeps it ── */
+const renameA = 'refresh-title ' + stamp + ' AAAA';
+const renameB = 'refresh-title ' + stamp + ' BBBB';
+const renameId = await op.evaluate(async (t) => {
+  const db = await import('/lib/supabase.js');
+  const n = await db.createNote({ title: t, body: 'a title to rename' });
+  return n.id;
+}, renameA);
+await op.goto(BASE + '/#/n/' + renameId, { waitUntil: 'networkidle' });
+await op.waitForFunction((t) => document.getElementById('title').value === t, renameA, { timeout: 10000 });
+/* the note was made behind the page's back by the test; bring it into the tree first */
+await op.click('#btn-refresh');
+ok(await until(async () => await rowTitle(op, renameA).count() === 1, 8000),
+  'the new note is in the tree before the rename');
+await op.fill('#title', renameB);
+ok(await until(async () => await rowTitle(op, renameB).count() === 1 && await rowTitle(op, renameA).count() === 0, 10000),
+  'VN-TITLE-01 a same-length rename repaints the tree');
+await op.waitForTimeout(1200);   // let the silent save land
+await op.click('#btn-refresh');
+ok(await until(async () => await rowTitle(op, renameB).count() === 1, 8000),
+  'and the refresh button leaves the new title in the tree');
+/* a refresh clicked while the title save is still debouncing must not put the
+ * old server title back into the tree or the open note */
+const renameC = 'refresh-title ' + stamp + ' CCCC';
+await op.fill('#title', renameC);
+await op.click('#btn-refresh');
+await op.waitForTimeout(1500);
+ok(await until(async () => await rowTitle(op, renameC).count() === 1 && (await op.inputValue('#title')) === renameC, 8000),
+  'a refresh during the save debounce keeps the new title in the tree and the field');
+await op.reload({ waitUntil: 'networkidle' });
+ok(await until(async () => (await op.inputValue('#title')) === renameC, 10000),
+  'the renamed title survives a reload');
+
 /* cleanup */
 await op.evaluate(async (ids) => {
   const db = await import('/lib/supabase.js');
   await db.purgeNotes(ids);
-}, [noteId, longId, deepIds.child, deepIds.root]).catch(() => {});
+}, [noteId, longId, deepIds.child, deepIds.root, renameId]).catch(() => {});
 ok(errors.length === 0, 'no page or console errors', errors.slice(0, 3).join(' | '));
 
 await br.close();

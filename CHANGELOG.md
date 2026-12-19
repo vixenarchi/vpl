@@ -8,6 +8,24 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-19
+
+### Fixed
+
+- **VN-TITLE-01 — a title change reaches the tree, and refresh keeps it.**
+  The list signature recorded only the *length* of each title and preview, so
+  renaming to a same-length title left the old title in the tree and the
+  forced refresh compared the same lengths and skipped the repaint again. The
+  signature now carries the title and preview words, and `loadNotes` keeps the
+  same row objects for the tree and the open note, preserving a title that is
+  being typed while a server snapshot is in flight. `refresh-check` covers the
+  same-length rename, a refresh clicked during the save debounce, and reload.
+- **VR-RACE-01 — Enter/paste typed right after “new document” waits for the
+  new document.** `newProject()` now gates mutations from the moment the button
+  is pressed until the new document is open, so a quick paste cannot land in
+  the old document and vanish when the new one appears; `vr-paste` also delays
+  the `POST vr_projects` to reproduce the doorbell race.
+
 ## [0.5.1] - 2026-12-19
 
 ### Fixed

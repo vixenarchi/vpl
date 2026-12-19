@@ -860,10 +860,8 @@ function lineHTML(r) {
 async function addRow(text) {
   const sentence = String(text ?? '').trim();
   if (!sentence) return;
-  const pid = S.project?.id;
-  if (!pid) return;
   if (!S.ready) await _opening;
-  if (S.project?.id !== pid) return;
+  if (!S.project) return;
   if (!canWrite()) { flash('you may read this document, not add to it', 'bad'); return; }
   const pos = S.reqs.reduce((n, r) => Math.max(n, r.pos || 0), 0) + 1;
   const themeId = S.themeId && S.themeId !== 'unfiled' ? S.themeId : null;
@@ -1512,10 +1510,8 @@ $('#btn-paste').onclick = () => { $('#paste-text').value = ''; say($('#paste-msg
     const rows = parsePaste($('#paste-text').value);
     if (!rows.length) return say($('#paste-msg'), 'nothing that looks like a row', 'bad');
     try {
-      const pid = S.project?.id;
-      if (!pid) return;
       if (!S.ready) await _opening;
-      if (S.project?.id !== pid) return;
+      if (!S.project) return;
       let pos = S.reqs.reduce((n, r) => Math.max(n, r.pos || 0), 0);
       const payload = rows.map((r, i) => ({
         ...r, pos: pos + i + 1, ref: db.nextRef(S.reqs, i + 1),
@@ -1983,13 +1979,21 @@ function wireChrome() {
 
 async function newProject() {
   if (!isOwner()) return;
+  /* The new row is created over the network; a sentence typed or pasted before
+   * it returns must wait for the new document, not land in the one still on
+   * screen and disappear when the new one opens. */
+  S.ready = false;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  _opening = gate;
   try {
     const p = await db.createProject('untitled spec');
     S.projects.unshift(p);
     await openProject(p);
     $('#proj-title').focus();
     $('#proj-title').select();
-  } catch (e) { console.error(e); }
+  } catch (e) { console.error(e); S.ready = !!S.project; }
+  finally { release(); }
 }
 
 /* ✕ is not "delete": a document holds every row and every theme, so it goes to

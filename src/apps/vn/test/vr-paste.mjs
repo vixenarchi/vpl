@@ -40,6 +40,18 @@ await pg.waitForTimeout(1200);
  * when the empty snapshot lands. */
 let releaseHeld;
 const held = new Promise((resolve) => { releaseHeld = resolve; });
+let releaseCreate;
+const createHeld = new Promise((resolve) => { releaseCreate = resolve; });
+await pg.route('**/rest/v1/vr_projects?*', async (route) => {
+  if (route.request().method() !== 'POST') return route.continue();
+  try {
+    const resp = await route.fetch();
+    await new Promise((r) => setTimeout(r, 700));
+    await route.fulfill({ response: resp });
+  } finally {
+    releaseCreate();
+  }
+});
 await pg.route('**/rest/v1/vr_reqs?*', async (route) => {
   if (route.request().method() !== 'GET') return route.continue();
   try {
@@ -61,7 +73,9 @@ await pg.press('#req-add', 'Enter');
 ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 1, 8000),
   'a row typed on a new sheet is still there after the first load lands');
 await held;
+await createHeld;
 await pg.unroute('**/rest/v1/vr_reqs?*');
+await pg.unroute('**/rest/v1/vr_projects?*');
 await pg.waitForTimeout(600);
 
 await pg.click('#btn-paste');
