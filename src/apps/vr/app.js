@@ -372,12 +372,12 @@ async function openProject(p) {
     S.role = (p.user_id && me && p.user_id === me) ? 'owner' : null;
   }
   $('#welcome').hidden = true;
-  $('#spec').hidden = true;
+  $('#spec').hidden = false;
   paintProjects();
   paintHead();
 
-  /* The sheet is shown only once the role and the rows are here: input that
-   * arrives while the first fetch is in the air used to be overwritten by the
+  /* A mutation that arrives while the first rows fetch is in the air waits
+   * for it instead of racing it: an add or paste used to be overwritten by the
    * empty snapshot when it landed, leaving a row that was saved but unseen. */
   _opening = (async () => {
     if (!S.guest && S.role !== 'owner') {
@@ -404,7 +404,6 @@ async function openProject(p) {
     paintSheet();
     paintBrief();
     paintAiHint();
-    $('#spec').hidden = false;
     S.ready = true;
   })();
   await _opening;

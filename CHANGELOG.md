@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-19
+
+### Fixed
+
+- **vr opens the sheet immediately again.** 0.4.2 hid the sheet until the
+  first rows arrived to avoid the race; that made fixed-time callers (and a
+  person clicking a document) stare at nothing while the request was slow.
+  The sheet is visible as before; `addRow` and paste still await the opening
+  fetch, and the owner role is already known before the first paint, so the
+  race stays closed. `vr · bin` caught the regression in the gate; `vr-paste`
+  and `vr-check` pass with the visible sheet.
+
 ## [0.4.2] - 2026-12-19
 
 ### Fixed
