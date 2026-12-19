@@ -47,6 +47,11 @@ const ALLOWED = [
    * key its own proxy refuses, and every app works locally and fails
    * deployed. That was a real difference between src/serve.py and this file. */
   'api.terg.hr',
+  /* FreePi hosted models — the lab's DeepSeek/Qwen/GLM endpoint. It is an
+   * ordinary OpenAI-compatible provider with the caller's own JWT; without
+   * this entry a person pointing the suite at it got "the vpl proxy will not
+   * forward to api.freepi.ai" instead of a model answer. */
+  'api.freepi.ai',
   /* Our own model, on our own GPU (see OWN_MODEL_HOSTS below). */
   'eva-granite-rntubs3xva-ew.a.run.app',
   'eva-granite-320146103588.europe-west1.run.app',

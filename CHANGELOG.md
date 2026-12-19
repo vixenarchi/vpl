@@ -8,6 +8,20 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-19
+
+### Fixed
+
+- **LLM configuration accepts FreePi and NVIDIA Qwen.** The shared proxy
+  (`api.terg.hr/chat`) now forwards to `api.freepi.ai`, so FreePi hosted
+  models no longer fail with “the vpl proxy will not forward to api.freepi.ai”.
+  The model settings now offer **FreePi (lab models)** with
+  `deepseek-v4.1-flash`, `particle` and `glm-5.3-flash`, NVIDIA's
+  `qwen/qwen4-35b-a3b` (Qwen 4 35B MoE), and DeepSeek's `deepseek-reasoner`.
+  DeepSeek's own `api.deepseek.com` was already on the allowlist; a direct
+  provider key still goes through the suite's proxy, never around it.
+  `relay-check` verifies the FreePi and NVIDIA Qwen hosts are forwarded.
+
 ## [0.6.2] - 2026-12-19
 
 ### Fixed

@@ -46,6 +46,7 @@ export const PROVIDERS = [
     { id: 'granite4.2:3b', note: 'our own GPU — slow to wake, free to ask' },
   ] },
   { id: 'nvidia', label: 'NVIDIA', url: 'https://integrate.api.nvidia.com/v1', models: [
+    { id: 'qwen/qwen4-35b-a3b', note: 'Qwen 4 35B MoE — agent loops, code' },
     { id: 'nvidia/nemotron-3.5-bolt-e4b', note: 'the fastest' },
     { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', note: 'better prose, slow' },
     { id: 'mistralai/mistral-large-4-1t-a52b', note: 'a writer, over a minute' },
@@ -61,6 +62,14 @@ export const PROVIDERS = [
   ] },
   { id: 'deepseek', label: 'DeepSeek', url: 'https://api.deepseek.com/v1', models: [
     { id: 'deepseek-chat', note: 'cheap' },
+    { id: 'deepseek-reasoner', note: 'long reasoning' },
+  ] },
+  /* FreePi hosts the lab's models (deepseek-v4.1-flash, particle, glm-5.3-flash).
+   * The key is the FreePi JWT; the proxy forwards to api.freepi.ai. */
+  { id: 'freepi', label: 'FreePi (lab models)', url: 'https://api.freepi.ai/v1', models: [
+    { id: 'deepseek-v4.1-flash', note: 'long reasoning, low cost' },
+    { id: 'particle', note: 'writing and review' },
+    { id: 'glm-5.3-flash', note: 'fast' },
   ] },
   { id: 'together', label: 'Together', url: 'https://api.together.xyz/v1', models: [] },
   { id: 'xai', label: 'xAI', url: 'https://api.x.ai/v1', models: [

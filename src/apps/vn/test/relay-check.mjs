@@ -76,6 +76,25 @@ ok(bare.status !== 200 || (seen && !seen.headers.origin),
   'a caller with no Origin does not get one invented for it',
   seen ? String(seen.headers.origin) : 'no request');
 
+/* The allowlist must carry the providers the suite actually points at: the
+ * lab's FreePi endpoint (deepseek-v4.1-flash / particle / glm) and NVIDIA's
+ * Qwen; a missing host answers "the vpl proxy will not forward to …". */
+for (const [label, url, model] of [
+  ['FreePi (lab models)', 'https://api.freepi.ai/v1/chat/completions', 'deepseek-v4.1-flash'],
+  ['NVIDIA Qwen 4 35B', 'https://integrate.api.nvidia.com/v1/chat/completions', 'qwen/qwen4-35b-a3b'],
+]) {
+  seen = null;
+  const r = await apiChat({
+    request: new Request('https://vn.terg.hr/api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Origin: 'https://vn.terg.hr' },
+      body: JSON.stringify({ url, key: 'test-key', model, messages: [{ role: 'user', content: 'hi' }] }),
+    }),
+    env: {},
+  });
+  ok(r.status === 200 && seen && seen.url === url, 'the relay forwards to ' + label, String(r.status));
+}
+
 /* ── one door, not two ────────────────────────────────────────────────
    vn used to carry its own copy of the relay, without the door's refusal
    limit; the shared door is the one. A second copy is how the Origin fix
