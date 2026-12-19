@@ -126,11 +126,12 @@
              placeholder="their email">
       <datalist id="share-people"></datalist>
       <select id="share-role" aria-label="permission">
-        <option value="view">can download</option>
-        <option value="edit">can add and change</option>
+        <option value="view">can read</option>
+        <option value="edit">can write</option>
       </select>
       <button class="primary" type="submit">add</button>
     </form>
+    <p class="muted share-hint">a guest who can read downloads and reads; one who can write may add and change.</p>
     <p id="share-who-hint" class="share-who-hint" aria-live="polite" hidden></p>
     <ul id="share-list" class="share-list"></ul>
     <p id="share-msg" class="share-msg" aria-live="polite"></p>
@@ -179,7 +180,7 @@
 <div id="reader" class="reader" hidden>
   <header class="reader-head">
     <span class="reader-brand">vpl · shared</span>
-    <span id="reader-role" class="reader-badge">download only</span>
+    <span id="reader-role" class="reader-badge">read only</span>
     <button id="reader-theme" class="icon reader-theme" type="button"
             title="light or dark" aria-label="light or dark">◐</button>
     <a id="reader-home" class="reader-home" href="#/" hidden>my files</a>

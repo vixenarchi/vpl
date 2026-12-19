@@ -102,9 +102,19 @@ function flash(text, state = 'ok') {
 
 function say(el, text, state) {
   if (!el) return;
-  el.textContent = text || '';
+  const s = text || '';
+  el.textContent = s;
   if (state) el.dataset.state = state;
   else delete el.dataset.state;
+  clearTimeout(el._vplMsg);
+  if (s && state !== 'busy') {
+    el._vplMsg = setTimeout(() => {
+      if (el.textContent === s && (el.dataset.state || '') === (state || '')) {
+        el.textContent = '';
+        delete el.dataset.state;
+      }
+    }, state === 'bad' ? 12000 : 6000);
+  }
 }
 
 function saveTheme(t) {
@@ -336,6 +346,7 @@ $('#btn-job-bin').onclick = async () => {
  * to land on top of a fast one: click document A, then B, and B's header sat
  * above A's requirements. The last click is the only one allowed to paint. */
 let _loadSeq = 0;
+let _opening = Promise.resolve();
 
 async function openProject(p) {
   /* The sequence moves before the early return: a slow open still in the air
@@ -343,6 +354,7 @@ async function openProject(p) {
   const seq = ++_loadSeq;
   if (S.project?.id === p.id) { $('#projects').classList.remove('open'); return; }
   S.project = p;
+  S.ready = false;
   S.open = null;
   S.themeId = null; S.q = ''; $('#q').value = '';
   S.page = 1; S.sort = { field: 'pos', dir: 1 };
@@ -352,35 +364,50 @@ async function openProject(p) {
   if (!S.guest) {
     try { history.replaceState(null, '', '#/p/' + p.id); } catch {}
   }
+  /* Know an owner's role before the first paint: pressing Enter in the new-row
+   * box while roleOn() was still in the air made canWrite() false and the
+   * keystroke vanished. A shared document waits for its grant below. */
+  if (!S.guest) {
+    const me = S.session?.user?.id;
+    S.role = (p.user_id && me && p.user_id === me) ? 'owner' : null;
+  }
   $('#welcome').hidden = true;
-  $('#spec').hidden = false;
+  $('#spec').hidden = true;
   paintProjects();
   paintHead();
 
-  if (!S.guest) {
-    const role = (await db.roleOn(p)) || 'view';
-    if (seq !== _loadSeq) return;            // another document was opened meanwhile
-    S.role = role;
-  }
-  applyRole();
+  /* The sheet is shown only once the role and the rows are here: input that
+   * arrives while the first fetch is in the air used to be overwritten by the
+   * empty snapshot when it landed, leaving a row that was saved but unseen. */
+  _opening = (async () => {
+    if (!S.guest && S.role !== 'owner') {
+      const role = (await db.roleOn(p)) || 'view';
+      if (seq !== _loadSeq) return;            // another document was opened meanwhile
+      S.role = role;
+    }
+    applyRole();
 
-  let data = null;
-  try {
-    const [reqs, terms, themes, vocab] = await Promise.all([
-      db.listReqs(p.id), db.listTerms(p.id), db.listThemes(p.id), db.listVocab(p.id),
-    ]);
-    data = { reqs, terms, themes, vocab };
-  } catch (e) {
-    console.error(e);
-    data = { reqs: [], terms: [], themes: [], vocab: [] };
-  }
-  /* the rows belong to the document they were fetched for, so they are checked
-   * against it rather than trusted because they arrived */
-  if (seq !== _loadSeq || S.project?.id !== p.id) return;
-  Object.assign(S, data);
-  paintSheet();
-  paintBrief();
-  paintAiHint();
+    let data = null;
+    try {
+      const [reqs, terms, themes, vocab] = await Promise.all([
+        db.listReqs(p.id), db.listTerms(p.id), db.listThemes(p.id), db.listVocab(p.id),
+      ]);
+      data = { reqs, terms, themes, vocab };
+    } catch (e) {
+      console.error(e);
+      data = { reqs: [], terms: [], themes: [], vocab: [] };
+    }
+    /* the rows belong to the document they were fetched for, so they are checked
+     * against it rather than trusted because they arrived */
+    if (seq !== _loadSeq || S.project?.id !== p.id) return;
+    Object.assign(S, data);
+    paintSheet();
+    paintBrief();
+    paintAiHint();
+    $('#spec').hidden = false;
+    S.ready = true;
+  })();
+  await _opening;
 }
 
 /* Which document the name field is currently showing. The rows arrive a moment
@@ -832,9 +859,13 @@ function lineHTML(r) {
 }
 
 async function addRow(text) {
-  if (!canWrite()) return;
-  const sentence = text.trim();
+  const sentence = String(text ?? '').trim();
   if (!sentence) return;
+  const pid = S.project?.id;
+  if (!pid) return;
+  if (!S.ready) await _opening;
+  if (S.project?.id !== pid) return;
+  if (!canWrite()) { flash('you may read this document, not add to it', 'bad'); return; }
   const pos = S.reqs.reduce((n, r) => Math.max(n, r.pos || 0), 0) + 1;
   const themeId = S.themeId && S.themeId !== 'unfiled' ? S.themeId : null;
   const themeName = themeId ? (themeById(themeId)?.name || '') : '';
@@ -1482,6 +1513,10 @@ $('#btn-paste').onclick = () => { $('#paste-text').value = ''; say($('#paste-msg
     const rows = parsePaste($('#paste-text').value);
     if (!rows.length) return say($('#paste-msg'), 'nothing that looks like a row', 'bad');
     try {
+      const pid = S.project?.id;
+      if (!pid) return;
+      if (!S.ready) await _opening;
+      if (S.project?.id !== pid) return;
       let pos = S.reqs.reduce((n, r) => Math.max(n, r.pos || 0), 0);
       const payload = rows.map((r, i) => ({
         ...r, pos: pos + i + 1, ref: db.nextRef(S.reqs, i + 1),

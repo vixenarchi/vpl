@@ -61,8 +61,18 @@ function toast(msg) {
 }
 
 function msg(el, text, state = '') {
-  el.textContent = text;
+  const s = String(text ?? '');
+  el.textContent = s;
   if (state) el.dataset.state = state; else delete el.dataset.state;
+  clearTimeout(el._vplMsg);
+  if (s && state !== 'busy') {
+    el._vplMsg = setTimeout(() => {
+      if (el.textContent === s && (el.dataset.state || '') === state) {
+        el.textContent = '';
+        delete el.dataset.state;
+      }
+    }, state === 'bad' ? 12000 : 6000);
+  }
 }
 
 function applyTheme() {

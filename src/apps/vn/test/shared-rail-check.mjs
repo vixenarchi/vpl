@@ -166,7 +166,7 @@ for (const app of list) {
     ok(shape.mark, `${app.id}: it carries a mark`, JSON.stringify(shape.text).slice(0, 60));
     /* vn's badge says "read only" for a view grant; the six project apps say
      * "shared". Both are words; neither is only a colour. */
-    ok(/shared|read only|can edit/i.test(shape.markText), `${app.id}: and the mark is a word`, shape.markText || '(empty)');
+    ok(/shared|read only|can write/i.test(shape.markText), `${app.id}: and the mark is a word`, shape.markText || '(empty)');
     ok(!shape.kill, `${app.id}: no ✕ on a project I cannot bin`, shape.text.slice(0, 60));
 
     if (shape.kill) console.log(`   (the row reads: ${shape.text})`);

@@ -101,9 +101,9 @@ const D = deskScreen({
   thing: 'check',
   emptyLine: 'nothing checked yet. one check is one set of rules held against one set of proofs.',
   purgeExtra: ' it takes its proofs and reports with it.',
-  shareIntro: 'A guest who is <b>view</b> reads the standards, the evidence and the'
-    + ' report. <b>edit</b> may add to all three and generate. The name, the'
-    + ' template and the sharing stay with you.',
+  shareIntro: 'A guest who <b>can read</b> reads the standards, the evidence and'
+    + ' the report. A guest who <b>can write</b> may add to all three and'
+    + ' generate. The name, the template and the sharing stay with you.',
   TEMPLATES, DEFAULT_TEMPLATE, templateById,
   tplLabel: (t) => t.label,
   shell,

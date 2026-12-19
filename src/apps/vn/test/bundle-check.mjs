@@ -48,6 +48,14 @@ try {
   const zipped = await browserZip.make(files);
   const asBytes = new Uint8Array(await zipped.arrayBuffer());
   ok(browserZip.isZip(asBytes), 'the browser zip writer produces something that says it is a zip');
+  const zv = new DataView(asBytes.buffer, asBytes.byteOffset, asBytes.byteLength);
+  const zTime = zv.getUint16(10, true);
+  const zDate = zv.getUint16(12, true);
+  const zYear = 1980 + (zDate >> 9);
+  const zMonth = (zDate >> 5) & 15;
+  const zDay = zDate & 31;
+  ok(zDate !== 0 && zMonth >= 1 && zMonth <= 12 && zDay >= 1 && zDay <= 31 && zYear >= 1980,
+    `vn-01 the zip entry carries a real date, not 1980-00-00 (${zYear}-${String(zMonth).padStart(2, '0')}-${String(zDay).padStart(2, '0')} ${zTime})`);
   const readBack = [];
   for await (const f of browserZip.entries(asBytes)) readBack.push(f);
   ok(readBack.length === files.length && readBack.every((f, i) => f.body === files[i].body),

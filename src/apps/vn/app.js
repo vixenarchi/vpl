@@ -223,7 +223,7 @@ function noteBadge(note) {
   const tone = noteTone(note);
   if (tone === 'public') return 'public';
   if (tone === 'readonly') return 'read only';
-  if (tone === 'shared') return note.user_id === myId() ? 'shared' : 'can edit';
+  if (tone === 'shared') return note.user_id === myId() ? 'shared' : 'can write';
   return null;
 }
 
@@ -472,7 +472,19 @@ async function doAuth(kind) {
 function setBusy(on) {
   for (const b of [el.btnLogin, el.btnRegister, el.btnGoogle]) b.disabled = on;
 }
-function gateMsg(text) { el.gateMsg.textContent = text || ''; }
+/* one status line, gone after a few seconds; a progress line ending in an
+ * ellipsis stays until the next line replaces it */
+function lineMsg(node, text, ms = 8000) {
+  const s = String(text ?? '');
+  node.textContent = s;
+  clearTimeout(node._vplMsg);
+  if (s && !/(?:…|\.\.\.)$/.test(s)) {
+    node._vplMsg = setTimeout(() => {
+      if (node.textContent === s) node.textContent = '';
+    }, ms);
+  }
+}
+function gateMsg(text) { lineMsg(el.gateMsg, text); }
 
 /* ── wiring ───────────────────────────────────────────────────────── */
 
@@ -2516,7 +2528,7 @@ function noteShares(noteId) {
   return S.shares.filter((g) => g.note_id === noteId && g.owner_id === myId());
 }
 
-function shareMsg(msg) { el.shareMsg.textContent = msg || ''; }
+function shareMsg(msg) { lineMsg(el.shareMsg, msg || ''); }
 
 /* The grant that gives me this note, if it is somebody else's. A note is
  * reached through the nearest grant on it or on an ancestor, which is exactly
@@ -2558,12 +2570,12 @@ function openShare() {
   el.share.showModal();
 }
 
-function leaveMsg(msg) { el.shareLeaveMsg.textContent = msg || ''; }
+function leaveMsg(msg) { lineMsg(el.shareLeaveMsg, msg || ''); }
 
 /* The recipient's half of the dialog: what was given, and the one thing that is
  * theirs to do with it. */
 function paintLeave(grant) {
-  el.shareLeaveRole.textContent = grant.role === 'edit' ? 'can edit access' : 'read-only access';
+  el.shareLeaveRole.textContent = grant.role === 'edit' ? 'can write' : 'can read';
   el.shareLeaveGo.disabled = false;
   el.shareLeaveGo.hidden = false;
 }
@@ -2628,7 +2640,7 @@ function paintShare() {
     const role = document.createElement('select');
     role.className = 'share-role';
     role.setAttribute('aria-label', 'permission for ' + g.email);
-    for (const [value, label] of [['view', 'can view'], ['edit', 'can edit']]) {
+    for (const [value, label] of [['view', 'can read'], ['edit', 'can write']]) {
       const o = document.createElement('option');
       o.value = value;
       o.textContent = label;
@@ -3395,7 +3407,7 @@ async function askAgent(instruction) {
 
 let agentAnswer = '';
 
-function agentMsg(text) { el.agentMsg.textContent = text || ''; }
+function agentMsg(text) { lineMsg(el.agentMsg, text || ''); }
 
 /* Does the bar still have room for a field you could read? If not, the pill
  * steps aside and a ✎ takes its place. This is measured, not guessed from a

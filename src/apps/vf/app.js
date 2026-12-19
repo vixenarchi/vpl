@@ -123,8 +123,18 @@ function toast(text) {
 function msg(sel, text, kind = '') {
   const node = typeof sel === 'string' ? $(sel) : sel;
   if (!node) return;
-  node.textContent = text || '';
+  const s = text || '';
+  node.textContent = s;
   node.dataset.kind = kind;
+  clearTimeout(node._vplMsg);
+  if (s && kind !== 'busy') {
+    node._vplMsg = setTimeout(() => {
+      if (node.textContent === s && (node.dataset.kind || '') === kind) {
+        node.textContent = '';
+        node.dataset.kind = '';
+      }
+    }, kind === 'bad' ? 12000 : 6000);
+  }
 }
 
 /* ── boot ─────────────────────────────────────────────────────────── */
@@ -417,11 +427,9 @@ async function leaveNode(n) {
       el.view.hidden = true;
       location.hash = '';
     }
-    el['dir-msg'].textContent = 'moved to your recycle bin — it stays theirs';
-    el['dir-msg'].dataset.state = 'ok';
+    msg(el['dir-msg'], 'moved to your recycle bin — it stays theirs', 'ok');
   } catch (err) {
-    el['dir-msg'].textContent = err.message || 'could not remove';
-    el['dir-msg'].dataset.state = 'bad';
+    msg(el['dir-msg'], err.message || 'could not remove', 'bad');
   }
 }
 
@@ -463,8 +471,7 @@ async function readFile(n) {
   if (!n?.file_path) return;
   if (!engine.hasKey()) {
     const why = 'a model key is needed to read a file — paste one here, save, then ask again';
-    el['dir-msg'].textContent = why;
-    el['dir-msg'].dataset.state = 'bad';
+    msg(el['dir-msg'], why, 'bad');
     SET?.open('model', why);
     return;
   }
@@ -472,10 +479,7 @@ async function readFile(n) {
   const ctl = new AbortController();
   READING = ctl;
 
-  const say = (t, state = 'busy') => {
-    el['dir-msg'].textContent = t;
-    el['dir-msg'].dataset.state = state;
-  };
+  const say = (t, state = 'busy') => msg(el['dir-msg'], t, state);
   say(`fetching ${n.title || n.file_name}…`);
 
   try {
@@ -832,7 +836,7 @@ async function openReader(code) {
     return;
   }
 
-  el['reader-role'].textContent = role === 'edit' ? 'download and add' : 'download only';
+  el['reader-role'].textContent = role === 'edit' ? 'can write' : 'read only';
 
   /* The code's own node is the root of what it covers. */
   const rootId = rows.find((r) => !rows.some((x) => x.id === r.parent_id))?.id;
@@ -967,7 +971,7 @@ function paintShare() {
     const li = document.createElement('li');
     li.className = 'share-person';
     li.innerHTML = `<span class="share-who">${esc(g.email)}</span>`
-      + `<span class="share-role-tag">${g.role === 'edit' ? 'can add and change' : 'can download'}</span>`
+      + `<span class="share-role-tag">${g.role === 'edit' ? 'can write' : 'can read'}</span>`
       + '<button class="share-drop" type="button" title="take it back">✕</button>';
     li.querySelector('.share-drop').addEventListener('click', async () => {
       try { await db.revokeShare(g.id); await refreshShares(); }
@@ -1047,7 +1051,7 @@ async function addPerson() {
     await db.grantTo(cur.id, email, role);
     el['share-email'].value = '';
     await refreshShares();
-    msg('#share-msg', role === 'edit' ? 'they can add and change' : 'they can download', 'ok');
+    msg('#share-msg', role === 'edit' ? 'they can write' : 'they can read', 'ok');
   } catch (err) {
     msg('#share-msg', plainAuthError(err), 'bad');
   }

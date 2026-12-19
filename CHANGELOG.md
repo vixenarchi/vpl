@@ -8,6 +8,37 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-19
+
+### Fixed
+
+- **G-04 — status lines and toasts expire.** Every status helper (`msg`/`say`
+  in the shell, settings, vn, vi, vr, vz, vp and vf) now clears a finished
+  line by itself: success after 6 s, an error after 12 s, a busy/progress line
+  only when replaced. vn's share/leave/agent/gate lines and the settings
+  dialog's `.set-msg` follow the same rule, and vf's `#toast` finally has the
+  styling the other apps had — before it was an unstyled div that stayed at
+  the bottom of the page.
+- **vn-01 — zip entries have a real date.** The writer stamped every entry with
+  zero/zero (1980-00-00 00:00); it now writes the current MS-DOS date/time, so
+  unzip and sync tools accept the export. `bundle-check` decodes the local
+  header and asserts a valid Y-M-D.
+- **vp-01 — one name per field.** The credits input was visible as “calls each”
+  but announced as “credits per code”; its `aria-label` is now “calls each”,
+  and `vp-check` reads it.
+- **G-02 — one role vocabulary.** Every share control says **can read** / **can
+  write** (vn, vf, vi, vr, vz, vd, vc, va and the shell), including the row
+  tags, confirmations and intro prose; vf's “can download / can add and
+  change” and vn's “can view / can edit” are gone. The tests follow the same
+  words.
+- **vr — a row typed on a new sheet is not lost.** Opening a document revealed
+  the sheet before its role and first rows arrived: Enter could run while
+  `S.role` was still null (`canWrite()` false, silent no-op) and the empty
+  first snapshot could overwrite a row just added. The owner role is now known
+  synchronously, the sheet is shown once role and rows are in, and `addRow` /
+  paste await the opening fetch. `vr-paste` holds the first `vr_reqs` snapshot
+  in flight for 3.5 s to reproduce the race and asserts the typed row survives.
+
 ## [0.4.1] - 2026-12-19
 
 ### Fixed

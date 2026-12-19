@@ -101,6 +101,8 @@ await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });
 ok(await until(async () => await pg.locator('#key-warn').isHidden()), 'with a key on the account the warning is gone');
 
 /* ── make two slips ──────────────────────────────────────────────── */
+ok((await pg.getAttribute('#mk-credits', 'aria-label')) === 'calls each',
+  'vp-01 the field is called the same thing by eye and by a screen reader');
 await pg.fill('#mk-count', '2');
 await pg.fill('#mk-credits', '5');
 await pg.fill('#mk-label', 'vp-check ' + STAMP);

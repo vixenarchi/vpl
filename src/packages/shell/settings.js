@@ -278,8 +278,18 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
   function say(text, state = '') {
     note = text;
     const el = $('.set-msg');
-    el.textContent = text;
+    const s = String(text ?? '');
+    el.textContent = s;
     el.dataset.state = state;
+    clearTimeout(el._vplMsg);
+    if (s && state !== 'busy') {
+      el._vplMsg = setTimeout(() => {
+        if (el.textContent === s && el.dataset.state === state) {
+          el.textContent = '';
+          el.dataset.state = '';
+        }
+      }, state === 'bad' ? 12000 : 6000);
+    }
   }
 
   function fillForm() {

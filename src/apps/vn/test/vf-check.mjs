@@ -145,6 +145,13 @@ ok(/\d+\s(items?)/.test(await pg.textContent('#dir-count') || ''),
 /* The size is the one column that has to be right, and 22 bytes is a size. */
 ok(/B|KB|MB/.test(await pg.textContent('#dir-items') || ''), 'a file shows its size');
 
+/* G-04: a toast has to be a moment (the vf toast element was unstyled and
+ * stayed as an ordinary line at the bottom), and a status line has to clear. */
+ok(await until(async () => await pg.locator('#toast').evaluate((el) => getComputedStyle(el).opacity === '0'), 6000),
+  'G-04 the upload toast disappears instead of sitting on the page');
+ok(await until(async () => ((await pg.textContent('#dir-msg')) || '') === '', 9000),
+  'G-04 the uploaded status line clears itself');
+
 /* ── 2. the bytes are really there ───────────────────────────────────── */
 const fetched = await pg.evaluate(async (stamp) => {
   const db = await import('/lib/db.js');
@@ -230,7 +237,7 @@ await ap.goto(LINK, { waitUntil: 'networkidle' });
 ok(await until(async () => (await ap.textContent('#reader-title') || '').includes(DIR), 20000),
   'a visitor with no account sees the shared folder');
 ok(!(await ap.locator('#app').isVisible()), 'the visitor gets the reader, not the app');
-ok((await ap.textContent('#reader-role') || '').toLowerCase().includes('download'),
+ok((await ap.textContent('#reader-role') || '').toLowerCase().includes('read'),
   'the reader says what a visitor may do');
 /* G-4: a read-only visitor must not be shown the owner's tools */
 ok((await ap.locator('#reader-items .del').count()) === 0
@@ -363,7 +370,7 @@ ok(await until(async () => {
   const t = (await pg.textContent('#share-list') || '').toLowerCase();
   return t.includes(GUEST.email.toLowerCase());
 }, 20000), 'the colleague is on the folder');
-ok((await pg.textContent('#share-msg') || '').toLowerCase().includes('add'),
+ok((await pg.textContent('#share-msg') || '').toLowerCase().includes('write'),
   'and the dialog says what they may do');
 await pg.click('#share-close');
 

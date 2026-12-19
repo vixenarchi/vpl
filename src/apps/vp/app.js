@@ -35,8 +35,18 @@ const S = { session: null, codes: [], keys: [], charges: [], slips: [] };
 
 /* ── small helpers ────────────────────────────────────────────────── */
 function msg(el, text, kind = '') {
-  el.textContent = text || '';
+  const s = text || '';
+  el.textContent = s;
   el.className = 'msg' + (kind ? ' ' + kind : '');
+  clearTimeout(el._vplMsg);
+  if (s && kind !== 'busy') {
+    el._vplMsg = setTimeout(() => {
+      if (el.textContent === s) {
+        el.textContent = '';
+        el.className = 'msg';
+      }
+    }, kind === 'bad' ? 12000 : 6000);
+  }
 }
 
 function toast(text) {

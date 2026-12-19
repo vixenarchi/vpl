@@ -321,7 +321,7 @@ await logIn(ep, editor);
 await ep.waitForTimeout(1500);
 
 const editorBadge = await row(ep, 'Project management').textContent().catch(() => '');
-check('an edit grant is marked as such', /can edit/i.test(editorBadge), editorBadge.trim());
+check('an edit grant is marked as such', /can write/i.test(editorBadge), editorBadge.trim());
 
 await row(ep, 'Kanban').click();
 await ep.waitForFunction(() => document.getElementById('title').value === 'Kanban', { timeout: 10000 });

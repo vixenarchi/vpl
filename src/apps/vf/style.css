@@ -961,6 +961,16 @@ kbd {
 .dir-msg[data-kind='bad'] { color: var(--bad, #b3392a); }
 .dir-msg[data-kind='ok'] { color: var(--ink-2); }
 
+/* a toast is a moment: without this rule it was an ordinary div appended to the
+ * page, so its text stayed at the bottom forever */
+#toast {
+  position: fixed; left: 50%; bottom: 1.2rem; transform: translate(-50%, 0.5rem);
+  background: var(--ink); color: var(--paper); font-size: 0.8rem;
+  padding: 0.4rem 0.75rem; border-radius: 4px; opacity: 0; pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s; z-index: 60; max-width: calc(100vw - 2rem);
+}
+#toast.on { opacity: 1; transform: translateX(-50%); }
+
 .dir-items {
   list-style: none; margin: 0.6rem 0 0; padding: 0;
   display: flex; flex-direction: column; gap: 1px;

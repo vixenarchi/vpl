@@ -124,6 +124,8 @@ await pg.click('#paste-do');
 ok(await until(async () => /added/.test(await pg.textContent('#toast')), 'twenty keys at once, by paste'), 'a paste adds twenty keys');
 ok(await until(async () => (await pg.textContent('#proj-meta')).includes('23 keys')), 'twenty-three keys in all');
 ok(await until(async () => (await pg.locator('#pairs .pair').count()) === 20), 'twenty rows to a page');
+ok(await until(async () => (await pg.textContent('#add-msg')) === '', 9000),
+  'G-04 the old added line clears itself instead of staying for minutes');
 ok((await pg.textContent('#pager')).includes('page 1 / 2'), 'the pager says where we are');
 await pg.click('#pager button[data-pg="1"]');
 await pg.waitForTimeout(300);

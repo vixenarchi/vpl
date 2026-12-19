@@ -122,6 +122,16 @@ function crc32(bytes) {
 const u16 = (n) => { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, n, true); return b; };
 const u32 = (n) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; };
 
+/* A zip header carries an MS-DOS date and time, not an epoch: 2-second time
+ * units and a date starting at 1980. Writing zeros left every entry at
+ * 1980-00-00 00:00 — an invalid date that unzip and sync tools refuse. */
+function dosParts(d = new Date()) {
+  const year = Math.max(1980, Math.min(2107, d.getFullYear()));
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  return [time, date];
+}
+
 async function deflate(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -132,6 +142,7 @@ export async function make(files, { onEach } = {}) {
   const parts = [];
   const central = [];
   let offset = 0;
+  const [whenTime, whenDate] = dosParts();
 
   for (const file of files) {
     const nameBytes = enc.encode(file.path);
@@ -140,14 +151,14 @@ export async function make(files, { onEach } = {}) {
     const packed = await deflate(data);
 
     const local = [
-      u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(0), u16(0),
+      u32(0x04034b50), u16(20), u16(0x0800), u16(8), u16(whenTime), u16(whenDate),
       u32(crc), u32(packed.length), u32(data.length), u16(nameBytes.length), u16(0),
       nameBytes,
     ];
     for (const part of local) parts.push(part);
 
     central.push([
-      u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(8), u16(0), u16(0),
+      u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(8), u16(whenTime), u16(whenDate),
       u32(crc), u32(packed.length), u32(data.length),
       u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset),
       nameBytes,

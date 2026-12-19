@@ -61,9 +61,19 @@ async function guard() {
   return false;
 }
 function say(el, text, state) {
-  el.textContent = text || '';
+  const s = text || '';
+  el.textContent = s;
   if (state) el.dataset.state = state;
   else delete el.dataset.state;
+  clearTimeout(el._vplMsg);
+  if (s && state !== 'busy') {
+    el._vplMsg = setTimeout(() => {
+      if (el.textContent === s && (el.dataset.state || '') === (state || '')) {
+        el.textContent = '';
+        delete el.dataset.state;
+      }
+    }, state === 'bad' ? 12000 : 6000);
+  }
 }
 
 function saveTheme(t) {
@@ -1279,7 +1289,7 @@ async function paintShares() {
     const li = document.createElement('li');
     const who = r.code ? 'anyone with the link' : r.email;
     li.innerHTML = `<span class="who">${esc(who)}</span>
-      <span class="role">${r.code ? 'read' : r.role}</span>
+      <span class="role">${r.code || r.role !== 'edit' ? 'can read' : 'can write'}</span>
       <button class="ghost" type="button">revoke</button>`;
     li.querySelector('button').onclick = async () => {
       await db.revokeShare(r.id);

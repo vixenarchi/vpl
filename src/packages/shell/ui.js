@@ -25,8 +25,20 @@ export function toast(text) {
 export function msg(el, text, state = '') {
   const node = typeof el === 'string' ? $(el) : el;
   if (!node) return;
-  node.textContent = text;
+  const s = String(text ?? '');
+  node.textContent = s;
   if (state) node.dataset.state = state; else delete node.dataset.state;
+  /* a finished line is a moment, not a headline: success fades in a few
+   * seconds, an error lingers longer, and a busy line stays until replaced */
+  clearTimeout(node._vplMsg);
+  if (s && state !== 'busy') {
+    node._vplMsg = setTimeout(() => {
+      if (node.textContent === s && (node.dataset.state || '') === state) {
+        node.textContent = '';
+        delete node.dataset.state;
+      }
+    }, state === 'bad' ? 12000 : 6000);
+  }
 }
 
 export function applyTheme() {
@@ -180,9 +192,9 @@ export function wireAi({ db, settings, engine, ai, onSaved, onAdopted = onSaved 
  * The markup is the shell's too — the desk apps carried the same thirty lines.
  * What is the app's is the noun in the heading ("job", "check") and, where the
  * rules differ, the sentence that says what a reader and a writer may do. */
-const SHARE_INTRO = 'A guest who is <b>view</b> reads the inputs and outputs.'
-  + ' <b>edit</b> may add inputs, write outputs and generate. The name, the'
-  + ' template and the sharing stay with you.';
+const SHARE_INTRO = 'A guest who <b>can read</b> reads the inputs and outputs.'
+  + ' A guest who <b>can write</b> may add inputs, write outputs and generate.'
+  + ' The name, the template and the sharing stay with you.';
 
 export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
   if (!$('#share-dialog')) {

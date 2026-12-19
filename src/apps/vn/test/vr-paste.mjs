@@ -12,6 +12,14 @@ import { OWNER, GUEST } from './_account.mjs';
 const B = process.env.VR_URL || 'http://127.0.0.1:8101';
 let pass = 0, fail = 0;
 const ok = (cond, what) => { cond ? pass++ : fail++; console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${what}`); };
+const until = async (fn, ms = 8000, step = 120) => {
+  const t0 = Date.now();
+  for (;;) {
+    try { const v = await fn(); if (v) return v; } catch {}
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, step));
+  }
+};
 
 const br = await chromium.launch();
 const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
@@ -26,15 +34,28 @@ await pg.fill('#pass', OWNER.pass);
 await pg.click('#btn-login');
 await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(1200);
+
+/* The first snapshot of an empty sheet is held in flight: if the project opens
+ * before its rows arrive, typing a row and pressing Enter must not be erased
+ * when the empty snapshot lands. */
+await pg.route('**/rest/v1/vr_reqs?*', async (route) => {
+  if (route.request().method() !== 'GET') return route.continue();
+  const resp = await route.fetch();
+  await new Promise((r) => setTimeout(r, 3500));
+  await route.fulfill({ response: resp });
+});
 await pg.click('#btn-new');
-await pg.waitForTimeout(1200);
+await pg.waitForSelector('#req-add', { state: 'visible' });
+await pg.unroute('**/rest/v1/vr_reqs?*');
 await pg.fill('#proj-title', 'vr-paste test');
-await pg.waitForTimeout(900);
+await pg.waitForTimeout(300);
 
 // one row first, so the pasted names must not start at 001 again
 await pg.fill('#req-add', 'The sheet shall keep a name it was given.');
 await pg.press('#req-add', 'Enter');
-await pg.waitForTimeout(900);
+ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 1, 8000),
+  'a row typed on a new sheet is still there after the first load lands');
+await pg.waitForTimeout(600);
 
 await pg.click('#btn-paste');
 await pg.waitForTimeout(300);
