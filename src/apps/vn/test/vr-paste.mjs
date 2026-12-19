@@ -38,15 +38,20 @@ await pg.waitForTimeout(1200);
 /* The first snapshot of an empty sheet is held in flight: if the project opens
  * before its rows arrive, typing a row and pressing Enter must not be erased
  * when the empty snapshot lands. */
+let releaseHeld;
+const held = new Promise((resolve) => { releaseHeld = resolve; });
 await pg.route('**/rest/v1/vr_reqs?*', async (route) => {
   if (route.request().method() !== 'GET') return route.continue();
-  const resp = await route.fetch();
-  await new Promise((r) => setTimeout(r, 3500));
-  await route.fulfill({ response: resp });
+  try {
+    const resp = await route.fetch();
+    await new Promise((r) => setTimeout(r, 3500));
+    await route.fulfill({ response: resp });
+  } finally {
+    releaseHeld();
+  }
 });
 await pg.click('#btn-new');
 await pg.waitForSelector('#req-add', { state: 'visible' });
-await pg.unroute('**/rest/v1/vr_reqs?*');
 await pg.fill('#proj-title', 'vr-paste test');
 await pg.waitForTimeout(300);
 
@@ -55,6 +60,8 @@ await pg.fill('#req-add', 'The sheet shall keep a name it was given.');
 await pg.press('#req-add', 'Enter');
 ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 1, 8000),
   'a row typed on a new sheet is still there after the first load lands');
+await held;
+await pg.unroute('**/rest/v1/vr_reqs?*');
 await pg.waitForTimeout(600);
 
 await pg.click('#btn-paste');

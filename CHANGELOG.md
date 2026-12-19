@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-19
+
+### Fixed
+
+- **vr-paste's delayed-snapshot test waits for its own route.** The 0.5.0 test
+  called `unroute()` while the 3.5 s `route.fulfill()` was still in flight; the
+  next run could throw `Route is already handled!` after every check had
+  passed, and the gate counted the group as failed even when all 12 assertions
+  were green. The test now releases the route promise only after the handler
+  finishes and unroutes afterwards; three consecutive local runs pass 12/12.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added
