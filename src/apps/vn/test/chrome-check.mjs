@@ -144,6 +144,26 @@ const place = await pg.evaluate(() => {
 ok(place.bottom <= 2, 'it sits on the bottom edge (' + place.bottom + 'px gap)');
 ok(place.width >= place.vw - 4, 'and spans the whole width');
 
+/* ── the app switcher lives in the dock ─────────────────────────── */
+const swBtn = pg.locator('#dock .dock-switch');
+ok(await swBtn.isVisible(), 'the dock has an app switcher');
+await swBtn.click();
+const swPanel = pg.locator('#dock .app-switch');
+ok(await until(async () => await swPanel.isVisible(), 3000), 'it opens the list of apps');
+ok((await pg.locator('#dock .app-switch-item').count()) === 9, 'it lists all nine apps');
+ok((await pg.locator(`#dock .app-switch-item[data-app="${NAME}"]`).getAttribute('aria-current')) === 'page',
+  'and marks the current app');
+const swHref = await pg.locator('#dock .app-switch-item[data-app="vp"]').getAttribute('href');
+ok(/^https?:\/\//.test(swHref || ''), 'each app is a link to its own address', swHref || '');
+await pg.fill('#dock .app-switch-input', 'vp');
+ok(await until(async () => (await pg.locator('#dock .app-switch-item:visible').count()) === 1, 2000),
+  'typing two letters narrows to one app');
+await pg.keyboard.press('Escape');
+ok(await until(async () => !(await swPanel.isVisible()), 2000), 'Escape closes the switcher');
+await pg.keyboard.press('Control+Shift+K');
+ok(await until(async () => await swPanel.isVisible(), 2000), 'Ctrl+Shift+K opens it from anywhere');
+await pg.keyboard.press('Escape');
+
 /* A dock question is about what is on screen, so there has to be something on
  * the screen — and an app's own idea of "on screen" is what the dock sends (vd
  * sends the job's brief and the document on the desk, not the chrome around

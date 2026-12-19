@@ -8,6 +8,20 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+### Added
+
+- **G-01 app switcher in the dock.** Every app now carries an **apps** button
+  in the dock line: it opens the list of all nine apps, marks the current one,
+  narrows as you type two letters, and follows the first match on Enter.
+  `Ctrl/Cmd+Shift+K` opens it from anywhere (plain Ctrl+K stays the app's own
+  filter where an app has one). Links point at local dev ports on localhost and
+  at `<app>.terg.hr` in production. This is the navigation half of G-01 only —
+  SSO across origins is not touched yet. `chrome-check` verifies the button,
+  the nine entries, the current mark, filtering, Escape and the shortcut on
+  every app.
+
 ## [0.5.3] - 2026-12-19
 
 ### Fixed

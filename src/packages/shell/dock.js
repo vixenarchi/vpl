@@ -29,6 +29,38 @@ const PROXY = ((typeof window !== 'undefined' && window.__VPL_CONFIG__) || {}).p
 const LIMIT = 12000;
 const KEEP = 4;              // two exchanges of history, so "shorter still" works
 
+/* The suite's nine doors, in one place: the app switcher in the dock reads
+ * this list. Local ports are the dev servers from test-chrome.sh; everywhere
+ * else the public names answer. */
+const SUITE_APPS = [
+  { id: 'vn', name: 'notes' },
+  { id: 'vi', name: 'ideas' },
+  { id: 'vr', name: 'requirements' },
+  { id: 'vz', name: 'dictionary' },
+  { id: 'vd', name: 'documents' },
+  { id: 'vc', name: 'compliance' },
+  { id: 'vp', name: 'keys & codes' },
+  { id: 'va', name: 'architecture' },
+  { id: 'vf', name: 'files' },
+];
+const LOCAL_PORTS = { vn: 8102, vi: 8100, vr: 8101, vz: 8103, vd: 8104, vc: 8105, vp: 8106, va: 8107, vf: 8109 };
+function appUrl(id) {
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  if (host === '127.0.0.1' || host === 'localhost') {
+    return `${location.protocol}//${host}:${LOCAL_PORTS[id] || ''}/`;
+  }
+  return `https://${id}.terg.hr/`;
+}
+function currentApp(app) {
+  if (app && SUITE_APPS.some((a) => a.id === app)) return app;
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  if (host === '127.0.0.1' || host === 'localhost') {
+    const port = Number(location.port);
+    return Object.keys(LOCAL_PORTS).find((k) => LOCAL_PORTS[k] === port) || '';
+  }
+  return String(host).split('.')[0] || '';
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -132,6 +164,8 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   el.className = 'dock';
   el.innerHTML = `
     <div class="dock-line">
+      <button type="button" class="dock-switch" data-a="switch" aria-haspopup="true" aria-expanded="false"
+              title="switch app (Ctrl+Shift+K)" aria-label="switch app">apps</button>
       <button type="button" class="dock-badge" data-a="toggle" aria-expanded="false"
               title="ask about what is on screen">✎</button>
       <form class="dock-form" autocomplete="off">
@@ -144,6 +178,12 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     <div class="dock-log" hidden>
       <div class="dock-thread" aria-live="polite"></div>
       <p class="dock-msg"></p>
+    </div>
+    <div class="app-switch" hidden role="dialog" aria-label="switch app">
+      <input class="app-switch-input" type="search" placeholder="type to find an app…"
+             aria-label="find an app" autocomplete="off" spellcheck="false">
+      <ul class="app-switch-list" role="list"></ul>
+      <p class="app-switch-hint">Ctrl+Shift+K · the current app is marked</p>
     </div>`;
   /* The dock lives inside the app, under the work area, so the page gives it
    * room instead of hiding behind it: every app is a column — bar, work, dock.
@@ -161,6 +201,75 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   const toggle = el.querySelector('[data-a=toggle]');
   let busy = false;
   const history = [];
+
+  /* ── the app switcher ─────────────────────────────────────────────
+   * One list of the nine apps, opened from the dock. The current app is
+   * marked; typing two letters narrows the list and Enter follows the first
+   * match. Ctrl/Cmd+Shift+K opens it without touching the apps that use plain
+   * Ctrl+K for their own filter. */
+  const swBtn = el.querySelector('.dock-switch');
+  const swPanel = el.querySelector('.app-switch');
+  const swInput = el.querySelector('.app-switch-input');
+  const swList = el.querySelector('.app-switch-list');
+  const here = currentApp(app);
+  function paintSwitch(query = '') {
+    const q = query.trim().toLowerCase();
+    swList.replaceChildren();
+    for (const a of SUITE_APPS) {
+      const hay = `${a.id} ${a.name}`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'app-switch-item' + (a.id === here ? ' on' : '');
+      link.dataset.app = a.id;
+      link.href = appUrl(a.id);
+      if (a.id === here) link.setAttribute('aria-current', 'page');
+      link.innerHTML = `<span class="app-mark">${esc(a.id)}</span>`
+        + `<span class="app-name">${esc(a.name)}</span>`
+        + (a.id === here ? '<span class="app-here">current</span>' : '');
+      li.append(link);
+      swList.append(li);
+    }
+    if (!swList.children.length) {
+      const li = document.createElement('li');
+      li.className = 'app-switch-empty';
+      li.textContent = 'no app matches that';
+      swList.append(li);
+    }
+  }
+  function openSwitch() {
+    paintSwitch(swInput.value);
+    swPanel.hidden = false;
+    swBtn.setAttribute('aria-expanded', 'true');
+    swInput.focus();
+    swInput.select();
+  }
+  function closeSwitch() {
+    swPanel.hidden = true;
+    swBtn.setAttribute('aria-expanded', 'false');
+  }
+  swBtn.addEventListener('click', () => (swPanel.hidden ? openSwitch() : closeSwitch()));
+  swInput.addEventListener('input', () => paintSwitch(swInput.value));
+  swInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeSwitch(); swBtn.focus(); return; }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = swList.querySelector('.app-switch-item');
+      if (first && first.dataset.app !== here) location.href = first.href;
+      else if (first) closeSwitch();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!swPanel.hidden && !el.contains(e.target)) closeSwitch();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      if (swPanel.hidden) openSwitch(); else { swInput.focus(); swInput.select(); }
+      return;
+    }
+    if (e.key === 'Escape' && !swPanel.hidden) closeSwitch();
+  });
 
   const say = (text, state = '') => {
     msgEl.textContent = text || '';
