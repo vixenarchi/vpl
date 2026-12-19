@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
+### Fixed
+
+- **vr pasted themes stay visible**: a row imported from a spreadsheet carries a
+  theme word that may not exist in the theme tree; the new theme select now
+  keeps that word as its selected placeholder instead of hiding it behind “—
+  no theme —”. `vr-paste` reads the selected option and covers the legacy word.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

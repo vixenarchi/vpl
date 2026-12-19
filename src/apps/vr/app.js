@@ -577,8 +577,17 @@ function themeSelect(r, locked, id = `d-${r.id}-theme`) {
     const subs = kids(t.id).map((k) => `<option value="${k.id}" ${r.theme_id === k.id ? 'selected' : ''}>${esc(t.name)} / ${esc(k.name)}</option>`).join('');
     return own + subs;
   }).join('');
+  /* a row imported from a spreadsheet carries a theme word that may not be a
+   * theme row yet; keep it visible (and selected) instead of letting the select
+   * silently show “— no theme —” over it. Changing to a real theme or to no
+   * theme is the ordinary change event; leaving the placeholder alone changes
+   * nothing. */
+  const known = r.theme_id && S.themes.some((t) => t.id === r.theme_id);
+  const legacy = !known && r.theme
+    ? `<option value="__word" selected>${esc(r.theme)}</option>`
+    : '';
   return `<select id="${esc(id)}" data-field="theme_id" aria-label="theme" ${locked ? 'disabled' : ''}>
-    <option value="">— no theme —</option>${opts}
+    ${legacy}<option value="">— no theme —</option>${opts}
   </select>`;
 }
 
@@ -1789,7 +1798,7 @@ function wireChrome() {
     if (fin) return takeFile(fin);
     const themeSel = e.target.closest('select[data-field="theme_id"]');
     if (themeSel) {
-      if (!canWrite()) return;
+      if (!canWrite() || themeSel.value === '__word') return;
       const tr = themeSel.closest('tr');
       const rowId = tr?.classList.contains('detail')
         ? tr.previousElementSibling?.dataset.id

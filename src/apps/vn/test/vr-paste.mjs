@@ -64,7 +64,8 @@ ok(refs.join(',') === 'VR-001,VR-002,VR-003,VR-004,VR-005', 'names continue inst
 const rows = await pg.locator('#rows tr[data-id]').evaluateAll((trs) => trs.map((tr) => ({
   text: tr.textContent.replace(/\s+/g, ' ').trim(),
   strength: tr.querySelector('.c-strength .chip-value').textContent.replace(/\s+/g, ''),
-  theme: tr.querySelector('.c-theme').textContent.trim(),
+  theme: (tr.querySelector('.c-theme select')?.selectedOptions[0]?.textContent
+    || tr.querySelector('.c-theme').textContent).trim(),
 })));
 ok(rows[1].text.includes('two winters') && rows[1].strength === '■must', 'the bare sentence becomes a must');
 ok(rows[2].strength === '■must' && rows[2].theme === 'the visit', 'a short cell becomes the theme, the sentence stays the sentence');
