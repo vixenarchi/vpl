@@ -687,8 +687,8 @@ $('#art-save').onclick = async () => {
       else S.artifacts.push(row);
     }
     $('#art-dialog').close();
-    renderArtifacts();
-    paintSpec();
+    msg('#art-dlg-msg', '');
+    try { renderArtifacts(); paintSpec(); } catch (e) { console.error(e); }
   } catch (err) {
     const raw = err?.message || String(err);
     msg('#art-dlg-msg', /row-level security|permission denied/i.test(raw)

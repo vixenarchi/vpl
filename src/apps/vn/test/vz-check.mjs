@@ -51,6 +51,8 @@ await pg.waitForTimeout(1200);
 await pg.fill('#proj-title', 'vz-check ' + STAMP);
 await pg.locator('#proj-title').blur();
 await pg.waitForTimeout(700);
+ok(await until(async () => ((await pg.textContent('#proj-list')) || '').includes('vz-check ' + STAMP), 8000),
+  'VZ-TITLE-01 the typed title is kept in the rail');
 
 for (const [k, v] of [['db.host', 'db2.dev.local'], ['db.user', 'db2admin'], ['system.throttling', '30']]) {
   await pg.fill('#add-key', k);

@@ -25,7 +25,7 @@ if (section) {
     <label for="email">e-mail or username</label>
     <input id="email" type="text" autocomplete="username" spellcheck="false"
            autocapitalize="none" autocorrect="off"
-           placeholder="you@example.com or username">
+           placeholder="e-mail or username — you@example.com">
     <label for="pass">password</label>
     <input id="pass" type="password" autocomplete="current-password">
     <p id="gate-msg" class="gate-msg" aria-live="polite"></p>

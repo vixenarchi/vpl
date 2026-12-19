@@ -473,7 +473,7 @@ function renderMeta() {
   if (p.published) bits.push('<b>published</b>');
   if (S.guest) bits.push('a copy, read only');
   $('#proj-meta').innerHTML = bits.join(' · ');
-  $('#proj-title').value = p.title || '';
+  if (document.activeElement !== $('#proj-title')) $('#proj-title').value = p.title || '';
 }
 
 function sorted() {
@@ -1018,15 +1018,28 @@ $('#btn-empty').onclick = async () => {
 };
 
 /* ── the project's name ───────────────────────────────────────────── */
-$('#proj-title').addEventListener('change', async () => {
-  if (S.role !== 'owner' || S.guest) return;
+/* Typing saves quietly; leaving the field flushes at once. The rail and the
+ * project row must both carry the new title, and a repaint must not write the
+ * old one back over the person's cursor. */
+let titleTimer = 0;
+async function saveTitle() {
+  clearTimeout(titleTimer);
+  if (S.role !== 'owner' || S.guest || !S.project) return;
   const title = $('#proj-title').value.trim() || 'untitled';
+  if (title === S.project.title) return;
   try {
     const p = await db.updateProject(S.project.id, { title });
     Object.assign(S.project, p);
+    const row = S.projects.find((x) => x.id === S.project.id);
+    if (row) row.title = p.title;
     renderRail();
   } catch (err) { toast(err.message || 'could not rename'); }
+}
+$('#proj-title').addEventListener('input', () => {
+  clearTimeout(titleTimer);
+  titleTimer = setTimeout(saveTitle, 450);
 });
+$('#proj-title').addEventListener('change', () => { void saveTitle(); });
 
 /* ── reading somebody else's project ──────────────────────────────── */
 async function openGuest(code, kind) {

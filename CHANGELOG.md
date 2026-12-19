@@ -8,6 +8,23 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-19
+
+### Fixed
+
+- **VZ-TITLE-01** — a dictionary title now saves while typing and on leaving the
+  field, updates the rail row and the project object, and a repaint never
+  overwrites the title being typed. `vz-check` asserts the title is in the rail.
+- **VC-SAVING-01** — `keep it` on a proof closes the dialog and clears the
+  saving line even if a later repaint fails; the saved row still returns to the
+  check.
+- **VA-GUEST-01** — a guest on a share link sees no owner wording, the title
+  field is read-only, and the meta line no longer leaks the owner's model/key
+  status; the guest banner is the one place that says what a reader may do.
+- **VP-LABEL-01** — visible labels, aria-labels and placeholders agree
+  (`codes`, `calls each`, `until`, `label`; gate placeholder repeats “e-mail or
+  username”).
+
 ## [0.6.4] - 2026-12-19
 
 ### Added

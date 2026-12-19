@@ -522,11 +522,14 @@ export function deskScreen({
     if (hooks.meta) $('#proj-meta').textContent = hooks.meta(tpl);
     else {
       const words = S.artifacts.reduce((n, a) => n + shell.engine.countWords(a.text), 0);
+      const modelBit = S.role === 'owner'
+        ? (shell.engine.hasKey() ? shell.engine.modelName() : 'no model key yet')
+        : '';
       $('#proj-meta').textContent = [
         `${S.artifacts.length} input${S.artifacts.length === 1 ? '' : 's'}`,
         words ? `${words.toLocaleString()} words to read` : 'nothing to read yet',
-        shell.engine.hasKey() ? shell.engine.modelName() : 'no model key yet',
-      ].join(' · ');
+        modelBit,
+      ].filter(Boolean).join(' · ');
     }
 
     if (hooks.beforePiles) hooks.beforePiles(tpl);

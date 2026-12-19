@@ -190,8 +190,12 @@ function afterSpecPaint() {
   const runs = S.role === 'owner';
   $('#btn-first-generate').hidden = !runs;
   $('#btn-generate').hidden = !runs;
-  if (!runs && S.project) msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', '');
-  else if (runs) msg('#gen-msg', '', '');
+  const title = $('#proj-title');
+  if (title) { title.readOnly = !runs; title.classList.toggle('ro', !runs); }
+  if (!runs && S.project) {
+    if (S.guest) msg('#gen-msg', '', '');
+    else msg('#gen-msg', 'the owner starts a job here — you can edit the pile and the answer', '');
+  } else if (runs) msg('#gen-msg', '', '');
 }
 
 function denyGenerate() {
