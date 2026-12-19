@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-19
+
+### Fixed
+
+- **VN-TITLE-01 — a refresh during the title save debounce keeps the new
+  title.** `loadNotes` preserved the typed title only while `S.dirty` was true;
+  if the save finished before the in-flight server snapshot came back, the
+  snapshot's old title won. The open note's title is now the local truth for
+  its row whenever the same note is on screen, so a fast refresh cannot put the
+  old server title back into the tree or the field. `refresh-check` passes
+  19/19 three consecutive times.
+
 ## [0.5.2] - 2026-12-19
 
 ### Fixed

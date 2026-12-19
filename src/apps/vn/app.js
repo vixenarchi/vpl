@@ -908,9 +908,10 @@ async function loadNotes() {
     S.byId = new Map(all.map((n) => {
       const had = before?.get(n.id);
       if (had && S.fetched.has(n.id) && typeof had.body === 'string') {
-        /* keep a title being typed over a server snapshot that was asked for
-         * before the save landed */
-        const title = S.current?.id === n.id && S.dirty ? S.current.title : n.title;
+        /* the open note's title is the local truth while it is on screen:
+         * a server snapshot asked for before the save landed must not overwrite
+         * a title being typed (or just saved) */
+        const title = S.current?.id === n.id ? S.current.title : n.title;
         return [n.id, { ...n, title, body: had.body }];
       }
       return [n.id, n];
