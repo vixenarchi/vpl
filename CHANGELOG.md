@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-19
+
+### Fixed
+
+- **va-check waits for the new job to take the desk.** With old untitled jobs
+  left in the test account, the test matched an old job's title before
+  `openJob` finished, typed the name into the old job, and every later check
+  asked about an untitled job. It now waits for the new job's focus on
+  `#proj-title` before naming it.
+
 ## [0.6.5] - 2026-12-19
 
 ### Fixed

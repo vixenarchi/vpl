@@ -119,7 +119,10 @@ else await pg.click('#btn-new');
  * in the same breath as the click's, and counting the difference turns that
  * into a failure about the number rather than about the job. */
 ok(await until(async () => (await pg.locator('#proj-list .proj-row').count()) >= railBefore + 1
-  && (await pg.inputValue('#proj-title')) === 'untitled job', 20000),
+  && (await pg.inputValue('#proj-title')) === 'untitled job'
+  /* the rail row appears before openJob finishes; its focus on #proj-title is
+   * the signal that the new job replaced the old one on the desk */
+  && (await pg.evaluate(() => document.activeElement?.id === 'proj-title')), 25000),
   'a new job opens, and it is the new one');
 await pg.fill('#proj-title', 'va-check ' + STAMP);
 /* The title saves itself on a debounce. A fixed pause is not the round trip:
