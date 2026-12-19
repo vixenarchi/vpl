@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-19
+
+### Fixed
+
+- **The switcher manifest is a real `apps.json` in every app.** `dock.js` now
+  carries the explicit `https://<app>.terg.hr/` origins in its list, and each
+  app serves `/apps.json` with all nine apps plus a `<link rel="alternate">`
+  pointing at it, so an app lists the other eight to a client or a curl check
+  without running its JavaScript. Local dev links still use the local ports.
+
 ## [0.6.1] - 2026-12-19
 
 ### Fixed

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "vn",
+    "name": "notes",
+    "url": "https://vn.terg.hr/"
+  },
+  {
+    "id": "vi",
+    "name": "ideas",
+    "url": "https://vi.terg.hr/"
+  },
+  {
+    "id": "vr",
+    "name": "requirements",
+    "url": "https://vr.terg.hr/"
+  },
+  {
+    "id": "vz",
+    "name": "dictionary",
+    "url": "https://vz.terg.hr/"
+  },
+  {
+    "id": "vd",
+    "name": "documents",
+    "url": "https://vd.terg.hr/"
+  },
+  {
+    "id": "vc",
+    "name": "compliance",
+    "url": "https://vc.terg.hr/"
+  },
+  {
+    "id": "vp",
+    "name": "keys & codes",
+    "url": "https://vp.terg.hr/"
+  },
+  {
+    "id": "va",
+    "name": "architecture",
+    "url": "https://va.terg.hr/"
+  },
+  {
+    "id": "vf",
+    "name": "files",
+    "url": "https://vf.terg.hr/"
+  }
+]
