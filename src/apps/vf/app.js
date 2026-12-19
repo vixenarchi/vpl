@@ -44,6 +44,7 @@ const el = Object.fromEntries([
   'share', 'share-x', 'share-for', 'share-public', 'share-link-row', 'share-link',
   'share-copy', 'share-renew', 'share-add', 'share-email', 'share-people',
   'share-role', 'share-who-hint', 'share-list', 'share-msg', 'share-copy-msg',
+  'share-make', 'share-off',
   'share-cancel', 'share-close',
   'purge', 'purge-x', 'purge-title', 'purge-text', 'purge-cancel', 'purge-go',
   'help', 'help-close',
@@ -935,7 +936,8 @@ el['btn-share'].addEventListener('click', () => openShare());
 el['share-x'].addEventListener('click', () => el.share.close());
 el['share-cancel'].addEventListener('click', () => el.share.close());
 el['share-close'].addEventListener('click', () => el.share.close());
-el['share-public'].addEventListener('change', () => toggleLink());
+el['share-make'].addEventListener('click', () => makeLink());
+el['share-off'].addEventListener('click', () => dropLink());
 el['share-copy'].addEventListener('click', () => copyLink());
 el['share-renew'].addEventListener('click', () => renewLink());
 el['share-add'].addEventListener('submit', (e) => { e.preventDefault(); void addPerson(); });
@@ -961,9 +963,11 @@ function paintShare() {
   const mine = S.shares.filter((s) => s.node_id === cur.id);
 
   const link = mine.find((s) => s.code);
-  el['share-public'].checked = !!link;
-  el['share-link-row'].hidden = !link;
-  if (link) el['share-link'].value = `${location.origin}/?s=${link.code}`;
+  el['share-link'].value = link ? `${location.origin}/?s=${link.code}` : '';
+  el['share-make'].hidden = !!link;
+  el['share-copy'].disabled = !link;
+  el['share-renew'].hidden = !link;
+  el['share-off'].hidden = !link;
 
   const people = mine.filter((s) => s.email);
   el['share-list'].innerHTML = '';
@@ -995,18 +999,29 @@ async function refreshShares() {
   paintList();
 }
 
-async function toggleLink() {
+async function makeLink() {
+  const cur = S.shareNode;
+  if (!cur || S.shares.some((s) => s.node_id === cur.id && s.code)) return;
+  el['share-make'].disabled = true;
+  try {
+    await db.makeLink(cur.id);
+    await refreshShares();
+    msg('#share-msg', 'the link is live — anyone who has it can download', 'ok');
+  } catch (err) {
+    msg('#share-msg', plainAuthError(err), 'bad');
+  } finally {
+    el['share-make'].disabled = false;
+  }
+}
+
+async function dropLink() {
   const cur = S.shareNode;
   if (!cur) return;
   try {
-    if (el['share-public'].checked) await db.makeLink(cur.id);
-    else await db.dropLink(cur.id);
+    await db.dropLink(cur.id);
     await refreshShares();
-    msg('#share-msg', el['share-public'].checked
-      ? 'the link is live — anyone who has it can download'
-      : 'the link is off', 'ok');
+    msg('#share-msg', 'the link is off', 'ok');
   } catch (err) {
-    el['share-public'].checked = !el['share-public'].checked;
     msg('#share-msg', plainAuthError(err), 'bad');
   }
 }
@@ -1154,6 +1169,7 @@ async function doAuth(kind) {
       return;
     }
     S.me = s.user;
+    msg('#gate-msg', '');
     el.gate.hidden = true;
     el.app.hidden = false;
     await enterApp();

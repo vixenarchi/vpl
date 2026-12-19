@@ -101,8 +101,9 @@ const el = {
   btnImport: $('btn-import'), importFile: $('import-file'), btnExport: $('btn-export'),
 
   share: $('share'), shareFor: $('share-for'), shareClose: $('share-close'),
-  sharePublic: $('share-public'), shareLinkRow: $('share-link-row'),
-  shareLink: $('share-link'), shareCopy: $('share-copy'), shareRenew: $('share-renew'),
+  shareLinkRow: $('share-link-row'), shareLink: $('share-link'),
+  shareMake: $('share-make'), shareCopy: $('share-copy'), shareRenew: $('share-renew'),
+  shareOff: $('share-off'),
   shareAdd: $('share-add'), shareEmail: $('share-email'), shareRole: $('share-role'),
   shareList: $('share-list'), shareMsg: $('share-msg'), shareCopyMsg: $('share-copy-msg'),
   shareWhoHint: $('share-who-hint'), shareX: $('share-x'), shareCancel: $('share-cancel'),
@@ -647,9 +648,10 @@ function wire() {
   el.shareClose.addEventListener('click', () => el.share.close());
   el.shareX.addEventListener('click', () => el.share.close());
   el.shareCancel.addEventListener('click', () => el.share.close());
-  el.sharePublic.addEventListener('change', togglePublicLink);
+  el.shareMake.addEventListener('click', makePublicLink);
   el.shareCopy.addEventListener('click', copyPublicLink);
   el.shareRenew.addEventListener('click', renewPublicLink);
+  el.shareOff.addEventListener('click', turnOffPublicLink);
   el.shareAdd.addEventListener('submit', (e) => { e.preventDefault(); void addPerson(); });
   el.shareLeaveGo.addEventListener('click', leaveShare);
   el.shareCopyMsg.addEventListener('click', copyShareMessage);
@@ -2593,9 +2595,11 @@ function paintShare() {
   const pub = grants.find((g) => g.code);
   const people = grants.filter((g) => g.email);
 
-  el.sharePublic.checked = !!pub;
-  el.shareLinkRow.hidden = !pub;
   el.shareLink.value = pub ? shareUrl(pub.code) : '';
+  el.shareMake.hidden = !!pub;
+  el.shareCopy.disabled = !pub;
+  el.shareRenew.hidden = !pub;
+  el.shareOff.hidden = !pub;
 
   /* the addresses you have shared with before, offered as you type. Sharing is
    * an address you must remember exactly, and remembering '@vpl.local' or not
@@ -2724,26 +2728,41 @@ function paintShare() {
   }
 }
 
-async function togglePublicLink() {
+/* Making a public link is a deliberate click, not a side effect of ticking a
+ * box: this chapter can be read by anyone with the address the moment the code
+ * exists. */
+async function makePublicLink() {
   const note = S.current;
   if (!note) return;
-  const pub = noteShares(note.id).find((g) => g.code);
-
+  if (noteShares(note.id).some((g) => g.code)) return;
+  el.shareMake.disabled = true;
   try {
-    if (el.sharePublic.checked) {
-      if (!pub) replaceShare(await db.addPublicLink(note.id));
-      shareMsg('the link is live. anyone who has it can read this chapter.');
-    } else if (pub) {
-      await db.removeShare(pub.id);
-      S.shares = S.shares.filter((x) => x.id !== pub.id);
-      indexShares();
-      shareMsg('the link is dead.');
-    }
+    replaceShare(await db.addPublicLink(note.id));
     paintShare();
     paintList();
     paintTone();
+    shareMsg('the link is live. anyone who has it can read this chapter.');
   } catch (err) {
-    el.sharePublic.checked = !!pub;      // put the switch back where it was
+    shareMsg(friendly(err));
+  } finally {
+    el.shareMake.disabled = false;
+  }
+}
+
+async function turnOffPublicLink() {
+  const note = S.current;
+  if (!note) return;
+  const pub = noteShares(note.id).find((g) => g.code);
+  if (!pub) return;
+  try {
+    await db.removeShare(pub.id);
+    S.shares = S.shares.filter((x) => x.id !== pub.id);
+    indexShares();
+    paintShare();
+    paintList();
+    paintTone();
+    shareMsg('the link is dead.');
+  } catch (err) {
     shareMsg(friendly(err));
   }
 }

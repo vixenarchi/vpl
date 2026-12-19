@@ -159,6 +159,7 @@ async function login(register = false) {
     else await db.signIn(email, pass);
     S.session = await db.session();
     if (!S.session) return say(msg, 'check your mailbox to confirm', 'ok');
+    say(msg, '');
     $('#gate').hidden = true;
     await enter();
   } catch (e) {

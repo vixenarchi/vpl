@@ -149,8 +149,10 @@ await op.waitForFunction(() => document.getElementById('title').value === 'Proje
 await op.click('#btn-share');
 await op.waitForSelector('#share[open]', { timeout: 5000 });
 
-await op.check('#share-public');
-await op.waitForFunction(() => !document.getElementById('share-link-row').hidden, { timeout: 10000 });
+check('a public link is not minted before make link is pressed', (await op.inputValue('#share-link')) === '',
+  await op.inputValue('#share-link'));
+await op.click('#share-make');
+await op.waitForFunction(() => /\/s\/[0-9a-z]{8,}$/i.test(document.getElementById('share-link').value), { timeout: 10000 });
 const link = await op.inputValue('#share-link');
 check('a public link is generated', /\/s\/[0-9a-z]{8,}$/i.test(link), link);
 check('and it is a document address, not a fragment', !link.includes('#') && !link.includes('?'), link);
@@ -363,8 +365,8 @@ await row(op, 'Project management').click();
 await op.waitForFunction(() => document.getElementById('title').value === 'Project management');
 await op.click('#btn-share');
 await op.waitForSelector('#share[open]');
-await op.uncheck('#share-public');
-await op.waitForFunction(() => document.getElementById('share-link-row').hidden, { timeout: 10000 });
+await op.click('#share-off');
+await op.waitForFunction(() => document.getElementById('share-link').value === '', { timeout: 10000 });
 await op.click('#share-close');
 
 await anon.goto(link);

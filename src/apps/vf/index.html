@@ -103,17 +103,16 @@
   <p class="muted share-scope">one link covers this folder and every folder and file under it.</p>
 
   <section class="share-section">
-    <label class="share-toggle">
-      <input id="share-public" type="checkbox">
-      <span>share a <strong>link</strong> — anyone who has it can download</span>
-    </label>
-    <p class="muted share-hint">no account, no address. a link is the flexible way;
-      a person is the one you can take back.</p>
-    <div id="share-link-row" class="share-link-row" hidden>
-      <input id="share-link" class="share-link" readonly dir="ltr" aria-label="public link">
-      <button id="share-copy" class="ghost">copy the link</button>
-      <button id="share-renew" class="ghost" title="replace the link; the old one stops working">new link</button>
-      <p class="muted share-hint">download only · no sign-in needed · switch it off and the link dies</p>
+    <p class="muted share-hint">share a <strong>public link</strong> — anyone who has it can download.
+      no account, no address; a link is the flexible way, a person is the one
+      you can take back.</p>
+    <div id="share-link-row" class="share-link-row">
+      <input id="share-link" class="share-link" readonly dir="ltr" aria-label="public link" placeholder="no link yet">
+      <button id="share-make" class="ghost" type="button">make link</button>
+      <button id="share-copy" class="ghost" type="button" disabled>copy the link</button>
+      <button id="share-renew" class="ghost" type="button" title="replace the link; the old one stops working" hidden>new link</button>
+      <button id="share-off" class="ghost danger" type="button" title="the link stops working for everyone" hidden>turn it off</button>
+      <p class="muted share-hint">download only · no sign-in needed · turning it off kills the link</p>
     </div>
   </section>
 

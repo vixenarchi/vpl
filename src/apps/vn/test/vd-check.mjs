@@ -214,6 +214,17 @@ if (!gtitle.includes('vd-check') || !gbody.includes(STAMP)) console.log('  guest
 ok(gtitle.includes(JOB), 'a guest sees the job');
 ok(await gp.locator('#guest-banner').isVisible(), 'and is told it is shared');
 ok((await gp.inputValue('#out-body')).includes('pregledao ' + STAMP), 'the guest reads the document');
+ok(await gp.getAttribute('#proj-title', 'readonly') !== null, 'the title is really read-only for a reader');
+await gp.locator('#artifacts .art').first().click();
+await gp.waitForSelector('#art-dialog[open]');
+ok(await gp.locator('#art-save').isHidden(), 'keep it is hidden for a reader');
+/* even a programmatic press must answer in words, never a raw backend error */
+await gp.evaluate(() => document.getElementById('art-save').click());
+await gp.waitForTimeout(400);
+const roMsg = await gp.textContent('#art-dlg-msg');
+ok(/read-only/i.test(roMsg) && !/row-level security|42501/i.test(roMsg),
+  'a reader pressing keep it gets a sentence, not a backend error: ' + JSON.stringify(roMsg));
+await gp.click('#art-x2');
 ok(!(await gp.locator('#btn-generate').isVisible()), 'a reader has no generate button');
 ok((await gp.locator('#artifacts .art').count()) === 1, 'the inputs are there to read');
 

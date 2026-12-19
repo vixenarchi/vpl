@@ -8,6 +8,25 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-19
+
+### Fixed
+
+- **vn (and vf) no longer publish a link on one tick.** vn's share dialog had
+  a checkbox that minted `/s/<code>` the moment it was ticked; it now has the
+  same explicit **make link** button as every other app, plus **new link** and
+  **turn it off** once a link is live. vf's checkbox had the same one-click
+  publish, so it was brought along; copy is disabled until there is a link.
+  `share-check`, `take-check` and `vf-check` assert that no link exists before
+  `make link` is pressed.
+- **vd read-only keep-it.** A reader's artifact dialog still leaves the save
+  path reachable to script/keyboard; it now hides **keep it** for a reader and,
+  if pressed anyway, answers “this shared job is read-only for you — nothing was
+  saved” instead of a raw RLS message. vc and va share desk get the same guard,
+  and `vd-check` verifies the read-only title, hidden button and the sentence.
+- **vi and vf no longer keep “signing in…” in the aria-live region** after a
+  successful sign-in; the gate line is emptied when the gate closes.
+
 ## [0.4.3] - 2026-12-19
 
 ### Fixed

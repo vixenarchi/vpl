@@ -660,6 +660,10 @@ $('#art-x2').onclick = () => $('#art-dialog').close();
 $('#art-save').onclick = async () => {
   const d = S.artDraft;
   if (!d || !S.project) return;
+  if (S.role === 'view') {
+    msg('#art-dlg-msg', 'this shared job is read-only for you — nothing was saved', 'bad');
+    return;
+  }
   const title = $('#art-title').value.trim() || 'untitled input';
   const text = $('#art-text').value;
   msg('#art-dlg-msg', 'saving…', 'busy');
@@ -685,7 +689,12 @@ $('#art-save').onclick = async () => {
     $('#art-dialog').close();
     renderArtifacts();
     paintSpec();
-  } catch (err) { msg('#art-dlg-msg', err.message, 'bad'); }
+  } catch (err) {
+    const raw = err?.message || String(err);
+    msg('#art-dlg-msg', /row-level security|permission denied/i.test(raw)
+      ? 'you may read this, not change it — nothing was saved'
+      : raw, 'bad');
+  }
 };
 
 $('#art-del').onclick = async () => {

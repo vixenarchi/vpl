@@ -223,9 +223,11 @@ ok(accent.status === 200 && String(accent.body || '').includes('drugi dokument')
 await pg.click('#btn-share');
 await pg.waitForSelector('#share[open]');
 ok((await pg.textContent('#share-for') || '').includes(DIR), 'the dialog names the folder it is sharing');
-await pg.check('#share-public');
+ok((await pg.inputValue('#share-link')) === '' && await pg.locator('#share-make').isVisible(),
+  'a public link is not minted before make link is pressed');
+await pg.click('#share-make');
 ok(await until(async () => (await pg.inputValue('#share-link') || '').includes('?s='), 20000),
-  'switching the link on mints one');
+  'making the link mints one');
 const LINK = await pg.inputValue('#share-link');
 ok(/^https?:\/\/.+\?s=[0-9a-z]{16}$/i.test(LINK), 'the link is an address with a code', LINK);
 await pg.click('#share-close');
