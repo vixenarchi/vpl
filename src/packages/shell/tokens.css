@@ -111,6 +111,14 @@ button.icon {
   border-radius: var(--radius);
 }
 
+/* A read-only field is still a field: give it a surface that says "look, don't
+ * type". A guest clicking a borrowed title should not believe they edited it. */
+input[readonly], textarea[readonly] {
+  background: var(--paper-2);
+  color: var(--ink-2);
+  cursor: default;
+}
+
 /* ── selects ─────────────────────────────────────────────────────── */
 /* A <select> left alone renders as a small native control next to our wide
  * inputs, which reads as "unfinished". Same box, same radius, same height;

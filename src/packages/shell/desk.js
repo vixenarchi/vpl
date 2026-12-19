@@ -410,7 +410,7 @@ export function deskScreen({
   }
 
   /* ── settings, dock, notices: what a signed-in person brings ───────── */
-  async function openAi() { await shell.AI?.open(); }
+  async function openAi(reason = '') { await shell.AI?.open(reason); }
 
   async function mountShell() {
     if (shell.mounted) return;
@@ -574,8 +574,9 @@ export function deskScreen({
       return;
     }
     if (!shell.engine.hasKey()) {
-      msg('#gen-msg', 'no model key yet — paste one in the settings', 'bad');
-      void openAi();
+      const why = 'no model key yet — paste a model key here, save, then press generate again';
+      msg('#gen-msg', why, 'bad');
+      void openAi(why);
       return;
     }
 
@@ -619,7 +620,9 @@ export function deskScreen({
           took_ms: Date.now() - t0,
         }).catch(() => {});
       }
-      if (err.code === shell.engine.NO_KEY) void openAi();
+      if (err.code === shell.engine.NO_KEY) {
+        void openAi('the model key was refused or is missing — check the key and address here, then try again');
+      }
       msg('#gen-msg', String(err.message || 'the model did not answer').slice(0, 220), 'bad');
     } finally {
       hooks.paintBusy(false);

@@ -462,9 +462,10 @@ let READING = null;          // an AbortController while a read is in flight
 async function readFile(n) {
   if (!n?.file_path) return;
   if (!engine.hasKey()) {
-    el['dir-msg'].textContent = 'a model key is needed for this — open settings';
+    const why = 'a model key is needed to read a file — paste one here, save, then ask again';
+    el['dir-msg'].textContent = why;
     el['dir-msg'].dataset.state = 'bad';
-    SET?.open();
+    SET?.open('model', why);
     return;
   }
   if (READING) READING.abort();
@@ -686,6 +687,8 @@ async function restoreOne(n) {
      * and leaving the place you are standing in is a second, unasked one — vn
      * leaves the bin open here too. */
     paintList();
+    if (S.current && !S.nodes.some((x) => x.id === S.current.id)) renderWelcome();
+    else if (S.current) paintDirView();
     toast(`“${n.title || n.file_name || 'it'}” is back`);
   } catch (err) {
     toast(plainAuthError(err));

@@ -202,12 +202,15 @@ async function main(argv) {
        * insert policy asks whether user_id is you, and a row without one is
        * refused with 42501. The apps send it too; so does this.
        *
-       * A share table is the exception: it names the owner `owner_id` (and
-       * vn_shares writes it itself). Adding `user_id` there turns a security
-       * refusal into a PGRST204 about a column that does not exist — the
-       * difference between "you may not" and "this tool is broken". */
-      if (!table.endsWith('_shares') && row.user_id === undefined) {
-        const c = readCache();
+       * A share table names the owner `owner_id`, not `user_id` (adding
+       * `user_id` there turns a security refusal into a PGRST204 about a
+       * column that does not exist). Most *_shares tables also have no default
+       * for `owner_id` — only vn_shares and vf_shares do — so fill the caller's
+       * id there too; without it the insert is refused with 42501. */
+      const c = readCache();
+      if (table.endsWith('_shares')) {
+        if (row.owner_id === undefined && c?.user_id) row.owner_id = c.user_id;
+      } else if (row.user_id === undefined) {
         if (c?.user_id) row.user_id = c.user_id;
       }
       const made = await call(`/rest/v1/${needsTable(table)}`, { method: 'POST', token: t, body: row, prefer: 'return=representation' });

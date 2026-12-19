@@ -105,8 +105,10 @@ ok(await pg.locator('#app').isVisible(), 'signed in, the files are up');
 
 const DIR = 'vf-check ' + STAMP;
 await pg.click('#btn-new');
-ok(await until(() => pg.evaluate((t) => document.querySelector('#dir-title')?.value === '', DIR)),
-  'a new folder starts with no name');
+ok(await until(() => pg.evaluate(() => {
+  const t = document.querySelector('#dir-title');
+  return !!t && t.value === '' && t.offsetParent !== null;
+}), 15000), 'a new folder starts with no name and an open pane');
 await pg.fill('#dir-title', DIR);
 /* The folder's name saves on a debounce: wait for the row, not for the clock. */
 ok(await until(() => pg.evaluate(async (t) => {
@@ -162,6 +164,34 @@ ok(fetched.status === 200, 'the owner can download it', String(fetched.status));
 ok(String(fetched.body || '').includes('prvi dokument'), 'the bytes are the bytes that were uploaded');
 ok(/^[0-9a-f-]{36}\//i.test(String(fetched.path || '')),
   'the bucket path starts with the row id, which is what the policy reads', fetched.path);
+
+/* ── 2b. a deleted file waits in the bin, and can be restored ────────
+ * The bin header counted a file but the rail only rendered folders, so the
+ * list was empty while the header said "1 thing" and "empty all" worked. In an
+ * app where delete is meant to be reversible, that made file deletion final. */
+const plainRow = pg.locator('#dir-items .item', { has: pg.locator('.item-name', { hasText: /plain-/ }) }).first();
+ok(await until(async () => (await plainRow.count()) === 1, 15000), 'the uploaded file has a row to delete');
+await plainRow.locator('.del').click();
+ok(await until(async () => !((await pg.textContent('#dir-items')) || '').includes('plain-'), 15000),
+  'deleting a file takes it out of its folder');
+await pg.click('#btn-bin');
+ok(await until(async () => ((await pg.textContent('#list-items')) || '').includes('plain-'), 15000),
+  'the deleted file waits in the recycle bin, not only folders');
+ok(await until(async () => /[1-9]\d* thing/.test(await pg.textContent('#trash-banner-note') || ''), 10000),
+  'and the bin header counts the things it shows');
+const binFile = pg.locator('#list-items .tree-row', { has: pg.locator('.li-title', { hasText: /plain-/ }) }).first();
+ok(await binFile.locator('.row-restore').count() === 1, 'the binned file has a restore button');
+await binFile.locator('.row-restore').click();
+ok(await until(async () => ((await pg.textContent('#list-items')) || '').includes('plain-') === false, 15000),
+  'restoring the file takes it out of the bin');
+await pg.click('#btn-bin');
+/* closing the bin leaves the welcome pane, so open the folder again */
+await pg.locator('#list-items .tree-row', { has: pg.locator('.li-title', { hasText: DIR }) })
+  .first().locator('button[data-id]').click();
+ok(await until(async () => ((await pg.textContent('#dir-path')) || '').includes(DIR), 15000),
+  'the folder opens after the bin is closed');
+ok(await until(async () => ((await pg.textContent('#dir-items')) || '').includes('plain-'), 15000),
+  'and the restored file is back in its folder');
 
 const accent = await pg.evaluate(async (stamp) => {
   const db = await import('/lib/db.js');

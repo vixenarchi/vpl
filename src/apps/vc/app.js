@@ -451,8 +451,9 @@ async function runBatch(only = null) {
   const tpl = templateById(S.project.template);
   const n = tpl.nouns;
   if (!engine.hasKey()) {
-    msg('#tgt-run-msg', 'no model key yet — paste one in the settings', 'bad');
-    openAi();
+    const why = 'no model key yet — paste one in the settings, then run again';
+    msg('#tgt-run-msg', why, 'bad');
+    openAi(why);
     return;
   }
   const rules = chosenRules();
@@ -493,7 +494,7 @@ async function runBatch(only = null) {
         row.status = 'failed';
         row.error = String(err.message || err).slice(0, 200);
         db.updateTarget(row.id, { status: 'failed', error: row.error }).catch(() => {});
-        if (err.code === engine.NO_KEY) { STOP_BATCH = true; openAi(); }
+        if (err.code === engine.NO_KEY) { STOP_BATCH = true; openAi('the model key was refused or is missing — check it in settings, then run again'); }
       }
       paintTargets();
     }

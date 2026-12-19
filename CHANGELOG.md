@@ -8,6 +8,48 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+
+- **vr deep link** — an open document has its own address `#/p/<id>`; opening it
+  selects that document even when it is not the last one opened, and a shared
+  pointer can name the document by URL instead of its title. The rail and
+  hashchange keep the address in step.
+
+### Fixed
+
+- **vf's recycle bin** now renders deleted files as rows, not only folders: the
+  header used to say “1 thing” over an empty list while “empty all” worked, so a
+  file's deletion was effectively permanent. Restoring a file while its folder
+  is open repaints the folder too; `vf-check` covers delete → bin → restore.
+- **the invisible key gate** (blind test KEY-01): pressing generate without a
+  model key now opens settings with the reason written inside the dialog (“no
+  model key yet — paste a model key here, save, then press generate again”)
+  instead of silently swapping the screen; vd/vc/va share the shell behaviour,
+  vi's AI actions and vf's ask-about also pass their reason. The old
+  `#gen-msg` sentence stays beside the button.
+- **va's hand it over** (KEY-02) always answers visibly: an empty pile, an
+  editor, a busy hand-off and a failure all write the `#hand-msg` line and show
+  the toast, so the button is never a dead click.
+- **vr theme dead-end** (vr-01): the theme cell of an existing row is a select
+  control, so a row can be moved into, out of or between themes from the table;
+  the add-row hint says where a new row goes. New themes and subthemes are
+  asked for in a small dialog instead of a blocking native `prompt()` (vr-02).
+- read-only shared fields (`input[readonly]`, `textarea[readonly]`) now look
+  read-only — muted surface and default cursor — instead of swallowing typing
+  like an ordinary field.
+- `vpl-api.mjs post` fills `owner_id` from the token for `*_shares` rows (most
+  share tables have no default; `vr_shares` without it was a `403 ... [42501]`),
+  `api.md` says so and names `owner_id` instead of `user_id`; a raw HTTP insert
+  still needs it.
+
+### Changed
+
+- the blind first-use test's findings drove this round: 0 blockers, no console
+  errors; the remaining major items (vf per-file preview/link, role vocabulary,
+  and the polish list) are queued next.
+
 ## [0.3.7] - 2026-12-18
 
 ### Fixed

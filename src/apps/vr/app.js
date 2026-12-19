@@ -232,8 +232,11 @@ async function loadProjects() {
   }
   paintProjects();
   paintJobBin();
+  const deep = (location.hash.match(/^#\/p\/([0-9a-f-]{36})/i) || [])[1] || null;
   const last = (() => { try { return localStorage.getItem('vpl.vr.last'); } catch { return null; } })();
-  const pick = S.projects.find((p) => p.id === last) || S.projects[0];
+  const pick = S.projects.find((p) => p.id === deep)
+    || S.projects.find((p) => p.id === last)
+    || S.projects[0];
   if (pick) await openProject(pick);
   else showWelcome();
 }
@@ -242,6 +245,9 @@ function showWelcome() {
   $('#spec').hidden = true;
   $('#welcome').hidden = false;
   S.project = null;
+  if (!S.guest && location.hash.startsWith('#/p/')) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  }
 }
 
 /* The rail lists what I own and what was shared with me in one column, so the
@@ -341,6 +347,11 @@ async function openProject(p) {
   S.themeId = null; S.q = ''; $('#q').value = '';
   S.page = 1; S.sort = { field: 'pos', dir: 1 };
   try { localStorage.setItem('vpl.vr.last', p.id); } catch {}
+  /* The URL names the open document, so a link is an address, not a pointer
+   * that makes the reader find the title in a list. */
+  if (!S.guest) {
+    try { history.replaceState(null, '', '#/p/' + p.id); } catch {}
+  }
   $('#welcome').hidden = true;
   $('#spec').hidden = false;
   paintProjects();
@@ -508,7 +519,7 @@ function rowHTML(r) {
       <td class="c-req"><div class="req-open">${esc(text) || '<span class="muted">no sentence yet</span>'}</div></td>
       <td class="c-strength">${chipHTML('importance', r.strength, `data-s="${esc(r.strength)}" title="click to change"`)}</td>
       <td class="c-status">${chipHTML('status', r.status, `data-status="${esc(r.status)}" title="click to move it on"`)}</td>
-      <td class="c-theme theme-cell" title="${esc(themePath(r.theme_id) || r.theme)}">${esc(themePath(r.theme_id) || r.theme) || '<span class="muted">—</span>'}</td>
+      <td class="c-theme theme-cell" title="${esc(themePath(r.theme_id) || r.theme)}">${themeSelect(r, !canWrite(), `row-${r.id}-theme`)}</td>
       <td class="c-tools"><div class="row-tools">
         <button type="button" data-move="-1" title="move up" aria-label="move up">↑</button>
         <button type="button" data-move="1" title="move down" aria-label="move down">↓</button>
@@ -560,15 +571,47 @@ function vocabSelect(axis, current, id, locked) {
   </select>`;
 }
 
-function themeSelect(r, locked) {
+function themeSelect(r, locked, id = `d-${r.id}-theme`) {
   const opts = roots().map((t) => {
     const own = `<option value="${t.id}" ${r.theme_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`;
     const subs = kids(t.id).map((k) => `<option value="${k.id}" ${r.theme_id === k.id ? 'selected' : ''}>${esc(t.name)} / ${esc(k.name)}</option>`).join('');
     return own + subs;
   }).join('');
-  return `<select id="d-${r.id}-theme" data-field="theme_id" ${locked ? 'disabled' : ''}>
+  return `<select id="${esc(id)}" data-field="theme_id" aria-label="theme" ${locked ? 'disabled' : ''}>
     <option value="">— no theme —</option>${opts}
   </select>`;
+}
+
+/* A theme name is a small answer, not a browser prompt: a native prompt() blocks
+ * the page, cannot be styled, and belongs to no dialog in this app. */
+function askThemeName(heading) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog';
+    dlg.innerHTML = `<button class="dialog-x" type="button" aria-label="close">✕</button>
+      <h2>${esc(heading)}</h2>
+      <input id="theme-name-new" type="text" aria-label="theme name" spellcheck="false" placeholder="theme name">
+      <p class="msg" id="theme-name-msg" aria-live="polite"></p>
+      <div class="dialog-foot"><span class="grow"></span>
+        <button class="ghost" type="button" data-cancel>cancel</button>
+        <button class="primary" type="button" data-ok>add</button></div>`;
+    document.body.append(dlg);
+    const input = dlg.querySelector('input');
+    const done = (v) => { try { dlg.close(); } catch {} dlg.remove(); resolve(v); };
+    dlg.querySelector('[data-ok]').onclick = () => {
+      const v = input.value.trim();
+      if (!v) { dlg.querySelector('#theme-name-msg').textContent = 'a name first'; return; }
+      done(v);
+    };
+    dlg.querySelector('[data-cancel]').onclick = () => done('');
+    dlg.querySelector('.dialog-x').onclick = () => done('');
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(''); });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); dlg.querySelector('[data-ok]').click(); }
+    });
+    dlg.showModal();
+    input.focus();
+  });
 }
 
 async function takeFile(inp) {
@@ -724,7 +767,9 @@ function paintAddTheme() {
   const el = $('#add-theme');
   if (!el) return;
   if (!S.project) { el.textContent = ''; return; }
-  el.textContent = S.themeId ? 'goes into ' + themePath(S.themeId) : 'goes into no theme — pick one on the left';
+  el.textContent = S.themeId
+    ? 'goes into ' + themePath(S.themeId)
+    : 'goes into no theme — pick one on the left for a new row, or change it in the row';
 }
 
 function paintPager(total, pages) {
@@ -1742,6 +1787,22 @@ function wireChrome() {
   $('#rows').addEventListener('change', (e) => {
     const fin = e.target.closest('input[data-file-input]');
     if (fin) return takeFile(fin);
+    const themeSel = e.target.closest('select[data-field="theme_id"]');
+    if (themeSel) {
+      if (!canWrite()) return;
+      const tr = themeSel.closest('tr');
+      const rowId = tr?.classList.contains('detail')
+        ? tr.previousElementSibling?.dataset.id
+        : tr?.dataset.id;
+      if (!rowId) return;
+      const row = S.reqs.find((r) => r.id === rowId);
+      const id = themeSel.value || null;
+      const t = themeById(id);
+      if (row) row.theme = t ? t.name : '';
+      queue(rowId, 'theme_id', id);
+      queue(rowId, 'theme', t ? t.name : '');
+      return;
+    }
     const tr = e.target.closest('tr.detail');
     if (!tr || !canWrite()) return;
     const rowId = tr.previousElementSibling?.dataset.id;
@@ -1756,15 +1817,6 @@ function wireChrome() {
       }
       if (axis === 'importance' && !isOwner()) return;
       queue(rowId, axis === 'importance' ? 'strength' : axis, e.target.value);
-      return;
-    }
-    if (e.target.dataset.field === 'theme_id') {
-      const id = e.target.value || null;
-      const t = themeById(id);
-      /* keep the printed word in step with the tree */
-      if (row) row.theme = t ? t.name : '';
-      queue(rowId, 'theme_id', id);
-      if (t) queue(rowId, 'theme', t.name);
       return;
     }
   });
@@ -1806,7 +1858,8 @@ function wireChrome() {
     }
     const sub = e.target.closest('button[data-sub]');
     if (sub && canWrite()) {
-      const name = (prompt('a subtheme inside ' + (themeById(sub.dataset.sub)?.name || 'this theme')) || '').trim();
+      const name = ((await askThemeName('a subtheme inside '
+        + (themeById(sub.dataset.sub)?.name || 'this theme'))) || '').trim();
       if (!name) return;
       try {
         const t = await db.addTheme(S.project.id, name, sub.dataset.sub);
@@ -1832,7 +1885,7 @@ function wireChrome() {
 
   $('#btn-new-theme').onclick = async () => {
     if (!canWrite() || !S.project) return;
-    const name = (prompt('a new theme') || '').trim();
+    const name = ((await askThemeName('a new theme')) || '').trim();
     if (!name) return;
     try {
       const t = await db.addTheme(S.project.id, name, null);
@@ -1956,6 +2009,14 @@ async function purgeProject(id) {
     paintJobBin();
   } catch (e) { console.error(e); }
 }
+
+window.addEventListener('hashchange', () => {
+  if (S.guest) return;
+  const id = (location.hash.match(/^#\/p\/([0-9a-f-]{36})/i) || [])[1];
+  if (!id || S.project?.id === id) return;
+  const p = S.projects.find((x) => x.id === id);
+  if (p) void openProject(p);
+});
 
 void boot();
 

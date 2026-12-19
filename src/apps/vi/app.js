@@ -1456,9 +1456,9 @@ function wireAiDialog() {
   if (hint) hint.onclick = () => openAiDialog();
 }
 
-async function openAiDialog(tab = 'model') {
+async function openAiDialog(tab = 'model', reason = '') {
   if (await ai.adoptAccountAi()) { try { paintAiHint(); } catch {} }
-  SET.open(tab);
+  SET.open(tab, reason);
 }
 
 function paintAiHint() {
@@ -1491,8 +1491,7 @@ async function ask(messages) {
   /* Our own GPU is authenticated by the suite's door, so there is no key to
    * paste and asking for one would be a wall in front of a working model. */
   if (!c.key && ai.needsKey(c.url)) {
-    void openAiDialog();
-    SET?.say?.('no key yet — paste one here, once', 'bad');
+    void openAiDialog('model', 'no key yet — paste one here, once, then try again');
     throw new Error('no model key');
   }
   const endpoint = aiEndpoint(c.url);

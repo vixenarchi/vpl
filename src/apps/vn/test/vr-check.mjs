@@ -199,6 +199,19 @@ ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 3
   'three rows after a reload');
 ok(await until(async () => (await pg.inputValue('#proj-title')) === 'vr-check dog house', 12000),
   'the document reopened as the last one');
+const projectId = await pg.evaluate(async () => {
+  const db = await import('/lib/db.js');
+  const ps = await db.listProjects();
+  return (ps.find((p) => p.title === 'vr-check dog house') || {}).id || '';
+});
+ok(!!projectId && (await pg.evaluate(() => location.hash)) === '#/p/' + projectId,
+  'the open document has its own URL (#/p/<id>)');
+const deep = await ctx.newPage();
+deep.on('pageerror', (e) => errors.push('deep: ' + e.message));
+await deep.goto(B + '/#/p/' + projectId, { waitUntil: 'networkidle' });
+ok(await until(async () => (await deep.inputValue('#proj-title')) === 'vr-check dog house', 15000),
+  'opening that URL opens the document directly');
+await deep.close();
 await pg.click('#brief summary');
 await pg.waitForTimeout(300);
 ok((await pg.inputValue('#brief-text')).includes('medium dog'), 'the brief survived');
@@ -215,6 +228,10 @@ await pg.keyboard.press('Escape').catch(() => {});
 
 // ── the tree: a theme, and the quick add going into it
 await pg.click('#btn-new-theme');
+await pg.waitForSelector('#theme-name-new', { timeout: 5000 });
+ok(await pg.locator('dialog[open] #theme-name-new').isVisible(), 'a new theme is asked for in a dialog, not a browser prompt');
+await pg.fill('#theme-name-new', 'the roof');
+await pg.press('#theme-name-new', 'Enter');
 ok(await until(async () => (await pg.locator('#theme-tree .tt-root').count()) === 1, 10000),
   'a theme can be made from the rail');
 await pg.locator('#theme-tree .tt-root .tt-pick').first().click();
@@ -231,6 +248,15 @@ await pg.locator('#theme-tree .tt-all .tt-pick').click();
 await pg.waitForTimeout(800);
 ok((await pg.locator('#sheet').getAttribute('data-theme')) === '0', 'everything is one click away');
 ok(await pg.locator('#sheet thead th.c-theme').isVisible(), 'and the theme column comes back');
+const inlineTheme = pg.locator('#rows tr[data-id]', { hasText: 'keep the rain off the wood' }).first().locator('.c-theme select');
+ok(await inlineTheme.count() === 1, 'the theme cell is a control, not plain text');
+ok((await inlineTheme.inputValue()) !== '', 'and it shows the row\'s current theme');
+await inlineTheme.selectOption('');
+ok(await until(async () => (await inlineTheme.inputValue()) === '', 5000),
+  'a row can be taken out of its theme from the table');
+await inlineTheme.selectOption({ label: 'the roof' });
+ok(await until(async () => (await inlineTheme.inputValue()) !== '', 5000),
+  'and moved back into a theme from the table');
 
 // ── print is the document, not the app
 await pg.emulateMedia({ media: 'print' });

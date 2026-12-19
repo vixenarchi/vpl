@@ -15,9 +15,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 /* ── the tree ─────────────────────────────────────────────────────── */
 export function paintTree(S, el, handlers) {
   const dirs = S.showingTrash ? S.trash : S.nodes;
-  /* in the bin a shared file root is shown too: it is a thing waiting there,
-   * even though the rail normally lists only folders */
-  const folders = dirs.filter((n) => n.kind === 'dir' || (S.showingTrash && n._shared));
+  /* In the bin every waiting thing is a row: a deleted file has no folder to
+   * sit in, and the header counts it, so hiding it made the bin say "1 thing"
+   * over an empty list and left a file's deletion effectively permanent. */
+  const folders = S.showingTrash ? dirs : dirs.filter((n) => n.kind === 'dir');
 
   /* A search has to answer about files too, or it answers "nothing matches"
    * to the one question people ask it: "where is that file". A file is matched

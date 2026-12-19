@@ -577,17 +577,18 @@ function taskFor(job, refs) {
 
 async function handOver() {
   const p = S.project;
+  const say = (t, state = '') => { msg('#hand-msg', t, state); toast(t); };
   /* A job is code on a machine, not a paragraph: only the desk's owner hands
    * one over, and the database says the same thing (va_jobs_add). */
   if (!p || S.role !== 'owner') {
-    if (S.role === 'edit') toast('an editor writes text — the owner hands work to an agent');
+    if (S.role === 'edit') say('an editor writes text — the owner hands work to an agent', 'bad');
     return;
   }
   const texts = S.artifacts.filter((a) => (a.text || '').trim());
-  if (!texts.length) return toast('the pile is empty — paste the brief first');
+  if (!texts.length) return say('the pile is empty — paste the brief in ＋ text first', 'bad');
   const btn = $('#btn-hand');
   btn.disabled = true;
-  msg('#hand-msg', 'writing the job…', 'busy');
+  say('writing the job…', 'busy');
   try {
     const job = await db.addJob(p.id, {
       template: $('#template').value,
@@ -607,10 +608,10 @@ async function handOver() {
     const saved = await db.updateJob(job.id, { path: dir });
     S.jobs.unshift(saved);
     paintJobs();
-    msg('#hand-msg', 'handed over — an agent picks it up when it is running', 'good');
+    say('handed over — an agent picks it up when it is running', 'good');
     startPolling();
   } catch (err) {
-    msg('#hand-msg', 'could not hand it over: ' + err.message, 'bad');
+    say('could not hand it over: ' + err.message, 'bad');
   } finally {
     btn.disabled = false;
   }

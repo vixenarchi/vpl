@@ -158,6 +158,11 @@ Two things the browser never tells you, and a first insert gets wrong:
   s.user.id`), and the insert policy asks whether it is you. An insert without it
   is refused: `403 new row violates row-level security policy` / `42501`. The
   tool fills it from your token; raw HTTP must send it.
+- **`*_shares` uses `owner_id`, not `user_id`.** A share row also carries the
+  owner's id: `vr_shares` (and the va/vc/vd/vi/vz shares) have no default for
+  `owner_id`; an insert without it is refused with the same `403 ... [42501]`.
+  `vpl-api.mjs post` fills `owner_id` from your token; raw HTTP must send
+  `owner_id` (and must not send `user_id`).
 - **`id`, `created_at`, `updated_at` are defaults.** Do not send them.
 - **The order inside the container is `position` or `pos`, per table.** `vn_notes`
   and `vi_ideas` name it `position`; `vr_reqs`, `vr_themes` and `vc_targets` name

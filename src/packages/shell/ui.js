@@ -163,9 +163,9 @@ export function wireAi({ db, settings, engine, ai, onSaved, onAdopted = onSaved 
       password: (pw) => db.setAccount({ password: pw }),
     },
   });
-  const open = async () => {
+  const open = async (reason = '') => {
     if (await ai.adoptAccountAi()) onAdopted();
-    set.open();
+    set.open('model', reason);
   };
   $('#btn-ai').onclick = () => open();
   $('#ai-hint-open')?.addEventListener('click', () => open());
