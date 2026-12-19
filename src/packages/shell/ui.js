@@ -48,6 +48,36 @@ export function applyTheme() {
   try { localStorage.setItem('vpl.theme', next); } catch { /* private mode */ }
 }
 
+/* TREE-01: a click on ordinary content outside a rail asks the rail to
+ * re-read from the server. Controls keep their own work, a dialog is a place
+ * of its own, and a rail is left to itself; the call is throttled so reading
+ * and scrolling never hammer the database. */
+export function clickAwayRefresh({ roots = [], run, throttle = 2000, enabled = () => true } = {}) {
+  let last = 0;
+  let busy = false;
+  const fresh = async () => {
+    if (busy || !enabled()) return;
+    const now = Date.now();
+    if (now - last < throttle) return;
+    last = now;
+    busy = true;
+    try { await run(); } catch { /* a quiet refresh says nothing on failure */ }
+    finally { busy = false; }
+  };
+  document.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+    if (t.closest('button, a, input, textarea, select, label, [contenteditable], summary, dialog')) return;
+    if (document.querySelector('dialog[open]')) return;
+    for (const r of roots) {
+      const node = typeof r === 'string' ? document.querySelector(r) : r;
+      if (node && node.contains(t)) return;
+    }
+    void fresh();
+  });
+  return { now: fresh };
+}
+
 export function debounce(fn, ms = 750) {
   let t = null;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };

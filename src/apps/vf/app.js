@@ -26,6 +26,7 @@ import * as who from './vendor/who.js';
  * being static imports, so the gate does not carry them. */
 import { mountRail } from './vendor/rail.js';
 import { plainAuthError, guestLine, toAuthEmail } from './vendor/words.js';
+import { clickAwayRefresh } from './vendor/ui.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -169,6 +170,15 @@ async function enterApp() {
   S.me = me;
 
   who.paintWho(el.who, { user: me });
+  clickAwayRefresh({
+    roots: ['#list'],
+    enabled: () => !S.guest,
+    run: async () => {
+      await loadNodes();
+      paintList();
+      if (S.current) paintDirView();
+    },
+  });
   const seqAtBoot = ++_loadSeq;
   try {
     await Promise.all([loadNodes(), loadShares()]);

@@ -23,6 +23,7 @@ const putInto = (...a) => dockMod?.putInto(...a) ?? false;
 import { mountRail } from './vendor/rail.js';
 import { prompts } from './prompts.js';
 import { guestLine } from './vendor/words.js';
+import { clickAwayRefresh } from './vendor/ui.js';
 
 /* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
 /* settings dialog and the engine are not needed to show a sign-in screen. */
@@ -227,6 +228,7 @@ async function enter() {
   wireReview();
   $('#who').textContent = displayName(S.session);
   who.chip($('#who'));
+  clickAwayRefresh({ roots: ['#projects'], run: () => loadProjects(), enabled: () => !S.guest });
   await loadProjects();
 }
 

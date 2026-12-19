@@ -14,7 +14,7 @@
  */
 import {
   $, esc, toast, msg, applyTheme, lowerField, displayName,
-  wireGate, wireAuth, wireAi, mountShareDialog,
+  wireGate, wireAuth, wireAi, mountShareDialog, clickAwayRefresh,
 } from './ui.js';
 import * as who from './who.js';
 import { mountRail } from './rail.js';
@@ -433,6 +433,11 @@ export function deskScreen({
 
   /* ── what the page does once, when it opens ───────────────────────── */
   function wireScreen() {
+    clickAwayRefresh({
+      roots: ['#projects'],
+      run: () => hooks.loadProjects(),
+      enabled: () => !!S.session && !S.guest,
+    });
     /* the dialog is the suite's (vendor/ui.js), wired to this app's shares table */
     mountShareDialog({ db, project: () => S.project, thing, intro: shareIntro });
 

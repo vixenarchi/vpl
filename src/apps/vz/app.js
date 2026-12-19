@@ -20,6 +20,7 @@ import { mountRail } from './vendor/rail.js';
 
 import * as db from './lib/db.js';
 import { plainAuthError, guestLine } from './vendor/words.js';
+import { clickAwayRefresh } from './vendor/ui.js';
 
 /* Loaded in `mountShell()` (after sign-in), not with the page: the model, the */
 /* settings dialog and the engine are not needed to show a sign-in screen. */
@@ -195,6 +196,7 @@ async function enterApp() {
   $('#who').textContent = displayName(S.session);
   who.chip($('#who'));
   $('#who').title = S.session?.user?.email || '';
+  clickAwayRefresh({ roots: ['#projects'], run: () => loadProjects(), enabled: () => !S.guest });
   const seqAtBoot = _loadSeq;
   await loadProjects();
   /* The list is a round trip, and a person can click "new project" inside it.

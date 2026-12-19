@@ -197,6 +197,29 @@ const asHeading = await page.evaluate(() =>
 check(asHeading.includes('dodano u izvoru'),
   'markdown typed in the source is a heading in the rich surface', JSON.stringify(asHeading));
 
+/* ── ¶ marks switch: VN-MARKS-01 ───────────────────────────────────── */
+check(await page.isVisible('#btn-marks'), 'the ¶ marks switch is visible beside N/MD');
+await page.click('#btn-marks');
+await page.waitForTimeout(350);
+const marksOn = await page.evaluate(() => ({
+  pressed: document.getElementById('btn-marks').getAttribute('aria-pressed'),
+  visible: !document.getElementById('md-source').hidden,
+  value: document.getElementById('md-source').value,
+}));
+check(marksOn.pressed === 'true' && marksOn.visible, 'pressing ¶ shows the markdown surface with marks');
+check(/·/.test(marksOn.value) && /¶/.test(marksOn.value),
+  'the marks are · for a space and ¶ for a line end', JSON.stringify(marksOn.value.slice(0, 80)));
+await page.click('#btn-marks');
+await page.waitForTimeout(350);
+const marksOff = await page.evaluate(() => ({
+  pressed: document.getElementById('btn-marks').getAttribute('aria-pressed'),
+  value: document.getElementById('md-source').value,
+}));
+check(marksOff.pressed === 'false' && !/[·¶°]/.test(marksOff.value),
+  'pressing ¶ again removes the marks from the surface');
+await page.click('#btn-src');
+await page.waitForTimeout(350);
+
 /* ── a paste is cleaned at the door ───────────────────────────────── */
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
 await page.evaluate(async () => {

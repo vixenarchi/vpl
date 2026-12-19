@@ -8,6 +8,23 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-19
+
+### Added
+
+- **TREE-01 — a click outside the tree refreshes it in every app.** vn already
+  did this; vi, vr, vz, vf and the vd/vc/va desk now use the same shared
+  `clickAwayRefresh` helper (`vendor/ui.js`): an ordinary click on the work area
+  re-reads the rail from the server (throttled, never on controls, never under
+  an open dialog). So a share, rename, bin or new item made in another tab
+  appears without pressing refresh.
+- **VN-MARKS-01 — the ¶ marks switch is back beside N/MD.** The old pilcrow
+  control, removed in 8174cd8, returns to the vn toolbar: pressing it shows the
+  markdown surface with · for a space, ¶ for a line end and ° for a hard space;
+  marks are display-only and never saved (typing in the marked view strips
+  them). `md-check` covers visibility, pressed state, marks on/off and the
+  absence of marks in the stored text.
+
 ## [0.6.3] - 2026-12-19
 
 ### Fixed

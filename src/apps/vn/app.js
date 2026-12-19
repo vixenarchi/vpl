@@ -118,7 +118,7 @@ const el = {
   tabs: [...document.querySelectorAll('.tab')],
   paneWrite: $('pane-write'), paneView: $('pane-view'),
   toolbar: $('toolbar'), editable: $('editable'),
-  src: $('btn-src'), mdSource: $('md-source'),
+  src: $('btn-src'), marks: $('btn-marks'), mdSource: $('md-source'),
   rendered: $('rendered'),
 
   help: $('help'), helpClose: $('help-close'),
@@ -133,6 +133,7 @@ const S = {
   current: null,
   mode: 'write',        // write | view
   src: false,           // write surface: rich (false) or the markdown itself (true)
+  marks: false,         // · a space, ¶ a line end, ° a hard space (never saved)
   dockRange: null,      // the words the dock's *replace* will change
   lastSelection: null,  // { range, text, noteId } — the last words selected in the note
   dirty: false,
@@ -591,6 +592,7 @@ function wire() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b === el.src) { e.preventDefault(); toggleSource(); return; }
+    if (b === el.marks) { e.preventDefault(); toggleMarks(); return; }
     /* bold on a textarea is not a thing */
     if (el.toolbar.classList.contains('on-source')) return;
     runCommand(b.dataset.cmd, b.dataset.arg);
@@ -1834,6 +1836,7 @@ async function openNote(id) {
 function paintWrite() {
   if (!S.current) return;
   const useSrc = !!S.src;
+  if (!useSrc) S.marks = false;
 
   el.editable.hidden = useSrc;
   el.mdSource.hidden = !useSrc;
@@ -1854,11 +1857,14 @@ function paintWrite() {
   el.src.title = useSrc
     ? 'back to ordinary text (Ctrl+M)'
     : 'the markdown this note is stored as (Ctrl+M)';
+  el.marks.setAttribute('aria-pressed', String(!!S.marks));
+  el.marks.classList.toggle('on', !!S.marks);
 
   const body = S.current.body || '';
   if (useSrc) {
-    if (el.mdSource.value !== body) {
-      el.mdSource.value = body;
+    const shown = S.marks ? withMarks(body) : body;
+    if (el.mdSource.value !== shown) {
+      el.mdSource.value = shown;
       /* Assigning .value puts the caret at the end, and focusing then scrolls
        * a long note to its last line. A note opens at its beginning. */
       try { el.mdSource.setSelectionRange(0, 0); } catch { /* older browsers */ }
@@ -1959,8 +1965,28 @@ function restoreView(v) {
 function takeSurface() {
   if (!S.current) return;
   if (S.mode !== 'write') return;
-  if (S.src) S.current.body = el.mdSource.value.replace(/\r/g, '');
+  if (S.src) S.current.body = S.marks
+    ? withoutMarks(el.mdSource.value)
+    : el.mdSource.value.replace(/\r/g, '');
   else S.current.body = htmlToMd(el.editable);
+}
+
+const MARK_SPACE = '\u00b7';
+const MARK_LINE = '\u00b6';
+const MARK_HARD = '\u00b0';
+function withMarks(t) {
+  return String(t || '')
+    .replace(/\u00a0/g, MARK_HARD)
+    .replace(/ /g, MARK_SPACE)
+    .replace(/\n/g, MARK_LINE + '\n');
+}
+function withoutMarks(t) {
+  return String(t || '').replace(/\r/g, '')
+    .split('\n')
+    .map((line) => (line.endsWith(MARK_LINE) ? line.slice(0, -MARK_LINE.length) : line))
+    .join('\n')
+    .replace(/\u00b7/g, ' ')
+    .replace(/\u00b0/g, '\u00a0');
 }
 
 function toggleSource() {
@@ -1970,8 +1996,23 @@ function toggleSource() {
   const view = captureView();
   takeSurface();
   S.src = !S.src;
+  if (!S.src) S.marks = false;
   paintWrite();
   restoreView(view);
+  updateStatus();
+}
+
+function toggleMarks() {
+  if (!S.current || !canEdit(S.current)) return;
+  if (S.mode !== 'write') setMode('write');
+  const view = captureView();
+  takeSurface();
+  if (!S.src) S.src = true;
+  S.marks = !S.marks;
+  paintWrite();
+  restoreView(view);
+  el.mdSource.focus();
+  if (S.marks) toast('marks on: · a space, ¶ a line end, ° a hard space. They are not saved.');
   updateStatus();
 }
 
@@ -2123,7 +2164,8 @@ function onEdit() {
 /* typing in the markdown view: the body is the text, marks stripped */
 function onSourceEdit() {
   if (!canEdit(S.current)) return;
-  S.current.body = el.mdSource.value.replace(/\r/g, '');
+  const text = el.mdSource.value;
+  S.current.body = S.marks ? withoutMarks(text) : text.replace(/\r/g, '');
   afterEdit();
 }
 
