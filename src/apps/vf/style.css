@@ -971,6 +971,22 @@ kbd {
 }
 #toast.on { opacity: 1; transform: translateX(-50%); }
 
+/* ── a file's preview ─────────────────────────────────────────────── */
+.preview-dialog { width: min(54rem, calc(100vw - 2rem)); }
+.preview-meta { margin: -0.1rem 0 0.55rem; font-size: 0.78rem; color: var(--ink-3); }
+.preview-body {
+  margin-top: 0.35rem; max-height: min(60vh, 32rem); overflow: auto;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--paper-2); padding: 0.8rem;
+}
+.preview-body img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.preview-body iframe { display: block; width: 100%; height: min(58vh, 30rem); border: 0; }
+.preview-text {
+  margin: 0; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--mono); font-size: 0.76rem; line-height: 1.55;
+}
+.preview-body .muted { margin: 0; font-size: 0.82rem; }
+
 .dir-items {
   list-style: none; margin: 0.6rem 0 0; padding: 0;
   display: flex; flex-direction: column; gap: 1px;

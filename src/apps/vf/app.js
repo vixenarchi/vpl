@@ -46,6 +46,8 @@ const el = Object.fromEntries([
   'share-role', 'share-who-hint', 'share-list', 'share-msg', 'share-copy-msg',
   'share-make', 'share-off',
   'share-cancel', 'share-close',
+  'preview', 'preview-x', 'preview-title', 'preview-meta', 'preview-body',
+  'preview-msg', 'preview-link', 'preview-download', 'preview-close',
   'purge', 'purge-x', 'purge-title', 'purge-text', 'purge-cancel', 'purge-go',
   'help', 'help-close',
   'reader', 'reader-role', 'reader-theme', 'reader-home',
@@ -74,6 +76,9 @@ const S = {
   purging: null,          // the node the purge dialog is talking about
   uploads: 0,
   reading: null,          // { node, text, note } — a file the dock has opened
+  preview: null,          // the file shown in the preview dialog
+  previewUrl: null,       // its short signed url while the dialog is open
+  previewPublic: false,   // a public reader opened it, so download needs the code
   shareCode: null,        // the code this visitor arrived with, sent on every download
 };
 
@@ -454,8 +459,141 @@ function paintDirView() {
     open: (id) => openNode(id),
     download: (n) => download(n),
     read: (n) => readFile(n),
+    preview: (n) => openPreview(n),
+    link: (n) => copyFileLink(n),
     bin: (n) => binOne(n),
   });
+}
+
+/* ── previewing a file, and handing out a link to it ─────────────────
+ * A file app's list is names; a name is only useful if you can look inside
+ * without downloading it first. Text and images preview here; other types say
+ * what they are and point at download. The link copied for a file is the same
+ * short signed url the download uses — it lasts an hour and needs no session. */
+let _previewSeq = 0;
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+
+async function fileLink(n) {
+  return n?.file_path
+    ? db.fileUrl(n.file_path, n.file_name || n.title)
+    : '';
+}
+
+async function copyFileLink(n, inPreview = false) {
+  if (!n?.file_path) return;
+  try {
+    const url = inPreview && S.previewUrl ? S.previewUrl : await fileLink(n);
+    const ok = await copyText(url);
+    const what = ok
+      ? 'a link to this file is on your clipboard — it lasts one hour'
+      : 'the browser refused the clipboard';
+    if (inPreview) msg('#preview-msg', what, ok ? 'ok' : 'bad');
+    else msg('#dir-msg', what, ok ? 'ok' : 'bad');
+    toast(ok ? 'link copied' : what);
+  } catch (err) {
+    const what = plainAuthError(err);
+    if (inPreview) msg('#preview-msg', what, 'bad');
+    else msg('#dir-msg', what, 'bad');
+  }
+}
+
+async function openPreview(n) {
+  if (!n?.file_path) return;
+  const seq = ++_previewSeq;
+  S.preview = n;
+  S.previewUrl = null;
+  S.previewPublic = false;
+  el['preview-title'].textContent = n.title?.trim() || n.file_name || 'file';
+  el['preview-meta'].textContent = [n.file_name, n.file_mime, fmtSize(n.file_size)]
+    .filter(Boolean).join(' · ');
+  msg('#preview-msg', '');
+  const body = el['preview-body'];
+  body.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'muted';
+  loading.textContent = 'fetching the bytes…';
+  body.append(loading);
+  if (!el.preview.open) el.preview.showModal();
+
+  try {
+    const url = await fileLink(n);
+    if (seq !== _previewSeq) return;
+    S.previewUrl = url;
+    const name = String(n.file_name || n.title || '').toLowerCase();
+    const mime = String(n.file_mime || '');
+    const isImg = mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(name);
+    const isPdf = mime === 'application/pdf' || /\.pdf$/.test(name);
+    if (isImg) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = n.title?.trim() || n.file_name || 'file';
+      if (seq !== _previewSeq) return;
+      body.replaceChildren(img);
+      return;
+    }
+    if (read && engine) {
+      try {
+        const file = await read.fileFrom(url, n.file_name || n.title, n.file_mime);
+        const got = await read.textOf(file);
+        if (seq !== _previewSeq) return;
+        if (got?.kind !== 'image' && got?.text?.trim()) {
+          const pre = document.createElement('pre');
+          pre.className = 'preview-text';
+          pre.textContent = got.text.length > 200000
+            ? got.text.slice(0, 200000) + '\n\n… (the first 200,000 characters)'
+            : got.text;
+          body.replaceChildren(pre);
+          return;
+        }
+      } catch { /* a format the reader cannot open falls through to the browser's own view */ }
+    }
+    if (seq !== _previewSeq) return;
+    if (isPdf) {
+      const frame = document.createElement('iframe');
+      frame.className = 'preview-frame';
+      frame.src = url;
+      frame.title = n.title?.trim() || n.file_name || 'pdf';
+      body.replaceChildren(frame);
+      return;
+    }
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = 'this kind of file has no preview here — download it to open it.';
+    body.replaceChildren(note);
+  } catch (err) {
+    if (seq !== _previewSeq) return;
+    const bad = document.createElement('p');
+    bad.className = 'msg';
+    bad.dataset.kind = 'bad';
+    bad.textContent = plainAuthError(err);
+    body.replaceChildren(bad);
+  }
+}
+
+function closePreview() {
+  _previewSeq++;
+  S.preview = null;
+  S.previewUrl = null;
+  S.previewPublic = false;
+  if (el.preview?.open) el.preview.close();
 }
 
 /* ── asking what is inside a file ─────────────────────────────────── */
@@ -892,7 +1030,7 @@ function paintReader(code, rows, atId) {
     name.textContent = n.title?.trim() || n.file_name || 'untitled';
     name.addEventListener('click', () => {
       if (n.kind === 'dir') paintReader(code, rows, n.id);
-      else void readerDownload(n);
+      else void readerPreview(n, code, rows);
     });
 
     const meta = document.createElement('span');
@@ -914,6 +1052,65 @@ function paintReader(code, rows, atId) {
 
     li.append(icon, name, meta, tools);
     el['reader-items'].append(li);
+  }
+}
+
+async function readerPreview(n, code, rows) {
+  if (!n?.file_path) return;
+  const seq = ++_previewSeq;
+  S.preview = n;
+  S.previewUrl = null;
+  S.previewPublic = true;
+  el['preview-title'].textContent = n.title?.trim() || n.file_name || 'file';
+  el['preview-meta'].textContent = [n.file_name, n.file_mime, fmtSize(n.file_size)]
+    .filter(Boolean).join(' · ');
+  msg('#preview-msg', '');
+  const body = el['preview-body'];
+  body.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'muted';
+  loading.textContent = 'fetching the bytes…';
+  body.append(loading);
+  if (!el.preview.open) el.preview.showModal();
+  try {
+    const url = await db.publicFileUrl(n.file_path, n.file_name || n.title, code);
+    if (seq !== _previewSeq) return;
+    S.previewUrl = url;
+    const name = String(n.file_name || n.title || '').toLowerCase();
+    const mime = String(n.file_mime || '');
+    if (mime.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(name)) {
+      const img = document.createElement('img');
+      img.src = url; img.alt = n.title?.trim() || n.file_name || 'file';
+      body.replaceChildren(img);
+      return;
+    }
+    if (read && engine) {
+      try {
+        const file = await read.fileFrom(url, n.file_name || n.title, n.file_mime);
+        const got = await read.textOf(file);
+        if (seq !== _previewSeq) return;
+        if (got?.kind !== 'image' && got?.text?.trim()) {
+          const pre = document.createElement('pre');
+          pre.className = 'preview-text';
+          pre.textContent = got.text.length > 200000
+            ? got.text.slice(0, 200000) + '\n\n… (the first 200,000 characters)'
+            : got.text;
+          body.replaceChildren(pre);
+          return;
+        }
+      } catch { /* fall through */ }
+    }
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = 'this kind of file has no preview here — download it to open it.';
+    body.replaceChildren(note);
+  } catch (err) {
+    if (seq !== _previewSeq) return;
+    const bad = document.createElement('p');
+    bad.className = 'msg';
+    bad.dataset.kind = 'bad';
+    bad.textContent = plainAuthError(err);
+    body.replaceChildren(bad);
   }
 }
 
@@ -1071,6 +1268,16 @@ async function addPerson() {
     msg('#share-msg', plainAuthError(err), 'bad');
   }
 }
+
+el['preview-x'].addEventListener('click', closePreview);
+el['preview-close'].addEventListener('click', closePreview);
+el['preview'].addEventListener('close', () => { S.preview = null; S.previewUrl = null; });
+el['preview-link'].addEventListener('click', () => copyFileLink(S.preview, true));
+el['preview-download'].addEventListener('click', () => {
+  if (!S.preview) return;
+  if (S.previewPublic) void readerDownload(S.preview);
+  else void download(S.preview);
+});
 
 el['share-copy-msg'].addEventListener('click', async () => {
   const cur = S.shareNode;

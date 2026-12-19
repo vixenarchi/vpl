@@ -8,6 +8,21 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+### Added
+
+- **vf-02 — preview a file and copy a link to it.** Clicking a file name now
+  opens an in-page preview instead of downloading it: text files show their
+  text, images show the image, PDFs get the browser's own viewer, and other
+  types say what they are and point at download. The preview has **copy link**
+  (the short signed URL the download uses, good for an hour) and **download**
+  buttons, and every file row in a folder now has a `link` button beside ask
+  and download. Public readers can preview shared files through the same
+  dialog, with their share code on the signed link. `vf-check` opens the plain
+  text upload in the preview, asserts its text and size, copies the link to the
+  clipboard and closes the dialog.
+
 ## [0.4.4] - 2026-12-19
 
 ### Fixed

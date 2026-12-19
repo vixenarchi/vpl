@@ -97,6 +97,20 @@
   </div>
 </div>
 
+<dialog id="preview" class="dialog preview-dialog">
+  <button id="preview-x" class="dialog-x" type="button" aria-label="close">✕</button>
+  <h2 id="preview-title"></h2>
+  <p id="preview-meta" class="preview-meta muted"></p>
+  <div id="preview-body" class="preview-body" aria-live="polite"></div>
+  <p id="preview-msg" class="msg" aria-live="polite"></p>
+  <div class="dialog-foot">
+    <button id="preview-link" class="ghost" type="button">copy link</button>
+    <button id="preview-download" class="ghost" type="button">download</button>
+    <span class="grow"></span>
+    <button id="preview-close" class="ghost" type="button">close</button>
+  </div>
+</dialog>
+
 <dialog id="share" class="dialog share-dialog">
   <button id="share-x" class="dialog-x" type="button" aria-label="close">✕</button>
   <h2>share <span id="share-for" class="share-for"></span></h2>

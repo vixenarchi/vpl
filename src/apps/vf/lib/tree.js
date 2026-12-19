@@ -364,10 +364,10 @@ function dirRow(n, S, handlers) {
   name.className = 'item-name';
   name.type = 'button';
   name.textContent = n.title?.trim() || n.file_name || 'untitled';
-  name.title = n.kind === 'dir' ? 'open this folder' : (n.file_name || n.title || '');
+  name.title = n.kind === 'dir' ? 'open this folder' : 'open a preview';
   name.addEventListener('click', () => {
     if (n.kind === 'dir') handlers.open(n.id);
-    else handlers.download(n);
+    else handlers.preview(n);
   });
 
   const meta = document.createElement('span');
@@ -388,6 +388,15 @@ function dirRow(n, S, handlers) {
     read.textContent = '✎';
     read.addEventListener('click', () => handlers.read(n));
     tools.append(read);
+
+    const link = document.createElement('button');
+    link.className = 'dl link';
+    link.type = 'button';
+    link.title = 'copy a link to this file (lasts one hour)';
+    link.setAttribute('aria-label', `copy a link to ${n.file_name || n.title}`);
+    link.textContent = 'link';
+    link.addEventListener('click', () => handlers.link(n));
+    tools.append(link);
 
     const dl = document.createElement('button');
     dl.className = 'dl';

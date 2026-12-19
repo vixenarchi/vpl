@@ -96,7 +96,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'vf-check-'));
 }
 
 /* ── 1. the owner makes a folder and puts two files in it ────────────── */
-const ctx = await br.newContext({ viewport: { width: 1280, height: 900 } });
+const ctx = await br.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 const pg = await ctx.newPage();
 watch(pg, 'owner');
 
@@ -151,6 +151,24 @@ ok(await until(async () => await pg.locator('#toast').evaluate((el) => getComput
   'G-04 the upload toast disappears instead of sitting on the page');
 ok(await until(async () => ((await pg.textContent('#dir-msg')) || '') === '', 9000),
   'G-04 the uploaded status line clears itself');
+
+/* vf-02: a file can be opened in a preview and handed out as a link without
+ * downloading it first. */
+const previewRow = pg.locator('#dir-items .item', { has: pg.locator('.item-name', { hasText: /plain-/ }) }).first();
+ok(await until(async () => (await previewRow.count()) === 1, 15000), 'the uploaded file has a row to open');
+ok(await previewRow.locator('.item-tools .link').count() === 1, 'the row offers a per-file link button');
+await previewRow.locator('.item-name').click();
+ok(await until(async () => await pg.locator('#preview[open]').isVisible(), 10000), 'clicking the file name opens a preview');
+ok(await until(async () => ((await pg.textContent('#preview-body')) || '').includes('prvi dokument'), 15000),
+  'the preview shows the text inside the file');
+ok(((await pg.textContent('#preview-meta')) || '').includes('B'), 'the preview names the file and its size');
+await pg.click('#preview-link');
+ok(await until(async () => /link|copied/i.test((await pg.textContent('#preview-msg')) || ''), 8000),
+  'copy link answers in the preview');
+const clip = await pg.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+ok(/^https?:\/\//.test(clip), 'the clipboard holds an http link to the file', clip.slice(0, 80));
+await pg.click('#preview-close');
+ok(await until(async () => !(await pg.locator('#preview[open]').count()), 5000), 'the preview closes');
 
 /* ── 2. the bytes are really there ───────────────────────────────────── */
 const fetched = await pg.evaluate(async (stamp) => {
