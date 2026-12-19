@@ -1317,7 +1317,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     return newFolder(S.current.id);
   }
-  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
     e.preventDefault();
     return el.q.focus();
   }

@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-19
+
+### Fixed
+
+- **App switcher shortcut matches the agreed criterion.** It opens with
+  `Ctrl/Cmd+K` in every app (inside vn's editor it still lets the browser make
+  a link), instead of `Ctrl/Cmd+Shift+K`. The tree filter in vn and vf moved to
+  `Ctrl/Cmd+Shift+F` so the two do not collide; placeholders updated and
+  `chrome-check` now presses `Control+k` on every app.
+
 ## [0.6.0] - 2026-12-19
 
 ### Added

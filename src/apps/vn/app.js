@@ -706,15 +706,17 @@ function onKey(e) {
         e.preventDefault();
         el.list.classList.toggle('open');
         return;
-      case 'k':
-        /* Ctrl+K is the filter when you are not in the editor, a link when you are */
-        if (e.target === el.editable) return;      // let the browser make a link
-        e.preventDefault();
-        el.q.focus();
-        el.q.select();
-        return;
       default: break;
     }
+  }
+
+  /* Ctrl/Cmd+K belongs to the app switcher; the tree filter keeps its own key */
+  if (meta && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+    if (e.target === el.editable) return;
+    e.preventDefault();
+    el.q.focus();
+    el.q.select();
+    return;
   }
 
   if (meta && e.key === 'Enter') {
@@ -1233,7 +1235,7 @@ function paintTrashFrame() {
   el.list.classList.add('open');
   el.list.classList.toggle('trash-mode', S.showingTrash);
   el.trashBanner.hidden = !S.showingTrash;
-  el.q.placeholder = S.showingTrash ? 'filter the bin…' : 'filter… (Ctrl+K)';
+  el.q.placeholder = S.showingTrash ? 'filter the bin…' : 'filter… (Ctrl+Shift+F)';
   paintTrashCount();
 }
 

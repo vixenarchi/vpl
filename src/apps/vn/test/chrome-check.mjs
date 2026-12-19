@@ -160,8 +160,8 @@ ok(await until(async () => (await pg.locator('#dock .app-switch-item:visible').c
   'typing two letters narrows to one app');
 await pg.keyboard.press('Escape');
 ok(await until(async () => !(await swPanel.isVisible()), 2000), 'Escape closes the switcher');
-await pg.keyboard.press('Control+Shift+K');
-ok(await until(async () => await swPanel.isVisible(), 2000), 'Ctrl+Shift+K opens it from anywhere');
+await pg.keyboard.press('Control+k');
+ok(await until(async () => await swPanel.isVisible(), 2000), 'Ctrl+K opens it from anywhere');
 await pg.keyboard.press('Escape');
 
 /* A dock question is about what is on screen, so there has to be something on

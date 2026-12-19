@@ -165,7 +165,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   el.innerHTML = `
     <div class="dock-line">
       <button type="button" class="dock-switch" data-a="switch" aria-haspopup="true" aria-expanded="false"
-              title="switch app (Ctrl+Shift+K)" aria-label="switch app">apps</button>
+              title="switch app (Ctrl+K)" aria-label="switch app">apps</button>
       <button type="button" class="dock-badge" data-a="toggle" aria-expanded="false"
               title="ask about what is on screen">✎</button>
       <form class="dock-form" autocomplete="off">
@@ -183,7 +183,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       <input class="app-switch-input" type="search" placeholder="type to find an app…"
              aria-label="find an app" autocomplete="off" spellcheck="false">
       <ul class="app-switch-list" role="list"></ul>
-      <p class="app-switch-hint">Ctrl+Shift+K · the current app is marked</p>
+      <p class="app-switch-hint">Ctrl+K · the current app is marked</p>
     </div>`;
   /* The dock lives inside the app, under the work area, so the page gives it
    * room instead of hiding behind it: every app is a column — bar, work, dock.
@@ -205,8 +205,8 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   /* ── the app switcher ─────────────────────────────────────────────
    * One list of the nine apps, opened from the dock. The current app is
    * marked; typing two letters narrows the list and Enter follows the first
-   * match. Ctrl/Cmd+Shift+K opens it without touching the apps that use plain
-   * Ctrl+K for their own filter. */
+   * match. Ctrl/Cmd+K opens it from any app (inside vn's editor it stays the
+   * browser's link command). */
   const swBtn = el.querySelector('.dock-switch');
   const swPanel = el.querySelector('.app-switch');
   const swInput = el.querySelector('.app-switch-input');
@@ -263,13 +263,15 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     if (!swPanel.hidden && !el.contains(e.target)) closeSwitch();
   });
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+      /* in vn's editor Ctrl+K is the browser's link command; leave that alone */
+      if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
       e.preventDefault();
       if (swPanel.hidden) openSwitch(); else { swInput.focus(); swInput.select(); }
       return;
     }
     if (e.key === 'Escape' && !swPanel.hidden) closeSwitch();
-  });
+  }, true);
 
   const say = (text, state = '') => {
     msgEl.textContent = text || '';
