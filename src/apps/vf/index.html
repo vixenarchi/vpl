@@ -11,6 +11,7 @@
 <!-- the shell: palette, type scale, page foundation. Copied into vendor/ by
      ./stage, so this app ships with its own copy of the shared look. -->
 <link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="vendor/find.css">
 <link rel="stylesheet" href="style.css">
 
 <!-- The saved theme is applied before first paint so nothing flashes. -->
@@ -64,8 +65,13 @@
     <main id="main" class="main">
 
       <section id="view-none" class="placeholder">
-        <p>no folder open.</p>
-        <p class="muted">press ＋ to make one, or pick one on the left</p>
+        <div class="launch">
+          <h2>files, in folders</h2>
+          <p>keep documents, pictures and anything else in folders you name — an invite
+            shows only the folder you share.</p>
+          <button id="launch-new" class="primary" type="button" data-forward="btn-new">make a folder</button>
+          <p class="muted">or pick a folder on the left</p>
+        </div>
       </section>
 
       <section id="view-dir" class="dir" hidden>
@@ -210,9 +216,21 @@
   </div>
 </div>
 
+<script>
+/* ── the empty state's button ──────────────────────────────────────
+ * One forward to the control it names: the welcome card must lead to the
+ * app's create form, and that form's one entry point already exists. */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-forward]');
+  if (b) document.getElementById(b.dataset.forward)?.click();
+});
+</script>
 <script src="config.local.js"></script>
 <script type="module" src="vendor/gate.js"></script>
+<script type="module" src="vendor/find.js"></script>
 <script type="module" src="app.js"></script>
+<!-- the app switcher: one click from here to any of the nine (vendor/switcher.js) -->
+<script type="module" src="vendor/switcher.js"></script>
   <!-- settings: one component, the same in every app (vendor/settings.js) -->
   <dialog id="ai-dialog" class="dialog"></dialog>
 </body>

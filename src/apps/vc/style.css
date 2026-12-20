@@ -6,15 +6,15 @@
  */
 
 :root {
-  --rule: #e2dbcf;
-  --rule-strong: #c9bfae;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #3f6b4f;
   --paper-sheet: #fffdf9;
 }
 
 [data-theme='dark'] {
-  --rule: #3a332a;
-  --rule-strong: #574c3d;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #8fc4a2;
   --paper-sheet: #211e1b;
 }
@@ -35,7 +35,7 @@ input[type='text'], input[type='password'], input[type='search'], textarea, sele
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0.28rem 0.42rem;
 }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
@@ -146,7 +146,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
  * person narrows it, and narrowing is a press, not a filter nobody can see */
 .art .pick {
   align-self: center; min-height: 30px; min-width: 1.9rem; border: 1px solid transparent;
-  border-radius: 3px; background: none; cursor: pointer; font-family: var(--mono);
+  border-radius: 4px; background: none; cursor: pointer; font-family: var(--mono);
   font-size: 0.72rem; color: var(--ink-3); line-height: 1;
 }
 .art .pick:hover { background: var(--paper-3); color: var(--ink); border-color: var(--rule); }
@@ -216,7 +216,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 .lib-item .tools button {
   border: 1px solid transparent; background: none; font: inherit;
   font-size: 0.72rem; color: var(--ink-3); padding: 0.12rem 0.35rem;
-  border-radius: 3px; cursor: pointer; min-height: 30px;
+  border-radius: 4px; cursor: pointer; min-height: 30px;
 }
 .lib-item .tools .add {
   border-color: var(--rule-strong); color: var(--ink-2);
@@ -246,7 +246,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 .lib-src { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .lib-src .lib-url {
   flex: 1 1 20rem; min-width: 12rem; font: inherit; font-size: 0.78rem;
-  padding: 0.18rem 0.35rem; border: 1px solid var(--rule-strong); border-radius: 3px;
+  padding: 0.18rem 0.35rem; border: 1px solid var(--rule-strong); border-radius: 4px;
   background: var(--paper); color: var(--ink); text-align: left;
 }
 .lib-src .lib-url:focus { outline: 2px solid var(--mark); outline-offset: 0; }
@@ -259,7 +259,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 .findings {
   display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
   margin-top: 0.55rem; padding: 0.45rem 0.6rem;
-  border: 1px solid var(--rule-strong); border-radius: 3px; background: var(--paper-2);
+  border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--paper-2);
   font-size: 0.8rem;
 }
 .verdict {
@@ -279,13 +279,13 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
   width: 100%; min-height: 58vh; margin-top: 0.55rem;
   font-family: var(--serif); font-size: 1rem; line-height: 1.62;
   background: var(--paper-sheet); color: var(--ink);
-  border: 1px solid var(--rule-strong); border-radius: 3px;
+  border: 1px solid var(--rule-strong); border-radius: 4px;
   padding: 1.5rem 1.7rem; resize: vertical;
   box-shadow: 0 1px 0 var(--rule);
 }
 .out-none {
   margin-top: 0.55rem; padding: 2.2rem 1.4rem;
-  border: 1px dashed var(--rule-strong); border-radius: 3px;
+  border: 1px dashed var(--rule-strong); border-radius: 4px;
   display: grid; gap: 0.8rem; justify-items: start;
 }
 .out-none p { margin: 0; max-width: 34rem; font-size: 0.86rem; }
@@ -473,14 +473,14 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .tgt {
   display: grid; grid-template-columns: 1.9rem minmax(3rem, 1fr) auto auto auto auto;
   align-items: center; gap: 0.35rem; padding: 0.1rem 0.2rem;
-  border: 1px solid transparent; border-radius: 3px; font-size: 0.8rem;
+  border: 1px solid transparent; border-radius: 4px; font-size: 0.8rem;
 }
 .tgt:hover { background: var(--paper-2); }
 .tgt.on { background: var(--paper-2); border-color: var(--rule-strong); }
 .tgt-pick {
   min-height: 30px; min-width: 1.9rem; border: 1px solid transparent; background: none;
   cursor: pointer; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3);
-  border-radius: 3px; display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; display: flex; align-items: center; justify-content: center;
 }
 .tgt.chosen .tgt-pick { background: var(--mark); border-color: var(--mark); color: var(--paper); font-weight: 700; }
 .tgt.chosen { background: color-mix(in srgb, var(--mark) 6%, transparent); }
@@ -494,7 +494,7 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .tgt-pick:hover { background: var(--paper-3); color: var(--ink); }
 .tgt-name {
   font: inherit; font-size: 0.8rem; color: var(--ink); background: transparent;
-  border: 1px solid transparent; border-radius: 3px; padding: 0.12rem 0.22rem;
+  border: 1px solid transparent; border-radius: 4px; padding: 0.12rem 0.22rem;
   min-width: 0; text-align: left;
 }
 .tgt-name:hover { border-color: var(--rule); }
@@ -517,7 +517,7 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .tgt-foot button { min-height: 30px; }
 .tgt-foot #btn-run-all {
   font: inherit; font-size: 0.76rem; padding: 0.2rem 0.6rem;
-  border: 1px solid var(--ink); border-radius: 3px; background: var(--ink); color: var(--paper);
+  border: 1px solid var(--ink); border-radius: 4px; background: var(--ink); color: var(--paper);
 }
 .tgt-foot #btn-run-all:disabled { opacity: 0.5; }
 #tgt-run-msg { font-size: 0.72rem; }
@@ -581,3 +581,25 @@ body[data-guest='1'] .brief { pointer-events: none; }
   border-radius: var(--radius); color: var(--ink-3); cursor: pointer; white-space: nowrap;
 }
 .proj-row button.leave:hover { color: var(--ink); border-color: var(--ink-3); }
+
+/* ── empty state ─────────────────────────────────────────────────────
+ * What an app shows before anything exists in it: one sentence about what
+ * the app is for and the one button that makes the first thing. Every value
+ * here comes from the shell tokens, so a theme change carries it. */
+.launch { padding: 24px 16px; text-align: center; color: var(--ink-2); }
+.launch h2 {
+  font-family: var(--serif); font-size: 1.32rem; font-weight: 500;
+  line-height: 1.2; color: var(--ink); margin: 0 0 8px;
+}
+.launch p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2); margin: 0 0 16px; }
+.launch .muted { font-size: 0.78rem; color: var(--ink-3); margin: 12px 0 0; }
+.launch .primary, .launch .launch-go {
+  display: inline-block; font-size: 0.86rem; line-height: 1.2; padding: 8px 16px;
+  border-radius: var(--radius); text-decoration: none;
+}
+.launch .launch-go { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+.launch .launch-go:hover { background: var(--mark); border-color: var(--mark); color: var(--paper); }
+.launch .primary:focus-visible, .launch .launch-go:focus-visible {
+  outline: 2px solid var(--mark); outline-offset: 2px;
+}
+@media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }

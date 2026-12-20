@@ -8,15 +8,15 @@
  */
 
 :root {
-  --rule: #e2dbcf;
-  --rule-strong: #c9bfae;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #3f6b4f;
   --paper-sheet: #fffdf9;
 }
 
 [data-theme='dark'] {
-  --rule: #3a332a;
-  --rule-strong: #574c3d;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #8fc4a2;
   --paper-sheet: #211e1b;
 }
@@ -37,7 +37,7 @@ input[type='text'], input[type='password'], input[type='search'], textarea, sele
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0.28rem 0.42rem;
 }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
@@ -185,13 +185,13 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
   width: 100%; min-height: 58vh; margin-top: 0.55rem;
   font-family: var(--serif); font-size: 1rem; line-height: 1.62;
   background: var(--paper-sheet); color: var(--ink);
-  border: 1px solid var(--rule-strong); border-radius: 3px;
+  border: 1px solid var(--rule-strong); border-radius: 4px;
   padding: 1.5rem 1.7rem; resize: vertical;
   box-shadow: 0 1px 0 var(--rule);
 }
 .out-none {
   margin-top: 0.55rem; padding: 2.2rem 1.4rem;
-  border: 1px dashed var(--rule-strong); border-radius: 3px;
+  border: 1px dashed var(--rule-strong); border-radius: 4px;
   display: grid; gap: 0.8rem; justify-items: start;
 }
 .out-none p { margin: 0; max-width: 34rem; font-size: 0.86rem; }
@@ -382,17 +382,17 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .job-when { margin-left: auto; font-size: 0.74rem; }
 .job-state { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.78rem; }
 .job-state .mark { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ink-3); }
-.job.queued .job-state .mark { background: #b8860b; }
-.job.running .job-state .mark { background: #2f6f4f; }
-.job.done .job-state .mark { background: #2f6f4f; }
-.job.failed .job-state .mark { background: #a33a3a; }
-.job.failed { border-color: #a33a3a; }
+.job.queued .job-state .mark { background: var(--ink-3); }
+.job.running .job-state .mark { background: var(--tone-shared); }
+.job.done .job-state .mark { background: var(--tone-shared); }
+.job.failed .job-state .mark { background: var(--danger); }
+.job.failed { border-color: var(--danger); }
 .job-acts { display: flex; gap: 0.5rem; align-items: baseline; margin-top: 0.4rem; }
 .job-err, .job-wait { margin: 0.35rem 0 0; font-size: 0.76rem; }
-.job-err { color: #a33a3a; }
+.job-err { color: var(--danger); }
 .job-files { list-style: none; margin: 0.35rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .job-files li { font-size: 0.74rem; font-family: var(--mono); color: var(--ink-2);
-  border: 1px solid var(--line); border-radius: 5px; padding: 0.1rem 0.35rem; }
+  border: 1px solid var(--line); border-radius: 4px; padding: 0.1rem 0.35rem; }
 .job-draw { font-style: normal; font-family: var(--sans); color: var(--ink-3); }
 .job-draw::before { content: ' · '; }
 @media print { .handoff, .jobs { display: none !important; } }
@@ -416,19 +416,19 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .views .view.on { background: var(--paper-3); color: var(--ink); border-color: var(--line-strong); }
 .draw-svg {
   width: 100%; height: auto; max-height: 62vh;
-  border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2);
   color: var(--ink-3);            /* the arrow heads inherit this */
   touch-action: none;
 }
 .draw-svg .box rect { fill: var(--paper); stroke: var(--line-strong); stroke-width: 1.2; }
 .draw-svg .box.dragging rect { stroke: var(--mark); stroke-width: 2; }
 .draw-svg .box:focus rect { outline: 2px solid var(--mark); }
-.draw-svg .box-label { font-size: 12px; fill: var(--ink); font-family: var(--sans, inherit); }
+.draw-svg .box-label { font-size: 0.72rem; fill: var(--ink); font-family: var(--sans, inherit); }
 .draw-svg .box-kind { font-size: 9.5px; fill: var(--ink-3); letter-spacing: 0.04em; text-transform: uppercase; }
-.draw-svg .box-host { font-size: 9px; fill: var(--ink-3); font-family: var(--mono, monospace); }
+.draw-svg .box-host { font-size: 0.56rem; fill: var(--ink-3); font-family: var(--mono, monospace); }
 .draw-svg .edge line { stroke: currentColor; stroke-width: 1.1; }
-.draw-svg .edge-label { font-size: 9px; fill: var(--ink-3); text-anchor: middle; }
-.draw-svg .empty { font-size: 13px; fill: var(--ink-3); }
+.draw-svg .edge-label { font-size: 0.56rem; fill: var(--ink-3); text-anchor: middle; }
+.draw-svg .empty { font-size: 0.78rem; fill: var(--ink-3); }
 .draw-svg .kind-person rect { stroke-dasharray: 4 3; }
 .draw-svg .kind-external rect { stroke-dasharray: 2 3; }
 .draw-svg .kind-db rect { stroke-width: 2; }
@@ -436,7 +436,7 @@ body[data-guest='1'] .brief { pointer-events: none; }
 .draw-hint code { font-size: 0.68rem; }
 .strip {
   font-size: 0.72rem; line-height: 1.4; margin: 0.1rem 0 0; padding: 0.3rem 0.5rem;
-  border-left: 2px solid #b8860b; background: var(--paper-2); color: var(--ink-2);
+  border-left: 2px solid var(--ink-3); background: var(--paper-2); color: var(--ink-2);
 }
 @media print { .draw-bar, .draw-hint { display: none; } .draw-svg { max-height: none; } }
 
@@ -477,3 +477,25 @@ body[data-guest='1'] .brief { pointer-events: none; }
   border-radius: var(--radius); color: var(--ink-3); cursor: pointer; white-space: nowrap;
 }
 .proj-row button.leave:hover { color: var(--ink); border-color: var(--ink-3); }
+
+/* ── empty state ─────────────────────────────────────────────────────
+ * What an app shows before anything exists in it: one sentence about what
+ * the app is for and the one button that makes the first thing. Every value
+ * here comes from the shell tokens, so a theme change carries it. */
+.launch { padding: 24px 16px; text-align: center; color: var(--ink-2); }
+.launch h2 {
+  font-family: var(--serif); font-size: 1.32rem; font-weight: 500;
+  line-height: 1.2; color: var(--ink); margin: 0 0 8px;
+}
+.launch p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2); margin: 0 0 16px; }
+.launch .muted { font-size: 0.78rem; color: var(--ink-3); margin: 12px 0 0; }
+.launch .primary, .launch .launch-go {
+  display: inline-block; font-size: 0.86rem; line-height: 1.2; padding: 8px 16px;
+  border-radius: var(--radius); text-decoration: none;
+}
+.launch .launch-go { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+.launch .launch-go:hover { background: var(--mark); border-color: var(--mark); color: var(--paper); }
+.launch .primary:focus-visible, .launch .launch-go:focus-visible {
+  outline: 2px solid var(--mark); outline-offset: 2px;
+}
+@media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }

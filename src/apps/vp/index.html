@@ -6,6 +6,7 @@
 <title>vp · keys and codes</title>
 <link rel="icon" href="icons/vp.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="vendor/find.css">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/theme.js"></script>
 <link rel="alternate" type="application/json" href="apps.json" title="vpl app switcher manifest">
@@ -73,7 +74,11 @@
     <!-- the codes already made -->
     <section class="card">
       <h2>codes you made</h2>
-      <p id="codes-none" class="none">nothing yet.</p>
+      <div id="codes-none" class="none launch">
+        <p>no codes yet. a code is one slip you hand to one person: it lets them
+          use any app a set number of calls, and you see it only once.</p>
+        <a id="launch-codes" class="primary launch-go" data-go="mk-count" href="#mk-count">make your first codes</a>
+      </div>
       <ul id="codes" class="rows"></ul>
     </section>
 
@@ -129,8 +134,23 @@
 
 <script src="config.local.js"></script>
 <script type="module" src="vendor/gate.js"></script>
+<script type="module" src="vendor/find.js"></script>
 <script type="module" src="app.js"></script>
+<!-- the app switcher: one click from here to any of the nine (vendor/switcher.js) -->
+<script type="module" src="vendor/switcher.js"></script>
   <!-- settings: one component, the same in every app (vendor/settings.js) -->
   <dialog id="ai-dialog" class="dialog"></dialog>
+<script>
+/* The empty state's button: this page's own form above IS the create form, so
+ * the sentence jumps to it and puts the cursor in the first field. */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-go]');
+  if (!b) return;
+  e.preventDefault();
+  const field = document.getElementById(b.dataset.go);
+  field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  field?.focus({ preventScroll: true });
+});
+</script>
 </body>
 </html>
