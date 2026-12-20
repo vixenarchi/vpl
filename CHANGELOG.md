@@ -8,6 +8,13 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-20
+
+### Fixed
+
+- **VN-LOCK-01** — a lock tick already in flight when L is pressed to release
+  no longer re-acquires the lock (`S.lockPause` guard after the RPC).
+
 ## [0.7.0] - 2026-12-20
 
 ### Added

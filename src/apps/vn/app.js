@@ -2036,7 +2036,7 @@ async function lockTick(force = false) {
   const id = S.current.id;
   try {
     const r = await locks.acquire(id);
-    if (S.current?.id !== id) return;
+    if (S.current?.id !== id || S.lockPause) return;
     const elsewhere = !!r.locked;
     const changed = elsewhere !== S.lockedElsewhere;
     S.lockedElsewhere = elsewhere;
