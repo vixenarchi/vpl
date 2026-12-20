@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.19] - 2026-12-20
+
+### Added
+
+- **Chat agent interface documented and published** — `src/docs/chat.md`
+  describes the bus tables, envelope view, RPCs, `vpl-api chat` commands,
+  queue-and-deliver semantics and how a remote agent such as particle1 joins
+  over HTTPS. Linked from README.
+
 ## [0.7.18] - 2026-12-20
 
 ### Fixed

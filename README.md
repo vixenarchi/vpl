@@ -11,7 +11,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 ![made without a framework](https://img.shields.io/badge/framework-none-b4531f)
 ![no build step](https://img.shields.io/badge/build-none-0f7f7a)
 [license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
-[![version](https://img.shields.io/badge/version-0.7.18-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.7.19-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
 
 ---
 
@@ -115,6 +115,7 @@ Every rule that has cost somebody a bug is in **[`src/docs/rules.md`](src/docs/r
 | [`src/docs/where-things-run.md`](src/docs/where-things-run.md) | the same inventory including the front door and what is still the editor's |
 | [`src/docs/cookbook.md`](src/docs/cookbook.md) | recipes: run one app, add a table, add a bin, add a ninth app, deploy, back up |
 | [`src/docs/api.md`](src/docs/api.md) | the way an agent works without a browser: `src/tools/vpl-api.mjs` and the five MCP tools |
+| [`src/docs/chat.md`](src/docs/chat.md) | chat/team bus: tables, RPCs, CLI, remote-agent connection (e.g. particle1) |
 | [`src/docs/rules.md`](src/docs/rules.md) | every rule that cost somebody a bug, with the test that proves it |
 | [`src/docs/evolution_history/`](src/docs/evolution_history/README.md) | the working papers: the journal, the day-one specification, the drift list |
 
