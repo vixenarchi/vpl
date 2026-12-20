@@ -8,6 +8,19 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-20
+
+### Fixed
+
+- **VA-LINK-OFF-01** — the desk share dialog (vd/vc/va) now has an explicit
+  **turn it off** control and a make-link that revokes any earlier link first,
+  so a rotated token cannot leave the old URL alive; copy is disabled while
+  there is no link.
+- **VP-LABEL-01 remainder** — the `until` date placeholder repeats its label,
+  the redeem field has a real `<label for="rd-code">use a code</label>`, matching
+  aria-label and placeholder, and the dock's accessible name matches its
+  placeholder (“ask about what is on screen”).
+
 ## [0.6.6] - 2026-12-19
 
 ### Fixed

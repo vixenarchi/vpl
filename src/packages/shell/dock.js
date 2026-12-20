@@ -170,7 +170,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
               title="ask about what is on screen">✎</button>
       <form class="dock-form" autocomplete="off">
         <input class="dock-input" type="text" spellcheck="false"
-               placeholder="${esc(placeholder || 'ask about what is on screen…')}" aria-label="ask the model">
+               placeholder="${esc(placeholder || 'ask about what is on screen…')}" aria-label="ask about what is on screen">
         <button class="dock-go" type="submit">ask</button>
       </form>
       <button type="button" class="dock-x" data-a="hide" title="put the transcript away" hidden>▾</button>

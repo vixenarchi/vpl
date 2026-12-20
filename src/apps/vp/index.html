@@ -49,7 +49,7 @@
         <label for="mk-credits">calls each</label>
         <input id="mk-credits" aria-label="calls each" placeholder="calls each" type="number" min="1" step="1" value="100">
         <label for="mk-until">until</label>
-        <input id="mk-until" aria-label="until" type="date">
+        <input id="mk-until" aria-label="until" placeholder="until" type="date">
         <label for="mk-label">label</label>
         <input id="mk-label" aria-label="label" type="text" placeholder="label — for whom" maxlength="40">
       </div>
@@ -81,8 +81,9 @@
       <p class="lede">paste the code somebody gave you. it becomes a key you can
         put into any app of the suite instead of a provider key.</p>
       <div class="form-row">
-        <input id="rd-code" aria-label="the code to redeem" type="text" spellcheck="false" autocapitalize="none"
-               placeholder="vpc_…" class="wide">
+        <label for="rd-code">use a code</label>
+        <input id="rd-code" aria-label="use a code" type="text" spellcheck="false" autocapitalize="none"
+               placeholder="use a code — vpc_…" class="wide">
       </div>
       <div class="form-foot">
         <button id="rd-go" class="primary" type="button">take it</button>

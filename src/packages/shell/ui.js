@@ -239,6 +239,7 @@ export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
   <div class="share-link-row">
     <input id="share-link" type="text" readonly placeholder="no link yet">
     <button id="share-make" class="ghost" type="button">make link</button>
+    <button id="share-off" class="ghost danger" type="button" hidden>turn it off</button>
   </div>
   <button id="share-copy" class="ghost" type="button">copy the link</button>
 
@@ -262,6 +263,9 @@ export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
     const rows = await db.listShares(project().id);
     const link = rows.find((r) => r.code);
     $('#share-link').value = link ? `${location.origin}/?s=${link.code}` : '';
+    $('#share-copy').disabled = !link;
+    $('#share-make').hidden = !!link;
+    $('#share-off').hidden = !link;
     const list = $('#share-list');
     list.innerHTML = '';
     for (const r of rows.filter((x) => !x.code)) {
@@ -291,9 +295,20 @@ export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
   $('#share-x').onclick = () => $('#share-dialog').close();
   $('#share-make').onclick = async () => {
     try {
+      /* a new link replaces any earlier one: an old URL must not stay alive */
+      const old = (await db.listShares(project().id)).find((r) => r.code);
+      if (old) await db.revokeShare(old.id);
       const row = await db.makeLink(project().id);
-      $('#share-link').value = `${location.origin}/?s=${row.code}`;
+      await paintShares();
       msg('#share-msg', 'a link that reads; it never writes', 'ok');
+    } catch (err) { msg('#share-msg', err.message, 'bad'); }
+  };
+  $('#share-off').onclick = async () => {
+    try {
+      const old = (await db.listShares(project().id)).find((r) => r.code);
+      if (old) await db.revokeShare(old.id);
+      await paintShares();
+      msg('#share-msg', 'the link is off', 'ok');
     } catch (err) { msg('#share-msg', err.message, 'bad'); }
   };
   $('#share-copy').onclick = async () => {
