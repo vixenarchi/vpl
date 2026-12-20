@@ -8,6 +8,22 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+### Added
+
+- **Warm Quiet creative system** — shared `creative.css` + `tokens.css` scales
+  (spacing, radii, warm shadows, focus ring), per-app CSS aligned, one empty
+  state per app with its create action, global find (Ctrl/Cmd+K), header app
+  switcher; `stage.sh` carries the new shell files.
+- **Mobile + dark mode (round 4)** — `mobile.css` 430px phone layout (single
+  column, 44px touch targets, bottom bar + switcher), chat/team moved to shell
+  tokens so dark mode reaches them; chat composer kept as two-row textarea.
+- **Hackathon artifacts (round 3)** — `agent-manifest.json`,
+  `agents/vpl-network.json`, shell `agentic.js/css` run-an-agent panel,
+  `src/apps/home/` one-screen intro, gap/QA docs; Creative team r2/r3 branches
+  merged on top of 0.7.24.
+
 ## [0.7.24] - 2026-12-20
 
 ### Added
