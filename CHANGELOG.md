@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-20
+
+### Fixed
+
+- **vn-02** — saving the display name in settings now calls the app's
+  `onSaved` hook, so the corner identity repaints immediately as well as after
+  reload (names shorter than six characters remain refused with a sentence, as
+  the field placeholder already says).
+
 ## [0.7.8] - 2026-12-20
 
 ### Fixed

@@ -370,6 +370,8 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       /* the line is repainted from what was just written, and the re-read only
        * fills in what it did not know (the email, whether Google named them) */
       await paintYou(name);
+      /* every app paints the corner from the same session: tell it now */
+      if (onSaved) onSaved();
     } catch (e) {
       say(e.message || 'the name did not save', 'bad');
     }

@@ -11,7 +11,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 ![made without a framework](https://img.shields.io/badge/framework-none-b4531f)
 ![no build step](https://img.shields.io/badge/build-none-0f7f7a)
 [license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
-[![version](https://img.shields.io/badge/version-0.7.8-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.7.9-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
 
 ---
 
