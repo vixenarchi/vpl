@@ -2032,9 +2032,10 @@ function paintLock() {
   if (S.current) {
     const blocked = locked || (S.lockPause && !S.lockHeld);
     const editable = canEdit(S.current) && !blocked;
-    if (el.title) el.title.readOnly = !editable;
+    if (el.title) el.title.readOnly = !editable || S.mode !== 'write';
     const surf = S.src ? el.mdSource : el.editable;
     if (surf) surf.contentEditable = S.mode === 'write' && editable ? 'true' : 'false';
+    if (el.mdSource) el.mdSource.readOnly = !(S.mode === 'write' && editable);
     for (const tab of el.tabs) if (tab.dataset.mode === 'write') tab.disabled = !editable;
     el.btnChild.disabled = !editable;
   }
@@ -2147,6 +2148,8 @@ function setMode(mode, opts = {}) {
 
   el.paneWrite.hidden = mode !== 'write';
   el.paneView.hidden = mode !== 'view';
+  /* a reader is not an editor: in the view tab the title is read-only too */
+  paintLock();
 
   if (mode === 'write') {
     paintWrite();
@@ -2164,6 +2167,7 @@ function setMode(mode, opts = {}) {
 /* ── editing ──────────────────────────────────────────────────────── */
 
 function runCommand(cmd, arg) {
+  if (!canEdit(S.current) || S.mode !== 'write') return;
   el.editable.focus();
   if (cmd === 'createLink') {
     const url = prompt('link url', 'https://');
@@ -2262,7 +2266,7 @@ function afterEdit() {
 }
 
 function onEdit() {
-  if (!canEdit(S.current)) return;
+  if (!canEdit(S.current) || S.mode !== 'write') return;
 
   S.current.title = el.title.value;
   if (S.mode === 'write' && !S.src) S.current.body = htmlToMd(el.editable);
@@ -2272,7 +2276,7 @@ function onEdit() {
 
 /* typing in the markdown view: the body is the text, marks stripped */
 function onSourceEdit() {
-  if (!canEdit(S.current)) return;
+  if (!canEdit(S.current) || S.mode !== 'write') return;
   const text = el.mdSource.value;
   S.current.body = S.marks ? withoutMarks(text) : text.replace(/\r/g, '');
   afterEdit();
@@ -2434,7 +2438,7 @@ function paintCurrentControls() {
   const inBin = !!note.deleted_at || isBinnedShare(note);
   const owned = note.user_id === myId();
   const editable = canEdit(note);
-  el.title.readOnly = !editable;
+  el.title.readOnly = !editable || S.mode !== 'write';
   el.btnDel.textContent = inBin ? 'restore' : 'delete';
   el.btnDel.classList.toggle('restore', inBin);
   el.btnDel.hidden = !owned;         // not yours to bin
