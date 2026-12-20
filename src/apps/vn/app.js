@@ -515,7 +515,14 @@ function wire() {
   }
   if (el.readerTheme) el.readerTheme.addEventListener('click', toggleTheme);
 
-  el.btnList.addEventListener('click', () => el.list.classList.toggle('open'));
+  el.btnList.addEventListener('click', () => {
+    const mobile = window.matchMedia('(max-width: 720px)').matches;
+    if (mobile) el.list.classList.toggle('open');
+    else document.body.classList.toggle('rail-hidden');
+    el.btnList.setAttribute('aria-expanded', String(mobile
+      ? el.list.classList.contains('open')
+      : !document.body.classList.contains('rail-hidden')));
+  });
   el.btnNew.addEventListener('click', newNote);
   el.btnChild.addEventListener('click', () => newChildNote());
 
@@ -1073,6 +1080,7 @@ function paintList(force = false) {
 function listRow(n, depth, hasKids, collapsed, hidden) {
   const li = document.createElement('li');
   li.setAttribute('role', 'treeitem');
+  li.setAttribute('aria-level', String(depth + 1));
   if (hidden) li.hidden = true;
   if (hasKids) li.setAttribute('aria-expanded', String(!collapsed));
 

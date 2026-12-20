@@ -169,6 +169,8 @@ button.google {
 
 
 /* ── workspace ──────────────────────────────────────────────────── */
+body.rail-hidden .list { display: none; }
+
 .workspace {
   flex: 1;
   display: flex;

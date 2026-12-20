@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-20
+
+### Fixed
+
+- **vn-03** — tree rows carry `aria-level` from their depth.
+- **vn-04** — ☰ toggles the tree on desktop (`rail-hidden`) as well as the
+  mobile drawer, and updates `aria-expanded`.
+- **vz-02** — the “curtain, not a lock” warning is visible inside a project too,
+  not only on the empty welcome.
+- **vp-02** — explains what happens to an unused expired code and that
+  “spent” counts calls, not money.
+
 ## [0.7.6] - 2026-12-20
 
 ### Fixed
