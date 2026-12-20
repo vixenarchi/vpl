@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-20
+
+### Fixed
+
+- **Host backlog team findings** — vc's new check is named `untitled check`
+  (was `untitled job`; shell desk uses the app's own thing word); vd's answer
+  heading says `the answer` to match va; vn settings save refreshes the corner
+  identity with `paintWho()` after a rename.
+
 ## [0.7.4] - 2026-12-20
 
 ### Fixed

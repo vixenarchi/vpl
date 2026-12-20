@@ -225,7 +225,7 @@ function evRows() {
 /* title and brief save themselves; a job with no name is a job you lose */
 const saveProject = debounce(async () => {
   if (!S.project || S.role !== 'owner') return;
-  const title = $('#proj-title').value.trim() || 'untitled job';
+  const title = $('#proj-title').value.trim() || 'untitled check';
   const brief = $('#brief').value;
   try {
     S.project = await db.updateProject(S.project.id, { title, brief });

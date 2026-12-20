@@ -363,7 +363,7 @@ export function deskScreen({
     };
 
     $('#btn-new').onclick = async () => {
-      const p = await db.createProject('untitled job', DEFAULT_TEMPLATE);
+      const p = await db.createProject('untitled ' + thing, DEFAULT_TEMPLATE);
       await hooks.loadProjects();
       await openJob(p.id);
       $('#proj-title').focus();

@@ -74,7 +74,7 @@ const D = deskScreen({
     briefPlaceholder: 'what is asked of this job — a sentence is enough',
     briefAria: 'what is asked of this job',
     inputsNote: 'tender papers, minutes, notes, a pdf — what the model reads.',
-    answerHead: 'output',
+    answerHead: 'the answer',
     outNone: "the document appears here. read it, change it, print it — what is written is yours, not the model's.",
     welcome: {
       title: 'inputs in, a document out',

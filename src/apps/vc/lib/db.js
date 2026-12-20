@@ -23,7 +23,7 @@ const O = 'id,project_id,run_id,user_id,kind,title,body,pos,target_id,created_at
 const desk = deskKit({
   prefix: 'vc',
   select: { P, A, R, O },
-  title: 'untitled job',
+  title: 'untitled check',
   template: 'offer',
   targets: true,
 });

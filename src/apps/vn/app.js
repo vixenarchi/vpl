@@ -3833,7 +3833,17 @@ function wireSettings() {
     SET = settings.mountSettings({
     dialog: document.getElementById('ai-dialog'),
     proxy: engine.PROXY,
-    onSaved: () => { try { paintSpec(); } catch { } try { paintAiHint(); } catch { } },
+    onSaved: () => {
+      try { paintSpec(); } catch { }
+      try { paintAiHint(); } catch { }
+      /* the name in the corner follows a rename in this same dialog */
+      (async () => {
+        const fresh = await db.currentUser?.().catch(() => null);
+        const ses = await db.session().catch(() => null);
+        const u = fresh || ses?.user;
+        if (u) who.paintWho(document.getElementById('who'), { user: u });
+      })().catch(() => {});
+    },
     /* the person, in the same dialog as the key: the old second dialog was the
      * same three fields in another place. vn is the one app that also owns the
      * data, so it is the one that can say what deleting it would destroy. */
