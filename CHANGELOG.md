@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.20] - 2026-12-20
+
+### Fixed
+
+- **VN-LOCK-01 stale leases** — the edit lock lease is 30 s with a 10 s
+  heartbeat (was 60 s / 12 s), so a closed or crashed tab frees the note
+  sooner; expired rows already do not block (the RPC checks `until > now()`).
+
 ## [0.7.19] - 2026-12-20
 
 ### Added

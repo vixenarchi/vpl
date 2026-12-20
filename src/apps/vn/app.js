@@ -2096,7 +2096,7 @@ function lockStart() {
   if (!locks || !S.current || !canEdit(S.current)) { paintLock(); return; }
   if (S.lockPause) { paintLock(); return; }
   lockTick(false);
-  S.lockTimer = setInterval(() => { if (!document.hidden) lockTick(false); }, 12000);
+  S.lockTimer = setInterval(() => { if (!document.hidden) lockTick(false); }, 10000);
 }
 
 /* Clicks queue behind each other: a release RPC still in flight must finish
