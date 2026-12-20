@@ -1,4 +1,4 @@
-import { client, session, signIn, signOut } from '/vendor/db.js';
+import { client, session, signIn, signInWithGoogle, signOut } from '/vendor/db.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let db, me, members = [], busy = false;
@@ -55,10 +55,14 @@ async function enter() {
 }
 $('#login').addEventListener('submit', async (e) => {
   e.preventDefault(); $('#login-err').textContent = '';
-  try { await signIn($('#email').value.trim(), $('#pass').value); await enter(); }
+  try { const email = $('#email').value.trim(); await signIn(email.includes('@') ? email : email.toLowerCase() + '@vpl.local', $('#pass').value); await enter(); }
   catch (err) { $('#login-err').textContent = err.message || String(err); }
 });
 $('#btn-out').onclick = async () => { await signOut(); await enter(); };
+$('#btn-google').onclick = async () => {
+  $('#login-err').textContent = '';
+  try { await signInWithGoogle(); } catch (err) { $('#login-err').textContent = err.message || String(err); }
+};
 $('#add').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = $('#f-email').value.trim().toLowerCase();

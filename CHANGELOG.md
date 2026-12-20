@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.18] - 2026-12-20
+
+### Fixed
+
+- **chat/team sign-in** — both pages now offer “continue with Google” (same
+  Supabase OAuth as the apps) and accept a bare username (`name` becomes
+  `name@vpl.local`), so a Google-only account can enter the chat bus.
+
 ## [0.7.16] - 2026-12-20
 
 ### Fixed

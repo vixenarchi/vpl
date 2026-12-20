@@ -50,10 +50,11 @@
 <section id="gate" hidden>
   <h2>sign in to chat</h2>
   <form id="login">
-    <label>email</label><input id="email" type="email" autocomplete="username" required>
+    <label>email</label><input id="email" type="text" autocomplete="username" required>
     <label>password</label><input id="pass" type="password" autocomplete="current-password" required>
     <div class="err" id="login-err"></div>
     <button class="primary" type="submit">sign in</button>
+    <button id="btn-google" type="button" style="margin-top:8px;width:100%">continue with Google</button>
   </form>
 </section>
 <div id="app" class="wrap" hidden>
