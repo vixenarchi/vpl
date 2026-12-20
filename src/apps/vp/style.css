@@ -77,7 +77,7 @@ body {
   font: inherit; font-size: .86rem;
   padding: 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
 }
@@ -208,3 +208,25 @@ button { font: inherit; cursor: pointer; }
   .form-row input.wide { min-width: 100%; }
   .kv { grid-template-columns: 74px 1fr; }
 }
+
+/* ── empty state ─────────────────────────────────────────────────────
+ * What an app shows before anything exists in it: one sentence about what
+ * the app is for and the one button that makes the first thing. Every value
+ * here comes from the shell tokens, so a theme change carries it. */
+.launch { padding: 24px 16px; text-align: center; color: var(--ink-2); }
+.launch h2 {
+  font-family: var(--serif); font-size: 1.32rem; font-weight: 500;
+  line-height: 1.2; color: var(--ink); margin: 0 0 8px;
+}
+.launch p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2); margin: 0 0 16px; }
+.launch .muted { font-size: 0.78rem; color: var(--ink-3); margin: 12px 0 0; }
+.launch .primary, .launch .launch-go {
+  display: inline-block; font-size: 0.86rem; line-height: 1.2; padding: 8px 16px;
+  border-radius: var(--radius); text-decoration: none;
+}
+.launch .launch-go { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+.launch .launch-go:hover { background: var(--mark); border-color: var(--mark); color: var(--paper); }
+.launch .primary:focus-visible, .launch .launch-go:focus-visible {
+  outline: 2px solid var(--mark); outline-offset: 2px;
+}
+@media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }

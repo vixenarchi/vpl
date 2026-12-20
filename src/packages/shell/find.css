@@ -1,0 +1,183 @@
+/* vpl · shell — find. Warm Quiet: one paper field, hairline groups, the accent
+ * used once (the field mark and the chosen row's edge). Nothing here is an app's
+ * own colours; these are the shell's tokens, staged with the rest. */
+
+.vfind {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: start center;
+  padding: 12vh 16px 24px;
+}
+.vfind[hidden] { display: none; }
+
+.vfind-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+html.vfind-open, html.vfind-open body { overflow: hidden; }
+
+.vfind-panel {
+  position: relative;
+  width: min(46rem, 100%);
+  max-height: 72vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 1px 0 var(--paper-3), 0 24px 48px -24px color-mix(in srgb, var(--ink) 45%, transparent);
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  overflow: hidden;
+}
+
+/* the one field: no box, a rule under it, the accent mark on the left */
+.vfind-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.vfind-mark {
+  color: var(--mark);
+  font-size: 1.00rem;
+  line-height: 1;
+}
+.vfind-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.00rem;
+  padding: 4px 0;
+  outline: none;
+}
+.vfind-input::placeholder { color: var(--ink-3); }
+.vfind-input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.vfind-status {
+  color: var(--ink-3);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.vfind-close,
+.vfind-kbd,
+.vfind-foot kbd {
+  font-family: var(--mono);
+  font-size: 0.70rem;
+  line-height: 1;
+  color: var(--ink-3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.vfind-close { cursor: pointer; }
+.vfind-close:hover { color: var(--ink); border-color: var(--line-strong); }
+
+/* results */
+.vfind-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.vfind-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.vfind-app {
+  color: var(--ink-3);
+  font-size: 0.70rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.vfind-count {
+  color: var(--ink-3);
+  font-size: 0.70rem;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.vfind-hit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 16px 8px 15px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.vfind-hit:hover { background: var(--paper-2); }
+.vfind-hit.is-active {
+  background: var(--paper-2);
+  border-left-color: var(--mark);
+}
+.vfind-title {
+  color: var(--ink);
+  font-size: 0.86rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vfind-where {
+  color: var(--ink-3);
+  font-size: 0.70rem;
+  white-space: nowrap;
+  align-self: center;
+}
+.vfind-snip {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  line-height: 1.32;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vfind-empty {
+  margin: 0;
+  padding: 24px 16px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.vfind-empty[hidden] { display: none; }
+
+.vfind-foot {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: 0.70rem;
+  background: var(--paper-2);
+}
+.vfind-foot span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* the header button: an icon like the others, with the shortcut inside it */
+.vfind-btn { display: inline-flex; align-items: center; gap: 4px; }
+.vfind-btn-mark { font-size: 1.00rem; line-height: 1; }
+.vfind-kbd {
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-size: 0.70rem;
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  .vfind { padding-top: 8vh; }
+  .vfind-kbd, .vfind-foot { display: none; }
+  .vfind-snip { display: none; }
+}

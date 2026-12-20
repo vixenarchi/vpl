@@ -11,16 +11,16 @@
  */
 
 :root {
-  --rule: #e2dbcf;
-  --rule-strong: #c9bfae;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #3f6b4f;
-  --key: #1f1d1a;
-  --val: #4a453e;
+  --key: var(--ink);
+  --val: var(--ink-2);
 }
 
 [data-theme='dark'] {
-  --rule: #3a332a;
-  --rule-strong: #574c3d;
+  --rule: var(--line);
+  --rule-strong: var(--line-strong);
   --ok: #8fc4a2;
   --key: #f7f3ec;
   --val: #ddd6cb;
@@ -47,7 +47,7 @@ input[type='text'], input[type='password'], input[type='search'], textarea, sele
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0.28rem 0.42rem;
 }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
@@ -138,7 +138,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 .pager b { font-family: var(--mono); }
 .pager button {
   border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink-2);
-  border-radius: 3px; padding: 0.05rem 0.4rem; font-size: 0.76rem;
+  border-radius: 4px; padding: 0.05rem 0.4rem; font-size: 0.76rem;
 }
 .pager button:disabled { opacity: 0.35; }
 
@@ -171,7 +171,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
 .pair:hover .row-tools, .pair.on .row-tools { opacity: 1; }
 .row-tools button {
   border: none; background: none; color: var(--ink-3);
-  font-size: 0.74rem; padding: 0.05rem 0.3rem; border-radius: 3px;
+  font-size: 0.74rem; padding: 0.05rem 0.3rem; border-radius: 4px;
 }
 .row-tools button:hover { color: var(--ink); background: var(--paper-3); }
 
@@ -352,3 +352,25 @@ body[data-role='view'] #proj-title { pointer-events: none; }
   border-radius: var(--radius); color: var(--ink-3); cursor: pointer; white-space: nowrap;
 }
 .proj-row button.leave:hover { color: var(--ink); border-color: var(--ink-3); }
+
+/* ── empty state ─────────────────────────────────────────────────────
+ * What an app shows before anything exists in it: one sentence about what
+ * the app is for and the one button that makes the first thing. Every value
+ * here comes from the shell tokens, so a theme change carries it. */
+.launch { padding: 24px 16px; text-align: center; color: var(--ink-2); }
+.launch h2 {
+  font-family: var(--serif); font-size: 1.32rem; font-weight: 500;
+  line-height: 1.2; color: var(--ink); margin: 0 0 8px;
+}
+.launch p { font-size: 0.86rem; line-height: 1.6; color: var(--ink-2); margin: 0 0 16px; }
+.launch .muted { font-size: 0.78rem; color: var(--ink-3); margin: 12px 0 0; }
+.launch .primary, .launch .launch-go {
+  display: inline-block; font-size: 0.86rem; line-height: 1.2; padding: 8px 16px;
+  border-radius: var(--radius); text-decoration: none;
+}
+.launch .launch-go { background: var(--ink); color: var(--paper); border: 1px solid var(--ink); }
+.launch .launch-go:hover { background: var(--mark); border-color: var(--mark); color: var(--paper); }
+.launch .primary:focus-visible, .launch .launch-go:focus-visible {
+  outline: 2px solid var(--mark); outline-offset: 2px;
+}
+@media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }

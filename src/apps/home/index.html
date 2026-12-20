@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>vpl · a public work surface</title>
+<meta name="description" content="vpl — a public work surface for people and agents: notes, requirements, files and decisions on one quiet page.">
+<link rel="icon" href="/icons/v.svg" type="image/svg+xml">
+<meta name="theme-color" content="#faf8f4">
+<!-- No fonts, no images, no build: this page is the whole landing layer. -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+
+  <!-- 1 · what this is -->
+  <header class="intro">
+    <p class="eyebrow">vpl · public work surface</p>
+    <h1>Papers, decisions and files in the open — written once, read by people and <em>agents</em> alike.</h1>
+    <p class="lede">
+      vpl is a public work surface. Notes, requirements, files and decisions live in plain text,
+      at stable addresses, so a colleague and an agent can read the same sentence and disagree out loud.
+      Nine small apps share one palette and one rule: whoever has the link can see the work.
+    </p>
+    <div class="acted">
+      <a class="primary" href="https://vn.terg.hr/" rel="noopener">Open the notes</a>
+      <span class="aside">Start in vn. Every other app is one row away.</span>
+    </div>
+  </header>
+
+  <!-- 2 · the nine apps, one line each -->
+  <section aria-labelledby="apps-h">
+    <div class="section-head">
+      <h2 id="apps-h">The nine</h2>
+      <span>one workspace each, one palette shared</span>
+    </div>
+    <ul class="apps">
+      <li><a href="https://vn.terg.hr/" rel="noopener"><span class="code">vn</span><span class="name">notes</span><span class="say">Light notes, one page at a time, signed or shared.</span></a></li>
+      <li><a href="https://vi.terg.hr/" rel="noopener"><span class="code">vi</span><span class="name">ideas</span><span class="say">Rough thoughts kept before they harden into plans.</span></a></li>
+      <li><a href="https://vr.terg.hr/" rel="noopener"><span class="code">vr</span><span class="name">requirements</span><span class="say">A sheet of rows, one testable sentence each.</span></a></li>
+      <li><a href="https://vz.terg.hr/" rel="noopener"><span class="code">vz</span><span class="name">dictionary</span><span class="say">A project as a key, a value, and everything in text.</span></a></li>
+      <li><a href="https://vd.terg.hr/" rel="noopener"><span class="code">vd</span><span class="name">documents</span><span class="say">Inputs in, one document out: tender to offer, minutes to plan.</span></a></li>
+      <li><a href="https://vc.terg.hr/" rel="noopener"><span class="code">vc</span><span class="name">compliance</span><span class="say">Rules and evidence in, a verdict for every control out.</span></a></li>
+      <li><a href="https://vp.terg.hr/" rel="noopener"><span class="code">vp</span><span class="name">keys &amp; codes</span><span class="say">Handles and codes, held outside the page you paste them in.</span></a></li>
+      <li><a href="https://va.terg.hr/" rel="noopener"><span class="code">va</span><span class="name">architecture</span><span class="say">The pile in, the picture out: a reading of a real environment.</span></a></li>
+      <li><a href="https://vf.terg.hr/" rel="noopener"><span class="code">vf</span><span class="name">files</span><span class="say">Light files, kept beside the notes that cite them.</span></a></li>
+    </ul>
+  </section>
+
+  <!-- 3 · the three terms that keep it honest -->
+  <section aria-labelledby="terms-h">
+    <div class="section-head">
+      <h2 id="terms-h">Terms</h2>
+      <span>the same for people and agents</span>
+    </div>
+    <dl class="terms">
+      <div>
+        <dt>Public by default</dt>
+        <dd>The published work is readable, and a share link is the whole permission story.</dd>
+      </div>
+      <div>
+        <dt>One palette</dt>
+        <dd>Paper, ink and a single accent. No app invents its own colour.</dd>
+      </div>
+      <div>
+        <dt>Plain text</dt>
+        <dd>Markdown in, markdown out. A machine can diff what a person wrote.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <footer class="foot">
+    Each app also publishes an <code>agent-manifest.json</code>, so an agent can enter at any door and read the same work.
+  </footer>
+
+</main>
+</body>
+</html>

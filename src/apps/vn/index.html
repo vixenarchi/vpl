@@ -11,6 +11,8 @@
 <!-- the shell: palette, type scale, page foundation. Copied into vendor/ by
      ./stage, so this app ships with its own copy of the shared look. -->
 <link rel="stylesheet" href="/vendor/tokens.css">
+<link rel="stylesheet" href="/vendor/find.css">
+<link rel="stylesheet" href="/vendor/agentic.css">
 <link rel="stylesheet" href="/style.css">
 
 <!-- The saved theme is applied before first paint so nothing flashes. -->
@@ -78,8 +80,13 @@
     <main id="main" class="main">
 
       <section id="view-none" class="placeholder">
-        <p>no note open.</p>
-        <p class="muted">press ＋ or Alt+N to start one · <kbd>Ctrl</kbd>+<kbd>/</kbd> for shortcuts</p>
+        <div class="launch">
+          <h2>notes that nest</h2>
+          <p>write in plain text or markdown, drop a note on another to nest it,
+            and share one link without an account.</p>
+          <button id="launch-new" class="primary" type="button" data-forward="btn-new">write a note</button>
+          <p class="muted"><kbd>Alt</kbd>+<kbd>N</kbd> starts one · <kbd>Ctrl</kbd>+<kbd>/</kbd> lists the shortcuts</p>
+        </div>
       </section>
 
       <section id="view-note" class="note" hidden>
@@ -277,9 +284,22 @@
   </div>
 </div>
 
+<script>
+/* ── the empty state's button ──────────────────────────────────────
+ * One forward to the control it names: the welcome card must lead to the
+ * app's create form, and that form's one entry point already exists. */
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-forward]');
+  if (b) document.getElementById(b.dataset.forward)?.click();
+});
+</script>
 <script src="/config.local.js"></script>
 <script type="module" src="/vendor/gate.js"></script>
+<script type="module" src="/vendor/find.js"></script>
+<script type="module" src="/vendor/agentic.js"></script>
 <script type="module" src="/app.js"></script>
+<!-- the app switcher: one click from here to any of the nine (vendor/switcher.js) -->
+<script type="module" src="/vendor/switcher.js"></script>
   <!-- settings: one component, the same in every app (vendor/settings.js) -->
   <dialog id="ai-dialog" class="dialog"></dialog>
 </body>
