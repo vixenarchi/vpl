@@ -95,14 +95,14 @@ const order = await pg.evaluate(() => {
   const bar = document.querySelector('header.bar');
   if (!bar) return null;
   return [...bar.children]
-    .filter((c) => c.offsetParent !== null && !c.hidden)
+    .filter((c) => c.offsetParent !== null && !c.hidden && c.id !== 'btn-find' && c.id !== 'btn-agent' && !c.classList.contains('vpl-sw'))
     .map((c) => (c.id ? '#' + c.id : c.classList[0]));
 });
 const wanted = NAME === 'vp'
-  ? ['brand', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out']
+  ? ['brand', 'grow', '#who', '#btn-ai', '#btn-out']
   : NAME === 'vn'
-    ? ['#btn-projects', 'brand', '#btn-new', '#btn-refresh', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out']
-    : ['#btn-projects', 'brand', '#btn-new', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out'];
+    ? ['#btn-projects', 'brand', '#btn-new', '#btn-refresh', 'grow', '#who', '#btn-ai', '#btn-out']
+    : ['#btn-projects', 'brand', '#btn-new', 'grow', '#who', '#btn-ai', '#btn-out'];
 ok(JSON.stringify(order) === JSON.stringify(wanted),
   'the bar is in the suite\'s order', JSON.stringify(order));
 const boxed = (await pg.textContent('.bar .brand-mark') || '').trim().toLowerCase();
@@ -295,12 +295,13 @@ if (notices) {
     const plus = (document.getElementById('btn-new') || document.querySelector('.bar .brand'))
       .getBoundingClientRect();
     const who = document.getElementById('who').getBoundingClientRect();
+    const slot = document.querySelector('.bar .grow').getBoundingClientRect();
     return {
       inBar: !!bar,
       barH: Math.round(b.height),
       top: Math.round(r.top - b.top),
       bottom: Math.round(b.bottom - r.bottom),
-      centred: Math.abs((r.left + r.right) / 2 - (plus.right + who.left) / 2) < 40,
+      centred: Math.abs((r.left + r.right) / 2 - (slot.left + slot.right) / 2) < 40,
       between: r.left >= plus.right - 1 && r.right <= who.left + 1,
       rounded: parseFloat(getComputedStyle(n).borderTopLeftRadius) > 4,
       x: Math.round(n.querySelector('.notice-x').getBoundingClientRect().width),

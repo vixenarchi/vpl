@@ -54,7 +54,7 @@ overlay.innerHTML = `
       <span class="vfind-mark" aria-hidden="true">⌕</span>
       <input id="vfind-input" class="vfind-input" type="search" role="combobox"
              aria-controls="vfind-list" aria-expanded="true" autocomplete="off"
-             spellcheck="false" placeholder="find a note, a requirement, a file, a document…">
+             spellcheck="false" placeholder="find a note, a requirement, a file, a document… (Ctrl/Cmd+Shift+F)">
       <span id="vfind-status" class="vfind-status" aria-live="polite"></span>
       <button class="vfind-close" type="button" data-close="1" title="close (esc)">esc</button>
     </div>
@@ -63,7 +63,7 @@ overlay.innerHTML = `
     <div class="vfind-foot">
       <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
       <span><kbd>↵</kbd> open</span>
-      <span><kbd>⌘K</kbd> close</span>
+      <span><kbd>⌘⇧F</kbd> close</span>
     </div>
   </div>`;
 (document.body || document.documentElement).appendChild(overlay);
@@ -255,7 +255,7 @@ overlay.addEventListener('keydown', (e) => {
 
 document.addEventListener('keydown', (e) => {
   const k = (e.key || '').toLowerCase();
-  if (k === 'k' && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+  if (k === 'f' && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey) {
     e.preventDefault();
     toggle();
   }
@@ -273,9 +273,9 @@ function addButton() {
   b.id = 'btn-find';
   b.className = 'icon vfind-btn';
   b.type = 'button';
-  b.title = 'find anything (Ctrl/Cmd+K)';
+  b.title = 'find anything (Ctrl/Cmd+Shift+F)';
   b.setAttribute('aria-label', 'find anything');
-  b.innerHTML = '<span class="vfind-btn-mark" aria-hidden="true">⌕</span><kbd class="vfind-kbd">⌘K</kbd>';
+  b.innerHTML = '<span class="vfind-btn-mark" aria-hidden="true">⌕</span><kbd class="vfind-kbd">⌘⇧F</kbd>';
   b.addEventListener('click', open);
   const ai = bar.querySelector('#btn-ai');
   bar.insertBefore(b, ai || null);
