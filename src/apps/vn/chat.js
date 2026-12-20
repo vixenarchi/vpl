@@ -103,6 +103,10 @@ $('#btn-google').onclick = async () => {
   sayErr('');
   try { await signInWithGoogle(); } catch (err) { sayErr(err.message || String(err)); }
 };
+$('#body').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#send').requestSubmit(); }
+});
+
 $('#send').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = $('#body').value.trim();

@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.23] - 2026-12-20
+
+### Fixed
+
+- **chat composer** — message box is a two-row textarea so the mic/send buttons
+  no longer squeeze it to two letters on a phone; Enter sends, Shift+Enter adds
+  a new line.
+
 ## [0.7.22] - 2026-12-20
 
 ### Added
