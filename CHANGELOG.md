@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.14] - 2026-12-20
+
+### Added
+
+- **vr row state mark** — every requirement row shows a green ✅ when its
+  status is built/verified, and a neutral literal O (Open) while it is still
+  draft/agreed; dropped rows show a muted –.
+
 ## [0.7.13] - 2026-12-20
 
 ### Added

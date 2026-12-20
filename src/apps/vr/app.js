@@ -526,12 +526,21 @@ function chipHTML(axis, value, extra = '') {
 
 /* A row is a sentence and two words. No name, no id, no long version: a person
  * writes what has to be true and clicks how hard it is and where it stands. */
+function statusMark(r) {
+  const st = r.status || '';
+  if (st === 'built' || st === 'verified') {
+    return `<span class="req-mark done" title="${esc(st)}" aria-label="${esc(st)}">✅</span>`;
+  }
+  if (st === 'dropped') return `<span class="req-mark dropped" title="dropped" aria-label="dropped">–</span>`;
+  return `<span class="req-mark open" title="${esc(st || 'open')}" aria-label="${esc(st || 'open')}">O</span>`;
+}
+
 function rowHTML(r) {
   const text = (r.statement || r.title || '').trim();
   if (S.binMode) {
     return `
     <tr data-id="${r.id}" data-ref="${esc(r.ref || '')}" class="in-bin">
-      <td class="c-req"><div class="req-open">${esc(text) || '<span class="muted">no sentence</span>'}</div></td>
+      <td class="c-req"><div class="req-open">${statusMark(r)}${esc(text) || '<span class="muted">no sentence</span>'}</div></td>
       <td class="c-strength">${esc(r.strength || '')}</td>
       <td class="c-status">${esc(r.status || '')}</td>
       <td class="c-theme">${esc(themePath(r.theme_id) || r.theme) || '<span class="muted">—</span>'}</td>
@@ -544,7 +553,7 @@ function rowHTML(r) {
   const open = S.open === r.id;
   return `
     <tr data-id="${r.id}" data-ref="${esc(r.ref || '')}" class="${open ? 'open' : ''}">
-      <td class="c-req"><div class="req-open">${esc(text) || '<span class="muted">no sentence yet</span>'}</div></td>
+      <td class="c-req"><div class="req-open">${statusMark(r)}${esc(text) || '<span class="muted">no sentence yet</span>'}</div></td>
       <td class="c-strength">${chipHTML('importance', r.strength, `data-s="${esc(r.strength)}" title="click to change"`)}</td>
       <td class="c-status">${chipHTML('status', r.status, `data-status="${esc(r.status)}" title="click to move it on"`)}</td>
       <td class="c-theme theme-cell" title="${esc(themePath(r.theme_id) || r.theme)}">${themeSelect(r, !canWrite(), `row-${r.id}-theme`)}</td>
