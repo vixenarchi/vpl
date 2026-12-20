@@ -1673,9 +1673,16 @@ function wireShare() {
   $('#share-make').onclick = async () => {
     try {
       const s = await db.makeLink(S.project.id);
-      $('#share-link').value = location.origin + '/?s=' + s.code;
+      const url = location.origin + '/?s=' + s.code;
+      $('#share-link').value = url;
       await paintShares();
-      say($('#share-msg'), 'link made — anyone with it can read', 'ok');
+      let copied = false;
+      try { await navigator.clipboard.writeText(url); copied = true; } catch {}
+      const btn = $('#share-make');
+      if (btn) btn.textContent = copied ? 'copied' : 'make link';
+      say($('#share-msg'), copied
+        ? 'link made and copied — anyone with it can read'
+        : 'link made — anyone with it can read', 'ok');
     } catch (e) { say($('#share-msg'), e.message || String(e), 'bad'); }
   };
   $('#share-copy').onclick = async () => {

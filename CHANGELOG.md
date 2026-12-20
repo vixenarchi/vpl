@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.21] - 2026-12-20
+
+### Fixed
+
+- **VPL-UX-05** — vn and vr `make link` copies the link in the same click and
+  says it copied; vf hides `#btn-share` for a non-owner instead of offering a
+  control that answers with a toast.
+
 ## [0.7.20] - 2026-12-20
 
 ### Fixed

@@ -394,6 +394,7 @@ async function openNode(id) {
   S.shares = mergeShares(S.shares, shares);
   S.current = found;
   S.showingTrash = false;
+  if (el['btn-share']) el['btn-share'].hidden = found.user_id !== myId();
 
   el['view-none'].hidden = true;
   el['view-dir'].hidden = false;

@@ -2941,7 +2941,13 @@ async function makePublicLink() {
     paintShare();
     paintList();
     paintTone();
-    shareMsg('the link is live. anyone who has it can read this chapter.');
+    const url = el.shareLink.value || '';
+    let copied = false;
+    if (url) copied = await copyText(url);
+    el.shareMake.textContent = copied ? 'copied' : 'make link';
+    shareMsg(copied
+      ? 'the link is live and copied — anyone who has it can read this chapter.'
+      : 'the link is live. anyone who has it can read this chapter.');
   } catch (err) {
     shareMsg(friendly(err));
   } finally {
