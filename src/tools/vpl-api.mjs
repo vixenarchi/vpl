@@ -228,6 +228,57 @@ async function main(argv) {
       const row = await call(`/rest/v1/${needsTable(table)}?${filter}`, { method: 'DELETE', token: t, prefer: 'return=representation' });
       return console.log(JSON.stringify(row, null, 1));
     }
+    case 'chat': {
+      const [sub, ...a] = rest;
+      const me = readCache()?.email;
+      if (!me) die('run login first');
+      if (sub === 'send') {
+        const [channel, ...words] = a;
+        const body = words.join(' ');
+        if (!channel || !body) die('usage: chat send <channel> <body>');
+        const out = await call('/rest/v1/rpc/chat_send', { method: 'POST', token: t, body: {
+          p_channel: channel, p_from: me, p_body: body,
+        } });
+        return console.log(JSON.stringify(out, null, 1));
+      }
+      if (sub === 'list') {
+        const [channel, limit] = a;
+        const q = 'select=*&order=at.desc&limit=' + (limit || 20) + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '');
+        const rows = await call('/rest/v1/chat_envelope?' + q, { token: t });
+        return console.log(JSON.stringify(rows, null, 1));
+      }
+      if (sub === 'unread') {
+        const who = a[0] || me;
+        const rows = await call('/rest/v1/rpc/chat_unread', { method: 'POST', token: t, body: { p_member: who } });
+        return console.log(JSON.stringify(rows, null, 1));
+      }
+      if (sub === 'read') {
+        const [channel] = a;
+        if (!channel) die('usage: chat read <channel>');
+        await call('/rest/v1/rpc/chat_mark_read', { method: 'POST', token: t, body: { p_channel: channel, p_member: me } });
+        return console.log(`read ${channel}`);
+      }
+      if (sub === 'watch') {
+        const [channel, seconds = '60'] = a;
+        const since = new Date().toISOString();
+        const until = Date.now() + Number(seconds) * 1000;
+        let cursor = since;
+        while (Date.now() < until) {
+          const q = 'select=*&order=at.asc&at=gt.' + encodeURIComponent(cursor)
+            + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '');
+          const rows = await call('/rest/v1/chat_envelope?' + q, { token: t });
+          for (const r of rows) {
+            console.log(JSON.stringify(r));
+            cursor = r.at;
+            await call('/rest/v1/rpc/chat_mark_read', { method: 'POST', token: t, body: { p_channel: r.channel, p_member: me } });
+          }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+        return;
+      }
+      die('usage: chat send|list|unread|read|watch');
+      return;
+    }
     case 'rpc': {
       const [fn, args] = rest;
       const out = await call(`/rest/v1/rpc/${needsTable(fn)}`, { method: 'POST', token: t, body: (await bodyOf(args)) || {} });
