@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.15] - 2026-12-20
+
+### Added
+
+- **G-01 SSO** — a sign-in on any `*.terg.hr` app now writes the Supabase
+  session to a Secure same-site cookie on `.terg.hr`; every other app reads
+  the newest session from it, so switching apps no longer asks for a password
+  again. Localhost/127.0.0.1 keeps per-port localStorage for the test suite.
+
 ## [0.7.14] - 2026-12-20
 
 ### Added

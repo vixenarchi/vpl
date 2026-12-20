@@ -33,6 +33,37 @@ function makeAuth(url, key, opts) {
 
   const emit = (event) => { for (const fn of listeners) { try { fn(event, session); } catch { /* a listener must not break the client */ } } };
 
+  /* One sign-in for the whole suite on terg.hr: the session also lives in a
+   * secure cookie on the shared parent domain. A cookie is the only store every
+   * subdomain can read; it is the same trust boundary as localStorage on one
+   * origin. Only production terg.hr gets it — local tests keep per-port stores. */
+  const SSO = typeof location !== 'undefined' && /\.terg\.hr$/i.test(location.hostname) ? '.terg.hr' : '';
+  const SSO_NAME = 'vpl-sso';
+  function readCookie() {
+    if (!SSO || typeof document === 'undefined') return null;
+    try {
+      const raw = document.cookie.split('; ').find((c) => c.startsWith(SSO_NAME + '='))?.slice(SSO_NAME.length + 1);
+      if (!raw) return null;
+      const s = JSON.parse(decodeURIComponent(raw));
+      return s && s.access_token ? s : null;
+    } catch { return null; }
+  }
+  function writeCookie(s) {
+    if (!SSO || typeof document === 'undefined') return;
+    try {
+      if (!s) {
+        document.cookie = SSO_NAME + '=; Domain=' + SSO + '; Path=/; Max-Age=0; Secure; SameSite=Lax';
+        return;
+      }
+      const raw = encodeURIComponent(JSON.stringify({
+        access_token: s.access_token, refresh_token: s.refresh_token,
+        token_type: s.token_type || 'bearer', expires_in: s.expires_in || 3600,
+        expires_at: s.expires_at || 0, user: s.user || null,
+      }));
+      if (raw.length < 3900) document.cookie = SSO_NAME + '=' + raw + '; Domain=' + SSO + '; Path=/; Max-Age=2592000; Secure; SameSite=Lax';
+    } catch { /* a blocked cookie must not stop a sign-in */ }
+  }
+
   function read() {
     if (!store) return null;
     try {
@@ -42,11 +73,17 @@ function makeAuth(url, key, opts) {
          * by number, because `.10` sorts before `.2` as text */
         const parts = Object.keys(store).filter((k) => k.startsWith(KEY + '.'))
           .sort((a, b) => Number(a.slice(KEY.length + 1)) - Number(b.slice(KEY.length + 1)));
-        if (!parts.length) return null;
-        raw = parts.map((k) => store.getItem(k)).join('');
+        if (parts.length) raw = parts.map((k) => store.getItem(k)).join('');
       }
-      const s = JSON.parse(raw);
-      return s && s.access_token ? s : null;
+      let local = null;
+      if (raw) { try { const s = JSON.parse(raw); if (s && s.access_token) local = s; } catch {} }
+      const shared = readCookie();
+      /* prefer the newest session: another subdomain may have just refreshed it */
+      if (shared && (!local || (shared.expires_at || 0) > (local.expires_at || 0))) {
+        try { store.setItem(KEY, JSON.stringify(shared)); } catch {}
+        return shared;
+      }
+      return local;
     } catch { return null; }
   }
 
@@ -54,9 +91,10 @@ function makeAuth(url, key, opts) {
     session = s;
     if (!store) return;
     try {
-      if (!s) { store.removeItem(KEY); return; }
+      if (!s) { store.removeItem(KEY); writeCookie(null); return; }
       store.setItem(KEY, JSON.stringify(s));
     } catch { /* a full or blocked storage must not stop a sign-in */ }
+    writeCookie(s);
   }
 
   /* Three base64url parts, or it is not a token. A truncated chunk left behind by
