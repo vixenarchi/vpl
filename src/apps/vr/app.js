@@ -836,7 +836,8 @@ function queue(id, field, value) {
     pending.delete(key);
     try {
       const patch = { [field]: value };
-      const row = await db.updateReq(id, patch);
+      const before = S.reqs.find((r) => r.id === id)?.updated_at;
+      const row = await db.updateReq(id, patch, before);
       const at = S.reqs.findIndex((r) => r.id === id);
       if (at >= 0) S.reqs[at] = row;
       if (['strength', 'status', 'kind', 'theme', 'theme_id'].includes(field)) {
@@ -849,10 +850,26 @@ function queue(id, field, value) {
       say($(`#d-msg-${id}`), 'saved', 'ok');
       setTimeout(() => { const m = $(`#d-msg-${id}`); if (m && m.textContent === 'saved') say(m, ''); }, 1400);
     } catch (e) {
-      say($(`#d-msg-${id}`), e.message || String(e), 'bad');
+      if (e.code === 'STALE' && S.project) {
+        const rows = await db.listReqs(S.project.id).catch(() => []);
+        if (rows.length) S.reqs = rows;
+        paintSheet();
+        say($(`#d-msg-${id}`), 'changed somewhere else — reloaded the saved copy', 'bad');
+      } else say($(`#d-msg-${id}`), e.message || String(e), 'bad');
     }
   }, 700));
 }
+
+async function refreshRows() {
+  if (!S.project) return;
+  const rows = await db.listReqs(S.project.id).catch(() => []);
+  if (!rows.length) return;
+  const changed = rows.length !== S.reqs.length ||
+    rows.some((r, i) => S.reqs[i]?.id !== r.id || S.reqs[i]?.updated_at !== r.updated_at);
+  if (changed) { S.reqs = rows; paintSheet(); }
+}
+window.addEventListener('focus', () => { refreshRows().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshRows().catch(() => {}); });
 
 function lineHTML(r) {
   const text = (r.statement || r.title || '').trim();

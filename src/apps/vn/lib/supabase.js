@@ -9,9 +9,9 @@
  * packages/shell/db.js. The client is ours and local (vendor/api.js, 7 KB,
  * speaking the few calls this app makes). What is vn's is the notes. */
 import {
-  client, session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut,
+  client, session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut, locksKit,
 } from '../vendor/db.js';
-export { session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut };
+export { session, currentToken, onAuthChange, signIn, signInWithGoogle, signOut, locksKit };
 
 /* The stored session keeps the user object it was created with, so a name or a
  * password changed a minute ago is not in it. When a screen has just changed
@@ -136,11 +136,17 @@ export async function createNote(patch = {}) {
   return data;
 }
 
-export async function updateNote(id, patch) {
+export async function updateNote(id, patch, at) {
   const db = await client();
-  const { data, error } = await db
-    .from('vn_notes').update(patch).eq('id', id).select(FIELDS).single();
-  if (error) throw error;
+  let q = db.from('vn_notes').update(patch).eq('id', id);
+  if (at) q = q.eq('updated_at', at);
+  const { data, error } = await q.select(FIELDS).single();
+  if (error) {
+    if (at && error.code === 'PGRST116') {
+      const e = new Error('this note changed somewhere else — reloaded the saved copy'); e.code = 'STALE'; throw e;
+    }
+    throw error;
+  }
   return data;
 }
 

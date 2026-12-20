@@ -197,28 +197,25 @@ const asHeading = await page.evaluate(() =>
 check(asHeading.includes('dodano u izvoru'),
   'markdown typed in the source is a heading in the rich surface', JSON.stringify(asHeading));
 
-/* ── ¶ marks switch: VN-MARKS-01 ───────────────────────────────────── */
-check(await page.isVisible('#btn-marks'), 'the ¶ marks switch is visible beside N/MD');
-await page.click('#btn-marks');
-await page.waitForTimeout(350);
-const marksOn = await page.evaluate(() => ({
-  pressed: document.getElementById('btn-marks').getAttribute('aria-pressed'),
-  visible: !document.getElementById('md-source').hidden,
-  value: document.getElementById('md-source').value,
+/* ── L lock switch: VN-LOCK-01 replaces the old ¶ marks switch ─────── */
+check(await page.isVisible('#btn-lock'), 'the L lock switch is visible beside N/MD');
+const lockWord = await page.textContent('#btn-lock');
+check(lockWord.trim() === 'L', 'the button reads L (Locking)', lockWord);
+await page.waitForTimeout(300);
+const lockOn = await page.evaluate(() => document.getElementById('btn-lock').getAttribute('aria-pressed'));
+check(lockOn === 'true', 'an open editable note holds the lock (L pressed)');
+await page.click('#btn-lock');
+await page.waitForTimeout(400);
+const lockOff = await page.evaluate(() => ({
+  pressed: document.getElementById('btn-lock').getAttribute('aria-pressed'),
+  title: document.getElementById('btn-lock').title,
 }));
-check(marksOn.pressed === 'true' && marksOn.visible, 'pressing ¶ shows the markdown surface with marks');
-check(/·/.test(marksOn.value) && /¶/.test(marksOn.value),
-  'the marks are · for a space and ¶ for a line end', JSON.stringify(marksOn.value.slice(0, 80)));
-await page.click('#btn-marks');
-await page.waitForTimeout(350);
-const marksOff = await page.evaluate(() => ({
-  pressed: document.getElementById('btn-marks').getAttribute('aria-pressed'),
-  value: document.getElementById('md-source').value,
-}));
-check(marksOff.pressed === 'false' && !/[·¶°]/.test(marksOff.value),
-  'pressing ¶ again removes the marks from the surface');
-await page.click('#btn-src');
-await page.waitForTimeout(350);
+check(lockOff.pressed === 'false' && /free|release|lock/i.test(lockOff.title),
+  'pressing L releases the lock', JSON.stringify(lockOff));
+await page.click('#btn-lock');
+await page.waitForTimeout(500);
+const lockBack = await page.evaluate(() => document.getElementById('btn-lock').getAttribute('aria-pressed'));
+check(lockBack === 'true', 'pressing L again locks the note on this screen');
 
 /* ── a paste is cleaned at the door ───────────────────────────────── */
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);

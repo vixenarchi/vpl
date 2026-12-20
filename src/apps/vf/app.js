@@ -723,7 +723,7 @@ async function saveTitle() {
   const title = el['dir-title'].value.trim();
   if (title === (cur.title || '')) { S.dirty = false; return; }
   try {
-    const saved = await db.updateNode(cur.id, { title: title || 'untitled folder' });
+    const saved = await db.updateNode(cur.id, { title: title || 'untitled folder' }, cur.updated_at);
     S.current = saved;
     const at = S.nodes.findIndex((n) => n.id === saved.id);
     if (at >= 0) S.nodes[at] = saved;
@@ -731,9 +731,36 @@ async function saveTitle() {
     paintList();
     el['dir-path'].textContent = pathOf(S, saved.id);
   } catch (err) {
-    msg('#dir-msg', plainAuthError(err), 'bad');
+    if (err.code === 'STALE') {
+      const fresh = await db.getNode(cur.id).catch(() => null);
+      if (fresh) {
+        S.current = fresh;
+        const at = S.nodes.findIndex((n) => n.id === fresh.id);
+        if (at >= 0) S.nodes[at] = fresh;
+        el['dir-title'].value = fresh.title || '';
+        S.dirty = false;
+        paintList();
+        el['dir-path'].textContent = pathOf(S, fresh.id);
+      }
+      msg('#dir-msg', 'this folder changed somewhere else — reloaded the saved copy', 'bad');
+    } else msg('#dir-msg', plainAuthError(err), 'bad');
   }
 }
+
+async function refreshCurrent() {
+  if (!S.current) return;
+  const fresh = await db.getNode(S.current.id).catch(() => null);
+  if (!fresh || fresh.updated_at === S.current.updated_at) return;
+  S.current = fresh;
+  const at = S.nodes.findIndex((n) => n.id === fresh.id);
+  if (at >= 0) S.nodes[at] = fresh;
+  el['dir-title'].value = fresh.title || '';
+  S.dirty = false;
+  paintList();
+  el['dir-path'].textContent = pathOf(S, fresh.id);
+}
+window.addEventListener('focus', () => { refreshCurrent().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCurrent().catch(() => {}); });
 
 /* ── uploading ────────────────────────────────────────────────────── */
 el['btn-upload'].addEventListener('click', () => el['file-input'].click());

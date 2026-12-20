@@ -8,6 +8,19 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-20
+
+### Added
+
+- **VN-LOCK-01** — an edit lock in the database (`edit_locks`, short lease):
+  the vn toolbar's old ¶ button is now **L (Locking)**, showing locked-here /
+  free / locked-elsewhere; a screen that does not hold the lease is read-only
+  and refreshes to the saved text when the lock frees.
+- **STALE-01 guard** — every editor saves with the `updated_at` it loaded
+  (vn note, vr requirement row, vf folder name, va/vd job title); a stale
+  screen is refused with a clear message and reloads the newer saved copy;
+  focus/visibility refresh picks up changes from another computer.
+
 ## [0.6.8] - 2026-12-20
 
 ### Fixed

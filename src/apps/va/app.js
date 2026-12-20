@@ -226,12 +226,34 @@ const saveProject = debounce(async () => {
   const title = $('#proj-title').value.trim() || 'untitled job';
   const brief = $('#brief').value;
   try {
-    S.project = await db.updateProject(S.project.id, { title, brief });
+    const before = S.project.updated_at;
+    S.project = await db.updateProject(S.project.id, { title, brief }, before);
     const row = S.projects.find((p) => p.id === S.project.id);
     if (row) Object.assign(row, S.project);
     renderRail();
-  } catch (err) { toast(err.message); }
+  } catch (err) {
+    if (err.code === 'STALE') {
+      await refreshProject();
+      toast('this job changed somewhere else — reloaded the saved copy');
+    } else toast(err.message);
+  }
 });
+
+async function refreshProject() {
+  if (!S.project) return;
+  const rows = await db.listProjects().catch(() => []);
+  const fresh = rows.find((p) => p.id === S.project.id);
+  if (!fresh) return;
+  S.project = fresh;
+  const row = S.projects.find((p) => p.id === fresh.id);
+  if (row) Object.assign(row, fresh);
+  const t = $('#proj-title'); if (t) t.value = fresh.title || '';
+  const b = $('#brief'); if (b) b.value = fresh.brief || '';
+  const sel = $('#template'); if (sel && fresh.template) sel.value = fresh.template;
+  renderRail(); paintSpec();
+}
+window.addEventListener('focus', () => { if (S.project && S.role === 'owner') refreshProject().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.project && S.role === 'owner') refreshProject().catch(() => {}); });
 
 $('#proj-title').addEventListener('input', saveProject);
 $('#brief').addEventListener('input', () => { growBrief($('#brief')); saveProject(); });

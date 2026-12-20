@@ -341,11 +341,17 @@ export function projectsKit({ prefix, select, title = 'untitled' }) {
     return data;
   }
 
-  async function updateProject(id, patch) {
+  async function updateProject(id, patch, at) {
     const db = await client();
-    const { data, error } = await db.from(T)
-      .update(patch).eq('id', id).select(select).single();
-    if (error) throw error;
+    let q = db.from(T).update(patch).eq('id', id);
+    if (at) q = q.eq('updated_at', at);
+    const { data, error } = await q.select(select).single();
+    if (error) {
+      if (at && error.code === 'PGRST116') {
+        const e = new Error('this changed somewhere else — reloaded the saved copy'); e.code = 'STALE'; throw e;
+      }
+      throw error;
+    }
     return data;
   }
 
@@ -444,11 +450,17 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
     return data;
   }
 
-  async function updateArtifact(id, patch) {
+  async function updateArtifact(id, patch, at) {
     const db = await client();
-    const { data, error } = await db.from(T.artifacts)
-      .update(patch).eq('id', id).select(select.A).single();
-    if (error) throw error;
+    let q = db.from(T.artifacts).update(patch).eq('id', id);
+    if (at) q = q.eq('updated_at', at);
+    const { data, error } = await q.select(select.A).single();
+    if (error) {
+      if (at && error.code === 'PGRST116') {
+        const e = new Error('this changed somewhere else — reloaded the saved copy'); e.code = 'STALE'; throw e;
+      }
+      throw error;
+    }
     return data;
   }
 
@@ -613,4 +625,31 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
     listOutputs, addOutput, updateOutput, deleteOutput,
     copyToMe,
   };
+}
+
+/* ── one short lease per open editor ──────────────────────────────── */
+/* A second screen asks the same server; if the first still holds the lease it
+ * is told who holds it, and every write still carries the loaded updated_at so
+ * a stale screen cannot overwrite newer words. */
+export function locksKit(entity) {
+  let holder = '';
+  try {
+    const key = 'vpl-edit-holder-' + entity;
+    holder = sessionStorage.getItem(key) || '';
+    if (!holder) {
+      holder = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+      sessionStorage.setItem(key, holder);
+    }
+  } catch { holder = String(Date.now()) + Math.random().toString(36).slice(2); }
+  async function acquire(id) {
+    const db = await client();
+    const { data, error } = await db.rpc('edit_lock', { p_entity: entity, p_id: id, p_holder: holder });
+    if (error) throw error;
+    return data || { locked: false };
+  }
+  async function release(id) {
+    const db = await client();
+    await db.rpc('edit_unlock', { p_entity: entity, p_id: id, p_holder: holder }).catch(() => {});
+  }
+  return { holder, acquire, release };
 }

@@ -85,10 +85,17 @@ export async function createFileNode({ id, parent_id, title, name, size, mime })
   return { node: data, path };
 }
 
-export async function updateNode(id, patch) {
+export async function updateNode(id, patch, at) {
   const db = await client();
-  const { data, error } = await db.from('vf_nodes').update(patch).eq('id', id).select(FIELDS).single();
-  if (error) throw error;
+  let q = db.from('vf_nodes').update(patch).eq('id', id);
+  if (at) q = q.eq('updated_at', at);
+  const { data, error } = await q.select(FIELDS).single();
+  if (error) {
+    if (at && error.code === 'PGRST116') {
+      const e = new Error('this item changed somewhere else — reloaded the saved copy'); e.code = 'STALE'; throw e;
+    }
+    throw error;
+  }
   return data;
 }
 

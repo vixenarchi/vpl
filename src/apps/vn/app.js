@@ -118,7 +118,7 @@ const el = {
   tabs: [...document.querySelectorAll('.tab')],
   paneWrite: $('pane-write'), paneView: $('pane-view'),
   toolbar: $('toolbar'), editable: $('editable'),
-  src: $('btn-src'), marks: $('btn-marks'), mdSource: $('md-source'),
+  src: $('btn-src'), lock: $('btn-lock'), mdSource: $('md-source'),
   rendered: $('rendered'),
 
   help: $('help'), helpClose: $('help-close'),
@@ -133,7 +133,8 @@ const S = {
   current: null,
   mode: 'write',        // write | view
   src: false,           // write surface: rich (false) or the markdown itself (true)
-  marks: false,         // · a space, ¶ a line end, ° a hard space (never saved)
+  marks: false,         // kept for the old internal mark helpers; the button is now L (lock)
+  lockHeld: false, lockedElsewhere: false, lockTimer: null, lockPause: false,
   dockRange: null,      // the words the dock's *replace* will change
   lastSelection: null,  // { range, text, noteId } — the last words selected in the note
   dirty: false,
@@ -592,7 +593,7 @@ function wire() {
     const b = e.target.closest('button');
     if (!b) return;
     if (b === el.src) { e.preventDefault(); toggleSource(); return; }
-    if (b === el.marks) { e.preventDefault(); toggleMarks(); return; }
+    if (b === el.lock) { e.preventDefault(); toggleLock(); return; }
     /* bold on a textarea is not a thing */
     if (el.toolbar.classList.contains('on-source')) return;
     runCommand(b.dataset.cmd, b.dataset.arg);
@@ -1745,6 +1746,8 @@ async function openNote(id) {
   S.freshId = null;
 
   if (S.current?.id !== id) {
+    if (locks && S.current?.id) locks.release(S.current.id).catch?.(() => {});
+    S.lockedElsewhere = false; S.lockHeld = false; S.lockPause = false;
     /* The list carries a preview, not the body, so the pane asks for the one
      * note it is about to show: 0.3 KB and 68 ms measured, instead of every
      * body at boot. A note already fetched this session is answered from
@@ -1811,6 +1814,9 @@ async function openNote(id) {
   el.title.value = S.current.title || '';
   paintWrite();
   paintCurrentControls();
+  S.lockPause = false;
+  await lockTick(false);
+  lockStart();
 
   setMode(editable ? S.mode : 'view', { force: true });
   markListCurrent(id);
@@ -2002,17 +2008,104 @@ function toggleSource() {
   updateStatus();
 }
 
-function toggleMarks() {
-  if (!S.current || !canEdit(S.current)) return;
-  if (S.mode !== 'write') setMode('write');
-  const view = captureView();
-  takeSurface();
-  if (!S.src) S.src = true;
-  S.marks = !S.marks;
-  paintWrite();
-  restoreView(view);
-  el.mdSource.focus();
-  if (S.marks) toast('marks on: · a space, ¶ a line end, ° a hard space. They are not saved.');
+/* ── the edit lock (L) ─────────────────────────────────────────────
+ * A short lease in the database: the screen that holds it may write; another
+ * screen sees L lit and is read-only. When the holder leaves or unlocks, the
+ * other screen refreshes to the saved text instead of overwriting it. */
+const locks = db.locksKit ? db.locksKit('vn_notes') : null;
+
+function paintLock() {
+  if (!el.lock) return;
+  const locked = !!S.lockedElsewhere;
+  el.lock.setAttribute('aria-pressed', String(locked || S.lockHeld));
+  el.lock.classList.toggle('locked', locked || S.lockHeld);
+  el.lock.title = locked ? 'locked on another screen — read only'
+    : S.lockHeld ? 'locked here — click to release' : 'edit lock — free';
+  el.lock.textContent = locked ? 'L·' : 'L';
+  if (S.current) {
+    const blocked = locked || (S.lockPause && !S.lockHeld);
+    const editable = canEdit(S.current) && !blocked;
+    if (el.title) el.title.readOnly = !editable;
+    const surf = S.src ? el.mdSource : el.editable;
+    if (surf) surf.contentEditable = S.mode === 'write' && editable ? 'true' : 'false';
+    for (const tab of el.tabs) if (tab.dataset.mode === 'write') tab.disabled = !editable;
+    el.btnChild.disabled = !editable;
+  }
+}
+
+async function lockTick(force = false) {
+  if (!locks || !S.current || !canEdit(S.current) || S.lockPause) return;
+  const id = S.current.id;
+  try {
+    const r = await locks.acquire(id);
+    if (S.current?.id !== id) return;
+    const elsewhere = !!r.locked;
+    const changed = elsewhere !== S.lockedElsewhere;
+    S.lockedElsewhere = elsewhere;
+    S.lockHeld = !elsewhere;
+    if (elsewhere) {
+      if (S.mode === 'write' && S.dirty === false) { /* stay open, read only */ }
+      if (changed) toast('this note is locked on another screen — read only');
+    } else if (force || changed) {
+      await reloadIfNewer(id);
+    }
+    paintLock();
+    updateStatus();
+  } catch { /* sign-in/wake races are harmless; next tick retries */ }
+}
+
+async function reloadIfNewer(id) {
+  if (!S.current || S.current.id !== id) return;
+  try {
+    const fresh = await db.getNote(id);
+    const old = S.current.updated_at || '';
+    if ((fresh.updated_at || '') <= old) return;
+    if (S.dirty) { /* the newer saved copy wins; tell, don't silently mix */
+      toast('a newer copy was saved elsewhere — reloaded it');
+    }
+    S.current = fresh;
+    S.byId.set(id, fresh);
+    S.fetched.add(id);
+    S.dirty = false;
+    S.lastSaved = new Date(fresh.updated_at);
+    el.title.value = fresh.title || '';
+    paintWrite();
+    paintCurrentControls();
+    paintList();
+    paintLock();
+    updateStatus();
+  } catch { /* offline */ }
+}
+
+function lockStop() {
+  clearInterval(S.lockTimer);
+  S.lockTimer = null;
+  if (locks && S.current?.id) locks.release(S.current.id).catch?.(() => {});
+}
+
+function lockStart() {
+  lockStop();
+  if (!locks || !S.current || !canEdit(S.current)) { paintLock(); return; }
+  if (S.lockPause) { paintLock(); return; }
+  lockTick(false);
+  S.lockTimer = setInterval(() => { if (!document.hidden) lockTick(false); }, 12000);
+}
+
+async function toggleLock() {
+  if (!S.current || !canEdit(S.current) || !locks) return;
+  if (S.lockedElsewhere) { await lockTick(true); return; }
+  if (S.lockHeld) {
+    S.lockPause = true;
+    clearInterval(S.lockTimer); S.lockTimer = null;
+    await locks.release(S.current.id);
+    S.lockHeld = false;
+    toast('lock released — this screen is read only until you press L again');
+  } else {
+    S.lockPause = false;
+    await lockTick(true);
+    if (!S.lockedElsewhere) lockStart();
+  }
+  paintLock();
   updateStatus();
 }
 
@@ -2186,6 +2279,10 @@ async function paintView(note) {
 
 /* ── autosave ─────────────────────────────────────────────────────── */
 
+window.addEventListener('focus', () => { if (S.current) lockTick(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.current) lockTick(true); });
+window.addEventListener('pagehide', () => { if (locks && S.current?.id) locks.release(S.current.id).catch?.(() => {}); });
+
 function scheduleSave() {
   clearTimeout(S.saveTimer);
   S.saveTimer = setTimeout(flush, 800);       // R6: 800 ms, no button
@@ -2197,7 +2294,28 @@ let writeQueue = Promise.resolve();
 
 function writeNote(id, title, body) {
   const run = writeQueue.catch(() => {}).then(async () => {
-    const saved = await db.updateNote(id, { title, body });
+    const rowAt = S.notes.find((n) => n.id === id) || (S.current?.id === id ? S.current : null);
+    let saved;
+    try {
+      saved = await db.updateNote(id, { title, body }, rowAt?.updated_at);
+    } catch (err) {
+      if (err.code === 'STALE') {
+        if (S.current?.id === id) {
+          S.dirty = false;
+          await reloadIfNewer(id);
+          const fresh = S.current;
+          if (fresh && (!fresh.updated_at || fresh.updated_at <= (rowAt?.updated_at || ''))) {
+            const again = await db.getNote(id);
+            S.current = again; S.byId.set(id, again);
+            el.title.value = again.title || '';
+            paintWrite(); paintCurrentControls(); paintList();
+          }
+          toast('this note changed somewhere else — reloaded the saved copy');
+        }
+        throw err;
+      }
+      throw err;
+    }
     const row = S.notes.find((n) => n.id === id);
     if (row) {
       row.title = title;
@@ -2309,6 +2427,7 @@ function paintCurrentControls() {
   el.btnShare.hidden = inBin || (!owned && !myGrant(note));
   el.btnChild.disabled = !editable;
   for (const tab of el.tabs) tab.disabled = !editable;
+  paintLock();
   paintTone();
 }
 
@@ -2333,6 +2452,8 @@ function updateStatus(err) {
   else if (roleOf(S.current) === 'edit') bits.push('shared · ' + S.mode);
   else bits.push(S.mode);
   if (S.lastSaved) bits.push(timeAgo(S.lastSaved));
+  if (S.lockedElsewhere) bits.push('locked elsewhere');
+  else if (S.lockHeld) bits.push('locked here');
   el.noteStatus.textContent = bits.join(' · ');
 }
 

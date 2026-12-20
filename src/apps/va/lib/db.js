@@ -5,11 +5,11 @@
 
 import {
   client, pages, session, signIn, signUp, signInWithGoogle, signOut,
-  currentToken, watchAuth, setAccount, sharesKit, deskKit, storedId,
+  currentToken, watchAuth, setAccount, sharesKit, deskKit, storedId, locksKit,
 } from '../vendor/db.js';
 export {
   storedId, session, signIn, signUp, signInWithGoogle, signOut,
-  currentToken, watchAuth, setAccount,
+  currentToken, watchAuth, setAccount, locksKit,
 };
 
 const P = 'id,user_id,title,brief,template,deleted_at,created_at,updated_at';

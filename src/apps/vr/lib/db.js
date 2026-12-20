@@ -260,11 +260,17 @@ export async function addReqs(projectId, rows) {
   return data;
 }
 
-export async function updateReq(id, patch) {
+export async function updateReq(id, patch, at) {
   const db = await client();
-  const { data, error } = await db.from('vr_reqs')
-    .update(patch).eq('id', id).select(R).single();
-  if (error) throw error;
+  let q = db.from('vr_reqs').update(patch).eq('id', id);
+  if (at) q = q.eq('updated_at', at);
+  const { data, error } = await q.select(R).single();
+  if (error) {
+    if (at && error.code === 'PGRST116') {
+      const e = new Error('this row changed somewhere else — reloaded the saved copy'); e.code = 'STALE'; throw e;
+    }
+    throw error;
+  }
   return data;
 }
 
