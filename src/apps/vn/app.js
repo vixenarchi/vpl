@@ -2098,7 +2098,16 @@ function lockStart() {
   S.lockTimer = setInterval(() => { if (!document.hidden) lockTick(false); }, 12000);
 }
 
-async function toggleLock() {
+/* Clicks queue behind each other: a release RPC still in flight must finish
+ * before the next click decides to acquire, or a fast double-press released
+ * twice instead of releasing and locking again. */
+let lockChain = Promise.resolve();
+function toggleLock() {
+  lockChain = lockChain.catch(() => {}).then(doToggleLock);
+  return lockChain;
+}
+
+async function doToggleLock() {
   if (!S.current || !canEdit(S.current) || !locks) return;
   if (S.lockedElsewhere) { await lockTick(true); return; }
   if (S.lockHeld) {

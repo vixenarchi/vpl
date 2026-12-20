@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-20
+
+### Fixed
+
+- **VN-LOCK-01** — L clicks are serialised on a promise chain, so a release RPC
+  still in flight cannot make a quick second press release twice instead of
+  re-locking.
+
 ## [0.7.7] - 2026-12-20
 
 ### Fixed
