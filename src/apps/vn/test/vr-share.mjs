@@ -108,7 +108,7 @@ await gp.goto(link, { waitUntil: 'networkidle' });
 await gp.waitForTimeout(1800);
 ok(!(await gp.locator('#spec').isHidden()), 'the link opens the document without an account');
 ok((await gp.evaluate(() => document.body.dataset.role)) === 'view', 'and it is read only');
-ok(/shared document/i.test(await gp.textContent('#guest-banner')), 'the banner says it is a shared document');
+ok(/shared (document|spec)/i.test(await gp.textContent('#guest-banner')), 'the banner says it is a shared document');
 ok((await gp.locator('#rows tr[data-id]').count()) === 1, 'the rows came with it');
 ok(await gp.locator('#add-row, .add-row').first().isHidden(), 'a reader has no row to type in');
 ok(await gp.locator('#btn-share').isHidden(), 'a reader cannot share it on');

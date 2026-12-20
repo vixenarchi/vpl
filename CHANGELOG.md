@@ -8,6 +8,13 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-12-20
+
+### Fixed
+
+- **vr-share test** — accepts the new `spec` wording in the guest banner
+  (`vr-04`); the product behaviour is unchanged.
+
 ## [0.7.10] - 2026-12-20
 
 ### Fixed
