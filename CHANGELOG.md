@@ -8,6 +8,13 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-20
+
+### Fixed
+
+- **VPL-UX-09** — phone header buttons keep the 40 px floor over the per-app
+  `.bar > .icon` 2.4rem rule.
+
 ## [0.8.1] - 2026-12-20
 
 ### Fixed
