@@ -1,0 +1,124 @@
+import { client, session, signIn, signOut } from '/vendor/db.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let db, me, channels = [], members = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
+let timer = null, busy = false;
+
+async function rpc(fn, args) {
+  const { data, error } = await db.rpc(fn, args);
+  if (error) throw new Error(error.message || String(error));
+  return data;
+}
+async function rows(table, query = '') {
+  const { data, error } = await db.from(table).select('*');
+  if (error) throw new Error(error.message || String(error));
+  return data || [];
+}
+
+function paintChannels(unread) {
+  const map = new Map((unread || []).map((u) => [u.channel, Number(u.unread || 0)]));
+  $('#channels').innerHTML = channels.map((c) => {
+    const n = map.get(c.id) || 0;
+    return `<div class="ch ${c.id === active ? 'on' : ''}" data-ch="${esc(c.id)}">
+      <span># ${esc(c.id)}</span>${n ? `<span class="badge">${n}</span>` : ''}</div>`;
+  }).join('');
+  for (const row of document.querySelectorAll('.ch')) {
+    row.onclick = async () => {
+      active = row.dataset.ch;
+      localStorage.setItem('vpl-chat-channel', active);
+      await load();
+    };
+  }
+}
+function paintMembers() {
+  $('#members').innerHTML = members.map((m) => `
+    <div class="member">
+      <span>${esc(m.name || m.member)}</span><small>${esc(m.member)} · ${esc(m.role)}</small>
+      ${m.member === me.email ? '' : `<button type="button" data-rm="${esc(m.member)}" title="remove from team">✕</button>`}
+    </div>`).join('');
+  for (const b of document.querySelectorAll('[data-rm]')) {
+    b.onclick = async () => {
+      if (!confirm('remove ' + b.dataset.rm + ' from the team?')) return;
+      const { error } = await db.from('team_members').delete().eq('member', b.dataset.rm);
+      if (error) return sayErr(error.message);
+      await load();
+    };
+  }
+}
+async function load() {
+  if (busy) return;
+  busy = true;
+  try {
+    const [ch, tm, un] = await Promise.all([
+      rows('chat_channels'), rows('team_members'), rpc('chat_unread', { p_member: me.email }),
+    ]);
+    channels = ch.sort((a, b) => a.id.localeCompare(b.id));
+    members = tm.sort((a, b) => (a.member === me.email ? -1 : b.member === me.email ? 1 : a.member.localeCompare(b.member)));
+    if (!channels.some((c) => c.id === active)) active = channels[0]?.id || 'team';
+    paintChannels(un);
+    paintMembers();
+    const { data: msgs, error } = await db.from('chat_envelope')
+      .select('*').eq('channel', active).order('at', { ascending: true }).limit(200);
+    if (error) throw error;
+    const box = $('#msgs');
+    const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = (msgs || []).map((m) => `
+      <div class="m ${m.from === me.email ? 'me' : ''}">
+        <div class="meta">${esc(m.from)} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`).join('')
+      || '<p class="muted">no messages yet.</p>';
+    if (near || !box.dataset.init) box.scrollTop = box.scrollHeight;
+    box.dataset.init = '1';
+    await rpc('chat_mark_read', { p_channel: active, p_member: me.email }).catch(() => {});
+  } catch (e) { sayErr(e.message); }
+  finally { busy = false; }
+}
+function sayErr(t) { $('#login-err').textContent = t || ''; }
+async function enter() {
+  const s = await session();
+  if (!s?.user) {
+    $('#gate').hidden = false; $('#app').hidden = true; $('#btn-out').hidden = true;
+    return;
+  }
+  me = s.user;
+  db = await client();
+  $('#gate').hidden = true; $('#app').hidden = false; $('#btn-out').hidden = false;
+  $('#who').textContent = me.email || me.id;
+  await load();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden && !busy) load(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) load(); });
+}
+$('#login').addEventListener('submit', async (e) => {
+  e.preventDefault(); sayErr('');
+  try {
+    await signIn($('#email').value.trim(), $('#pass').value);
+    await enter();
+  } catch (err) { sayErr(err.message || String(err)); }
+});
+$('#btn-out').onclick = async () => { clearInterval(timer); await signOut(); await enter(); };
+$('#send').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = $('#body').value.trim();
+  if (!body || !me) return;
+  $('#body').disabled = true;
+  try {
+    await rpc('chat_send', { p_channel: active, p_from: me.email, p_body: body });
+    $('#body').value = '';
+    await load();
+  } catch (err) { alert(err.message); }
+  finally { $('#body').disabled = false; $('#body').focus(); }
+});
+$('#teamform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('#m-email').value.trim().toLowerCase();
+  if (!email.includes('@')) return;
+  const { error } = await db.from('team_members').insert({
+    member: email, name: $('#m-name').value.trim() || email.split('@')[0], role: $('#m-role').value,
+  });
+  if (error) return alert(error.message);
+  await db.from('chat_members').insert({ channel: 'team', member: email }).then(() => {});
+  $('#teamform').reset();
+  await load();
+});
+enter().catch((e) => { $('#gate').hidden = false; sayErr(e.message); });

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vpl · chat &amp; team</title>
+<link rel="stylesheet" href="/vendor/tokens.css">
+<script src="/vendor/theme.js"></script>
+<style>
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--paper, #f6f4ef); color: var(--ink, #1f1d1a); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #ddd8ce; }
+  .bar b { letter-spacing: .04em; }
+  .bar a { color: inherit; text-decoration: none; opacity: .65; }
+  .grow { flex: 1; }
+  .wrap { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 50px); }
+  aside { border-right: 1px solid #ddd8ce; padding: 12px; overflow: auto; }
+  aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .55; margin: 14px 0 6px; }
+  .ch { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .ch:hover { background: #ece8df; } .ch.on { background: #1f1d1a; color: #fff; }
+  .badge { min-width: 20px; text-align: center; border-radius: 10px; background: #c0392b; color: #fff; font-size: 11px; padding: 1px 5px; }
+  .ch.on .badge { background: #fff; color: #1f1d1a; }
+  main { display: flex; flex-direction: column; min-width: 0; }
+  #msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .m { max-width: 75%; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e4dfd5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.me { align-self: flex-end; background: #e8f1ff; border-color: #cfe0fb; }
+  .m .meta { font-size: 11px; opacity: .55; margin-bottom: 2px; }
+  form.send { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #ddd8ce; }
+  form.send input { flex: 1; padding: 10px; border: 1px solid #cfc9bd; border-radius: 8px; font: inherit; }
+  button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid #cfc9bd; background: #fff; cursor: pointer; }
+  button.primary { background: #1f1d1a; color: #fff; border-color: #1f1d1a; }
+  #gate { max-width: 360px; margin: 12vh auto; padding: 22px; background: #fff; border: 1px solid #ddd8ce; border-radius: 12px; }
+  #gate input { width: 100%; box-sizing: border-box; padding: 9px; margin: 5px 0 10px; font: inherit; border: 1px solid #cfc9bd; border-radius: 8px; }
+  .err { color: #a5281b; font-size: 13px; min-height: 18px; }
+  .member { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 3px 0; }
+  .member small { opacity: .55; }
+  .member button { margin-left: auto; padding: 1px 6px; font-size: 11px; }
+  #teamform { display: grid; gap: 4px; margin-top: 6px; }
+  #teamform input, #teamform select { padding: 5px; font: inherit; border: 1px solid #cfc9bd; border-radius: 6px; }
+  @media (max-width: 700px) { .wrap { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid #ddd8ce; max-height: 35vh; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>vpl · chat</b>
+  <span id="who" class="muted"></span>
+  <span class="grow"></span>
+  <a href="/">notes</a>
+  <button id="btn-out" type="button" hidden>out</button>
+</div>
+<section id="gate" hidden>
+  <h2>sign in to chat</h2>
+  <form id="login">
+    <label>email</label><input id="email" type="email" autocomplete="username" required>
+    <label>password</label><input id="pass" type="password" autocomplete="current-password" required>
+    <div class="err" id="login-err"></div>
+    <button class="primary" type="submit">sign in</button>
+  </form>
+</section>
+<div id="app" class="wrap" hidden>
+  <aside>
+    <h3>channels</h3>
+    <div id="channels"></div>
+    <h3>team</h3>
+    <div id="members"></div>
+    <form id="teamform">
+      <input id="m-email" type="email" placeholder="member@example.com" required>
+      <input id="m-name" type="text" placeholder="name">
+      <select id="m-role"><option value="member">member</option><option value="agent">agent</option><option value="owner">owner</option></select>
+      <button type="submit">add member</button>
+    </form>
+  </aside>
+  <main>
+    <div id="msgs"></div>
+    <form class="send" id="send">
+      <input id="body" type="text" placeholder="write a message…" autocomplete="off" required>
+      <button class="primary" type="submit">send</button>
+    </form>
+  </main>
+</div>
+<script src="/config.local.js"></script>
+<script type="module" src="/chat.js"></script>
+</body>
+</html>

@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Added
+
+- **CHAT-01/02/03 + TEAM-01 first view** — `/chat.html` on vn: sign in over
+  HTTPS, channels with unread counts, message history and send through the
+  shared `chat_envelope` store, member list with add/remove (team definition
+  feeds the same chat bus). Backed by production Supabase tables/RPCs
+  (`team_members`, `chat_channels`, `chat_members`, `chat_messages`,
+  `chat_reads`, `chat_send`, `chat_mark_read`, `chat_unread`).
+- **vpl-api chat commands** — `chat send|list|unread|read|watch` for agents.
+
 ## [0.6.10] - 2026-12-20
 
 ### Fixed
