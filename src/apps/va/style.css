@@ -477,3 +477,22 @@ body[data-guest='1'] .brief { pointer-events: none; }
   border-radius: var(--radius); color: var(--ink-3); cursor: pointer; white-space: nowrap;
 }
 .proj-row button.leave:hover { color: var(--ink); border-color: var(--ink-3); }
+
+/* ── phone: 360–390 px ────────────────────────────────────────────────
+ * Round 4. One column, 44 px rows, a document that wraps instead of
+ * scrolling sideways. The Warm Quiet tokens carry over unchanged. */
+@media (max-width: 430px) {
+  .spec { padding: 0.6rem 0.75rem 4.5rem; }
+  .spec-head { flex-wrap: wrap; row-gap: 0.3rem; }
+  .title { width: 100%; min-width: 0; font-size: 1.2rem; }
+  .spec-tools { row-gap: 0.3rem; }
+  .spec-tools button { min-height: 2.5rem; }
+  .work { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+  .art { grid-template-columns: auto minmax(0, 1fr); row-gap: 0.15rem; padding: 0.4rem 0.2rem; min-height: 44px; }
+  .art .tools { grid-column: 1 / -1; justify-self: start; }
+  .art .name { white-space: normal; overflow-wrap: anywhere; }
+  .doc { padding: 0.75rem; font-size: 0.98rem; }
+  .doc pre, .doc table, .doc code { max-width: 100%; overflow-x: auto; }
+  .pick-row select { min-width: 0; width: 100%; }
+  .brief { max-width: 100%; }
+}

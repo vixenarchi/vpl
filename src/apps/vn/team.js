@@ -38,7 +38,7 @@ function paint() {
     };
   }
 }
-function say(t, kind = '') { $('#msg').textContent = t || ''; $('#msg').style.color = kind === 'ok' ? 'green' : '#a5281b'; }
+function say(t, kind = '') { $('#msg').textContent = t || ''; $('#msg').style.color = kind === 'ok' ? 'var(--ink-2)' : 'var(--danger)'; }
 async function load() {
   if (busy) return; busy = true;
   try { await rows(); paint(); }

@@ -61,6 +61,37 @@ function currentApp(app) {
   return String(host).split('.')[0] || '';
 }
 
+/* ── the bottom bar: the phone's way between the nine doors ───────────
+ * On a desk the rail and the bar answer "where am I, where can I go"; on a
+ * phone the top bar is a name, the rail is a drawer and the dock button opens
+ * a dialog, which is three taps for one door. So the phone gets a strip at the
+ * thumb: the nine apps, the current one filled in, and a slot on the left that
+ * rail.js fills with the drawer's ☰.
+ *
+ * It is built here, never in markup, and mobile.css is the only file that
+ * shows it (`display: none` until 430 px), so a desk is unchanged by a pixel.
+ * The list is SUITE_APPS, the same nine as the switcher: one list, two faces.
+ */
+function mountBar(app) {
+  if (typeof document === 'undefined' || document.getElementById('vpl-bar')) return;
+  const here = currentApp(app);
+  const bar = document.createElement('nav');
+  bar.id = 'vpl-bar';
+  bar.className = 'vpl-bar';
+  bar.setAttribute('aria-label', 'the suite');
+  bar.innerHTML = '<span id="vpl-bar-rail" class="vpl-bar-rail"></span>'
+    + '<div class="vpl-bar-strip">'
+    + SUITE_APPS.map((a) => `<a class="vpl-tab${a.id === here ? ' on' : ''}" href="${esc(appUrl(a.id))}"`
+      + ` data-app="${esc(a.id)}" title="${esc(a.name)}"`
+      + (a.id === here ? ' aria-current="page"' : '') + `>${esc(a.id)}</a>`).join('')
+    + '</div>';
+  document.body.append(bar);
+  /* a strip of nine in 360 px scrolls; the one you are in must not be the one
+   * that is off the edge */
+  bar.querySelector('.vpl-tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  return bar;
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -191,6 +222,8 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   const host = document.getElementById('app') || document.body;
   el.classList.toggle('in-flow', host.id === 'app');
   host.append(el);
+
+  mountBar(app);
 
   const input = el.querySelector('.dock-input');
   const form = el.querySelector('.dock-form');

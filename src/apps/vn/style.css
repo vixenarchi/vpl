@@ -1119,3 +1119,26 @@ kbd {
 .share-leave p { margin: 0 0 0.5rem; }
 .share-leave .share-hint { margin-bottom: 0.75rem; }
 .share-leave-row { display: flex; gap: 0.5rem; }
+
+/* ── phone: 360–390 px, Chrome on an Honor 8x ──────────────────────────
+ * Round 4. The rail is already a drawer below 46rem; this block is what the
+ * drawer uncovers. Rows a thumb can hit (44 px), a note that never runs
+ * sideways, and a formatting row that wraps instead of clipping. Same Warm
+ * Quiet tokens — the phone is the same room, smaller. */
+@media (max-width: 430px) {
+  .list-head { padding: 0.5rem 0.6rem; gap: 0.35rem; }
+  .list-items button { min-height: 44px; padding: 0.5rem 0.6rem; }
+  .list-items .li-title-row { align-items: center; gap: 0.35rem; }
+  .list-items .li-title { font-size: 0.9rem; }
+  .note { padding: 0.6rem 0.75rem 4.5rem; }
+  .note-bar { flex-wrap: wrap; row-gap: 0.35rem; }
+  .note-meta { flex: 1 1 100%; flex-wrap: wrap; row-gap: 0.25rem; }
+  input.title { width: 100%; min-width: 0; font-size: 1.15rem; padding: 0.3rem 0.15rem; }
+  .toolbar { flex-wrap: wrap; overflow-x: visible; row-gap: 0.3rem; }
+  .toolbar button, .toolbar .tb-src, .toolbar .tb-marks { min-height: 2.5rem; min-width: 2.5rem; }
+  .tb-sep { display: none; }
+  .editor, .note-body, .doc { font-size: 1rem; }
+  .doc pre, .blk-code pre, .doc table { max-width: 100%; overflow-x: auto; }
+  .note-actions, .read-bar { flex-wrap: wrap; row-gap: 0.25rem; }
+  .note-actions .ghost { min-height: 2.5rem; padding: 0.25rem 0.55rem; }
+}
