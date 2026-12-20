@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-20
+
+### Fixed
+
+- **vr-04** — requirements calls its projects and recycle bin `specs` (no
+  longer `documents`, which clashes with vd's name).
+- **vr-03 / vr-05** — a visible legend above the sheet names the status
+  vocabulary (draft · agreed · built · verified · dropped) and says how hard
+  and status are two independent axes.
+
 ## [0.7.9] - 2026-12-20
 
 ### Fixed

@@ -309,13 +309,13 @@ function paintProjects() {
         <button class="pick" type="button" title="${esc(p.title)}">${esc(p.title)}</button>
         ${sharedWithMe(p) ? '<span class="shared-mark" title="shared with you — not yours to rename">shared</span>' : ''}
         ${sharedWithMe(p)
-          ? `<button class="leave" type="button" title="remove this document from your list — it goes to your recycle bin; it stays theirs" data-leave-project="${p.id}">remove</button>`
-          : `<button class="kill o-only" type="button" title="move this document to the recycle bin" data-del-project="${p.id}">✕</button>`}
+          ? `<button class="leave" type="button" title="remove this spec from your list — it goes to your recycle bin; it stays theirs" data-leave-project="${p.id}">remove</button>`
+          : `<button class="kill o-only" type="button" title="move this spec to the recycle bin" data-del-project="${p.id}">✕</button>`}
       </li>`).join('');
   $('#proj-none').hidden = S.projects.length > 0;
   $('#proj-none').textContent = S.jobBin
     ? 'nothing in the bin.'
-    : 'no documents yet. one document is one sheet.';
+    : 'no specs yet. one spec is one sheet.';
   /* a document's themes belong to a live document, not to the bin — and they
    * come back the moment the rail does */
   $('#themes').hidden = !!S.jobBin;
@@ -329,12 +329,12 @@ function paintJobBin() {
   const n = S.funnelsBinned || 0;
   btn.setAttribute('aria-pressed', String(S.jobBin));
   btn.classList.toggle('on', S.jobBin);
-  btn.title = S.jobBin ? 'back to the documents' : `documents in the recycle bin (${n})`;
+  btn.title = S.jobBin ? 'back to the specs' : `specs in the recycle bin (${n})`;
   $('#job-bin-count').textContent = n ? String(n) : '';
   $('#job-bin-banner').hidden = !S.jobBin;
   $('#job-bin-note').textContent = S.jobBin
-    ? (n ? `${n} document${n === 1 ? '' : 's'} binned — restore one, or delete it for good`
-         : 'nothing in it — a deleted document waits here')
+    ? (n ? `${n} spec${n === 1 ? '' : 's'} binned — restore one, or delete it for good`
+         : 'nothing in it — a deleted spec waits here')
     : '';
 }
 
@@ -439,7 +439,7 @@ function applyRole() {
   $('#btn-own').hidden = isOwner() || !S.session;
   if (S.guest) {
     $('#guest-banner').hidden = false;
-    $('#guest-banner').textContent = guestLine({ thing: 'document', signedIn: !!S.session });
+    $('#guest-banner').textContent = guestLine({ thing: 'spec', signedIn: !!S.session });
     $('#projects').hidden = true;
   } else {
     $('#guest-banner').hidden = true;
@@ -755,7 +755,7 @@ function paintMeta(shown) {
 
 /* where you are, two words */
 function paintCrumb() {
-  $('#crumb-doc').textContent = S.project ? S.project.title : 'document';
+  $('#crumb-doc').textContent = S.project ? S.project.title : 'spec';
   $('#crumb-theme').textContent = S.themeId
     ? (themePath(S.themeId) || 'everything')
     : 'everything';
