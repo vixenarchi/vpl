@@ -1,0 +1,277 @@
+/* vpl · creative — the shared finish on top of tokens.css.
+ *
+ * This file is additive. It never renames a token, never overrides an app's own
+ * layout, and every rule is written so that an app which already styles the
+ * thing keeps its own look. What it does is give the nine apps the same answer
+ * to the questions every one of them asks: what does a table look like, what
+ * does a form field look like, what is a card, how loud is a divider.
+ *
+ * Two rules of taste throughout:
+ *   - fewer borders: a surface difference (paper vs paper-2) separates before a
+ *     line does; a line is the last resort and it is a hairline, not a wall.
+ *   - one accent: --mark appears on selection, focus and the primary verb.
+ *     Nothing else is allowed to be coloured.
+ *
+ * Imported from the top of tokens.css, which ./stage copies into every app's
+ * vendor/ folder, so no index.html needs to know this file exists.
+ */
+
+/* ── surfaces ─────────────────────────────────────────────────────────
+ * A card is not a box with a border on it. It is a quiet plane that sits one
+ * step off the page, with a shadow so slight you only notice it by its
+ * absence. Dialogs are the exception: they float, so they get the loud level.
+ */
+.card,
+.welcome-card,
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-4, 1rem);
+}
+/* An app that already draws its own panel edge keeps it; we only lend the
+ * corners and the depth, which is what every app was missing. */
+.panel-head,
+.card-head {
+  display: flex; align-items: baseline; gap: var(--space-2, 0.5rem);
+  margin: calc(var(--space-5, 1.5rem) * -1 + var(--space-4, 1rem))
+          calc(var(--space-4, 1rem) * -1) var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-lg, 12px) var(--radius-lg, 12px) 0 0;
+  background: var(--paper-2);
+  font-size: 0.8rem; color: var(--ink-2); letter-spacing: 0.01em;
+}
+.panel-head > :first-child, .card-head > :first-child { margin-right: auto; font-weight: 600; color: var(--ink); }
+.panel-foot, .form-foot, .dialog-foot {
+  display: flex; gap: var(--space-2, 0.5rem); align-items: center;
+  justify-content: flex-end;
+  margin: var(--space-3, 0.75rem) calc(var(--space-4, 1rem) * -1) calc(var(--space-4, 1rem) * -1);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+  border-top: 1px solid var(--line);
+  background: var(--paper-2);
+  border-radius: 0 0 var(--radius-lg, 12px) var(--radius-lg, 12px);
+}
+.panel-foot > :first-child, .form-foot > :first-child { margin-right: auto; }
+
+/* The gate is the first thing anyone sees, so it is the one card allowed a
+ * little presence: more air, a wider shadow, no border shouting at you. */
+body .gate-form {
+  border-color: var(--line);
+  border-radius: var(--radius-lg, 12px);
+  box-shadow: var(--shadow-3);
+  padding: var(--space-5, 1.5rem) var(--space-5, 1.5rem) var(--space-4, 1rem);
+}
+body .gate-form input {
+  min-height: 2.3rem;
+  font-size: 0.95rem;
+}
+body .gate-form button.primary { min-height: 2.4rem; font-size: 0.95rem; }
+
+/* ── tables ───────────────────────────────────────────────────────────
+ * A table is text in columns, and the only line it needs is the one under the
+ * head. Row rules are hairlines that appear on hover instead of permanent
+ * stripes, so a full sheet reads as a page and not as a spreadsheet.
+ */
+.sheet, table.sheet, .table {
+  width: 100%; border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.sheet th {
+  text-align: left; font-weight: 600;
+  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-bottom: 1px solid var(--line-strong);
+  background: transparent;
+  white-space: nowrap;
+}
+.sheet td {
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.sheet tbody tr:last-child td { border-bottom: 0; }
+.sheet tbody tr:hover td { background: var(--paper-2); }
+/* The selected row is tinted, never outlined: one accent, used as a wash. */
+.sheet tbody tr[aria-selected='true'] td,
+.sheet tbody tr.on td { background: var(--mark-wash, var(--paper-3)); }
+.sheet th.sortable { cursor: pointer; user-select: none; }
+.sheet th.sortable:hover { color: var(--ink); }
+.sheet th[data-dir='asc']::after, .sheet th[data-dir='desc']::after { color: var(--mark); }
+
+/* ── forms ────────────────────────────────────────────────────────────
+ * One field shape for the whole suite: same height, same corner, same ring.
+ * The border is a hairline that darkens on focus to the accent — a field you
+ * are in should be obvious without a second outline fighting it.
+ */
+body input:not([type='checkbox']):not([type='radio']):not([type='range']),
+body textarea,
+body select {
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: var(--radius-sm, 6px);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.4rem 0.55rem;
+  min-height: 2.25rem;
+  transition: border-color var(--dur-1, 110ms) var(--ease, ease),
+              box-shadow var(--dur-1, 110ms) var(--ease, ease);
+}
+body textarea { min-height: 5rem; line-height: 1.55; }
+body input::placeholder, body textarea::placeholder { color: var(--ink-3); opacity: 0.85; }
+body input:not([type='checkbox']):not([type='radio']):hover,
+body textarea:hover, body select:hover { border-color: var(--line-strong, var(--line)); }
+/* Focus is a ring, not a colour change on the text. Two signals, one of them
+ * the accent, so it is unambiguous even to a colour-blind eye. */
+body input:not([type='checkbox']):not([type='radio']):focus-visible,
+body textarea:focus-visible,
+body select:focus-visible {
+  outline: var(--focus-w, 2px) solid var(--focus, var(--mark));
+  outline-offset: var(--focus-offset, 2px);
+  border-color: var(--mark);
+}
+body input[aria-invalid='true'], body textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+
+.form-row, .set-row, .pick-row, .confirm-row {
+  display: grid; align-items: center;
+  gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+}
+.form-row + .form-row { margin-top: var(--space-2, 0.5rem); }
+.form-row > label, .set-row > label {
+  font-size: 0.74rem; color: var(--ink-3); letter-spacing: 0.03em;
+}
+
+/* ── buttons, reconsidered ────────────────────────────────────────────
+ * tokens.css gives the base shape; here it gets the finish. Weight, not
+ * width, is how a button says how much it matters.
+ */
+body button {
+  border-radius: var(--radius-sm, 6px);
+  font-weight: 500;
+  transition: background var(--dur-1, 110ms) var(--ease, ease),
+              color var(--dur-1, 110ms) var(--ease, ease),
+              border-color var(--dur-1, 110ms) var(--ease, ease),
+              box-shadow var(--dur-1, 110ms) var(--ease, ease);
+}
+body button:active { transform: translateY(0.5px); }
+body button:disabled { opacity: 0.45; cursor: not-allowed; }
+body button.primary {
+  background: var(--mark); border-color: var(--mark); color: #fff;
+  box-shadow: var(--shadow-1);
+}
+body button.primary:hover { background: color-mix(in oklab, var(--mark) 88%, #000); border-color: transparent; }
+[data-theme='dark'] body button.primary { color: #201a14; }
+body button.ghost:hover { background: var(--paper-2); border-color: var(--line); }
+body button.danger:hover { background: color-mix(in oklab, var(--danger) 10%, var(--paper)); }
+
+/* ── lists and rows ───────────────────────────────────────────────────
+ * A list is a column of names. Rows get a hover tint and a rounded corner, no
+ * rules between them: the eye groups by proximity, and a rule per row is
+ * noise. The selected row earns the accent wash and a mark strip at its edge.
+ */
+.list-head {
+  display: flex; align-items: center; gap: var(--space-2, 0.5rem);
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  border-bottom: 1px solid var(--line);
+}
+.list-items > * , .proj-list > * {
+  border-radius: var(--radius-sm, 6px);
+  transition: background var(--dur-1, 110ms) var(--ease, ease);
+}
+.list-items > *:hover { background: var(--paper-2); }
+.list-empty, .dir-empty, .app-switch-empty {
+  padding: var(--space-5, 1.5rem) var(--space-4, 1rem);
+  text-align: center; color: var(--ink-3); font-size: 0.82rem;
+  border: 1px dashed var(--line-strong, var(--line));
+  border-radius: var(--radius-lg, 12px);
+  background: transparent;
+}
+
+/* ── dialogs ──────────────────────────────────────────────────────────
+ * Nine apps, one floating object. Native <dialog> already centres; what it
+ * lacked was depth and a corner that matched the rest of the suite.
+ */
+dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-3);
+  padding: var(--space-4, 1rem);
+}
+dialog::backdrop {
+  background: rgb(28 24 20 / 38%);
+  backdrop-filter: blur(1.5px);
+}
+dialog .dialog-sep, dialog hr {
+  border: 0; border-top: 1px solid var(--line);
+  margin: var(--space-3, 0.75rem) 0;
+}
+
+/* ── type hierarchy ───────────────────────────────────────────────────
+ * Three levels is enough: a title, a body, a label. Anything smaller than a
+ * label is a footnote and should be rare.
+ */
+h1, h2, h3 { line-height: 1.25; letter-spacing: -0.011em; margin: 0 0 var(--space-2, 0.5rem); }
+h1 { font-size: 1.5rem; font-weight: 650; }
+h2 { font-size: 1.1rem; font-weight: 600; }
+h3 { font-size: 0.92rem; font-weight: 600; color: var(--ink-2); }
+p { margin: 0 0 var(--space-3, 0.75rem); }
+p:last-child { margin-bottom: 0; }
+a { color: var(--mark); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+
+/* Labels, counters and small caps had drifted to four different sizes and two
+ * colours. One size, one colour, tabular numbers. */
+.muted, .meta, .hint, .side-note, .msg, .key-hint {
+  color: var(--ink-3); font-size: 0.78rem; line-height: 1.5;
+}
+.msg[data-state='ok'], .msg.ok { color: var(--ok, #2f6f4f); }
+.msg[data-state='bad'], .msg.bad { color: var(--danger); }
+.count, .tag, .stamp, .pill, .eyebrow, .kicker {
+  display: inline-flex; align-items: center;
+  gap: 0.25rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.pill, .tag, .stamp {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill, 999px);
+  padding: 0 0.45rem;
+  min-height: 1.3rem;
+  font-size: 0.68rem;
+  background: var(--paper-2);
+}
+
+/* ── the shell chrome ─────────────────────────────────────────────────
+ * The bar separates by tone, not by a rule, and it stays put.
+ */
+body .bar {
+  background: color-mix(in oklab, var(--paper) 88%, var(--paper-2));
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: saturate(1.1);
+}
+body .bar .brand-mark {
+  border-radius: var(--radius-xs, 4px);
+  background: var(--ink); color: var(--paper);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* ── accessibility and print ──────────────────────────────────────────
+ * Nothing in this file may make the suite louder for someone who asked for
+ * less motion; and a printed note has no chrome.
+ */
+@media (prefers-reduced-motion: reduce) {
+  button:active { transform: none; }
+}
+@media print {
+  .bar, .dock, .rail, .bin-foot, .panel-foot { display: none !important; }
+  .card, .panel, .sheet, dialog { box-shadow: none !important; border-color: #ccc; }
+  body { background: #fff; color: #000; }
+}

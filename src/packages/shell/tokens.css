@@ -9,17 +9,25 @@
  * Runtime independence is the point of the suite.
  */
 
+/* The creative layer rides with the tokens: ./stage copies every .css in this
+ * folder into each app's vendor/, so one @import here reaches all nine apps and
+ * no index.html has to change. It is additive only — see creative.css. */
+@import url('./creative.css');
+
 /* vpl — one stylesheet, CSS variables (§4.4).
  * Warm paper, not a dashboard. Light is the default; dark is a variable swap. */
 :root {
-  --paper:        #faf8f4;
-  --paper-2:      #f2eee6;   /* list pane */
-  --paper-3:      #e9e3d8;   /* hairlines, hover */
-  --ink:          #1f1d1a;
-  --ink-2:        #55504a;
-  --ink-3:        #8a8378;
-  --line:         #e0d9cd;
+  --paper:        #fbf9f5;
+  --paper-2:      #f4f1ea;   /* list pane */
+  --paper-3:      #eae4d9;   /* hairlines, hover */
+  --ink:          #1c1a17;
+  --ink-2:        #56514a;
+  --ink-3:        #8b8478;
+  --line:         #e4ddd1;
+  --line-strong:  #cec5b4;
   --mark:         #b4531f;   /* the only accent, used sparingly */
+  --mark-wash:    #f6e7dc;   /* accent at 8% on paper: a selected row, an open tab */
+  --ok:           #2f6f4f;
   --danger:       #a3352b;
 
   /* one colour language for sharing, in the list and at the top of the note:
@@ -35,7 +43,40 @@
   --list-w: 15rem;
   --radius: 8px;
   --bar-h: 2.75rem;
-  --line-strong: #cdc3b2;
+
+  /* ── the scales ─────────────────────────────────────────────────────
+   * One spacing rhythm, one set of corners, one idea of depth. Apps read
+   * these instead of inventing their own 7px gaps and 5px corners; the
+   * handful of odd radii that survive are deliberate exceptions.
+   *   4 / 8 / 12 / 16 / 24 / 32 / 48 px                                  */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;            /* the old 4/5/6 drift collapses here */
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Shadow is warm, not grey: on paper a neutral shadow reads as dirt. Two
+   * levels are enough — resting surfaces, and things that float above. */
+  --shadow-1: 0 1px 2px rgb(60 48 36 / 6%), 0 1px 1px rgb(60 48 36 / 4%);
+  --shadow-2: 0 4px 12px rgb(60 48 36 / 8%), 0 1px 3px rgb(60 48 36 / 6%);
+  --shadow-3: 0 18px 44px rgb(45 36 26 / 14%), 0 2px 6px rgb(45 36 26 / 8%);
+
+  /* A focus ring is one thing, everywhere: same colour, same weight, same
+   * offset, so keyboard travel never has to be relearned per app. */
+  --focus: var(--mark);
+  --focus-w: 2px;
+  --focus-offset: 2px;
+
+  --dur-1: 110ms;
+  --ease: cubic-bezier(0.2, 0, 0.15, 1);
+  --measure: 34rem;            /* comfortable reading width for a note */
 }
 
 [data-theme='dark'] {
@@ -50,7 +91,14 @@
   --line:         #8a8177;
   --line-strong:  #a39a8f;
   --mark:         #ffb06b;
+  --mark-wash:    #3a2c21;
+  --ok:           #9fc4a8;
   --danger:       #ff9084;
+  /* Depth on a near-black field is a shadow you cannot see, so dark leans on
+   * a slightly lifted surface instead: the same two levels, opposite means. */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-2: 0 4px 14px rgb(0 0 0 / 46%);
+  --shadow-3: 0 18px 44px rgb(0 0 0 / 58%), 0 2px 6px rgb(0 0 0 / 40%);
   --tone-public: #dda07a;
   --tone-shared: #9fc4a8;
   --tone-read:   #a8c4e0;
@@ -84,8 +132,20 @@ body {
 button, input, textarea, select { font: inherit; color: inherit; }
 
 :focus-visible {
-  outline: 2px solid var(--mark);
-  outline-offset: 2px;
+  outline: var(--focus-w, 2px) solid var(--focus, var(--mark));
+  outline-offset: var(--focus-offset, 2px);
+}
+/* A focus ring that only appears for the keyboard is right, but a mouse click
+ * on a control that now has a border should still feel chosen, not dead. */
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  border-color: var(--mark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* ── buttons ────────────────────────────────────────────────────── */
@@ -393,6 +453,18 @@ dialog.settings .set-foot [data-a='forget'] { color: var(--danger); }
 body.rail-dragging .rail-grip::after { opacity: 0.45; }
 .rail-grip:focus-visible { outline: none; }
 body.rail-dragging { cursor: col-resize; user-select: none; }
+/* A folded rail is a spine: the column keeps its border and its room for one
+ * letter, so the work area grows by a whole column without the layout jumping
+ * from two columns to one. Hovering it brings back enough width to read a name
+ * — the pointer travelling to the edge is the intent to look, not to commit. */
+.vpl-rail.rail-folded { transition: flex-basis 0.14s ease, width 0.14s ease; }
+@media (min-width: 721px) {
+  .rail-folded { flex-basis: 2.9rem; width: 2.9rem; min-width: 2.9rem; }
+  .rail-folded .name, .rail-folded .title, .rail-folded .label, .rail-folded .meta { display: none; }
+  .rail-folded:hover { flex-basis: 12rem; width: 12rem; min-width: 12rem; }
+  .rail-folded:hover .name, .rail-folded:hover .title, .rail-folded:hover .label { display: block; }
+  .rail-folded .rail-grip::after { opacity: 0.2; }
+}
 @media (max-width: 720px) {
   /* on a phone the rail is a drawer over the work, not a column: nothing to
    * resize, and a 9 px handle under a thumb is an accident waiting to happen */

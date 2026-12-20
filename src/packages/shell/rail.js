@@ -21,6 +21,9 @@
  *   - the width is remembered per app (one key), and clamped to the window
  */
 const KEY = (app) => `vpl.rail.${app || 'app'}`;
+/* a collapsed rail is its own fact, and its own key: resizing a rail and folding
+ * it away are two different wishes, and one must not overwrite the other */
+const FOLD = (app) => `vpl.rail.folded.${app || 'app'}`;
 /* the width is written as a rule, not as an inline property, so it cannot beat
  * the media query a narrow screen relies on */
 const STYLE_ID = 'vpl-rail-width';
@@ -44,12 +47,20 @@ export function mountRail(rail, { app = '', setVar = '--rail-w', min = MIN, max 
   grip.setAttribute('role', 'separator');
   grip.setAttribute('aria-orientation', 'vertical');
   grip.setAttribute('aria-label', 'drag to resize the list');
+  grip.setAttribute('aria-valuemin', String(min));
   grip.setAttribute('title', 'drag to resize · double-click to reset');
   grip.tabIndex = 0;
   rail.append(grip);
 
   const ceiling = () => Math.min(max, Math.max(min, Math.round(window.innerWidth * 0.46)));
   const widthOf = () => Math.round(rail.getBoundingClientRect().width);
+  /* a separator that can be moved says how wide it is, or a reader is told
+   * "drag to resize" and given no numbers to drag to */
+  const setNow = (w) => {
+    grip.setAttribute('aria-valuemax', String(ceiling()));
+    grip.setAttribute('aria-valuenow', String(w));
+  };
+  setNow(widthOf());
   const write = (px, save = false) => {
     const w = Math.max(min, Math.min(ceiling(), Math.round(px)));
     let sheet = document.getElementById(STYLE_ID);
@@ -59,10 +70,31 @@ export function mountRail(rail, { app = '', setVar = '--rail-w', min = MIN, max 
       document.head.append(sheet);
     }
     sheet.textContent = `@media (min-width: 721px) { :root { ${setVar}: ${w}px } }`;
+    setNow(w);
     if (save) { try { localStorage.setItem(key, String(w)); } catch {} }
     return w;
   };
   const current = () => widthOf();
+
+  /* ── the items say what they are ────────────────────────────────────
+   * A rail is a list of titles, and a title that is cut by the column's width
+   * is a title nobody can read: the row's own words become its tooltip, and
+   * the row becomes reachable by Tab in the same pass. Only rows that have
+   * something to say get a tooltip, so the quiet ones stay quiet. */
+  const nameRows = () => {
+    for (const item of rail.querySelectorAll('a, button, li')) {
+      if (item === grip || item.dataset.vplHint) continue;
+      const label = (item.querySelector('.name, .title, .label') || item).textContent.trim();
+      if (!label || label.length < 2 || item.getAttribute('title')) continue;
+      item.dataset.vplHint = '1';
+      item.title = label.length > 42 ? label.slice(0, 42).trimEnd() + '…' : label;
+    }
+  };
+  nameRows();
+  /* the list re-renders on every click-away refresh; the new rows get their
+   * tooltips on the next frame rather than never */
+  new MutationObserver(() => requestAnimationFrame(nameRows))
+    .observe(rail, { childList: true, subtree: true });
 
   /* a remembered width is applied before the first paint of the rail's contents,
    * so the list does not jump under the pointer on load */
@@ -103,6 +135,7 @@ export function mountRail(rail, { app = '', setVar = '--rail-w', min = MIN, max 
   /* the keyboard is not a second-class way to resize a thing */
   grip.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 48 : 16;
+    if (e.shiftKey && (e.key === 'f' || e.key === 'F')) return;
     let w = null;
     if (e.key === 'ArrowLeft') w = current() - step;
     else if (e.key === 'ArrowRight') w = current() + step;
@@ -120,8 +153,41 @@ export function mountRail(rail, { app = '', setVar = '--rail-w', min = MIN, max 
     write(current(), true);
   });
 
+  /* ── folding it away ────────────────────────────────────────────────
+   * A rail full of long titles is a column somebody may want back: one key
+   * folds it to a strip, and the browser remembers which way it was left.
+   * The class and the `--rail-w` variable agree, so an app that already lays
+   * out against the variable needs no second rule. */
+  const foldKey = FOLD(app);
+  const setFold = (on, save = true) => {
+    rail.classList.toggle('rail-folded', on);
+    if (save) { try { localStorage.setItem(foldKey, on ? '1' : '0'); } catch {} }
+    grip.setAttribute('aria-label', on
+      ? 'the list is folded away · press Enter to bring it back'
+      : 'drag to resize the list');
+  };
+  let folded = false;
+  try { folded = localStorage.getItem(foldKey) === '1'; } catch {}
+  if (folded) setFold(true, false);
+
+  /* one shortcut, printed in the grip's own tooltip, so it is findable without
+   * reading a manual: Shift+F folds, Shift+F unfolds, and the pointer never
+   * has to find a 9 px edge on a laptop trackpad */
+  grip.addEventListener('keydown', (e) => {
+    if ((e.key === 'f' || e.key === 'F') && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      setFold(!rail.classList.contains('rail-folded'));
+    }
+  });
+  rail.addEventListener('dblclick', (e) => {
+    /* a double-click on the rail's own edge already resets the width */
+    if (e.target === grip) return;
+    setFold(!rail.classList.contains('rail-folded'));
+  });
+
   /* a window that shrinks must not leave a rail wider than the room for it */
   window.addEventListener('resize', () => {
+    setNow(current());
     if (current() > ceiling()) write(ceiling());
   });
 
