@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-20
+
+### Fixed
+
+- **VA-LINK-OFF-01 storage hardening** — `sharesKit.makeLink` now deletes any
+  existing link code rows for the project before inserting the new one, so one
+  project can hold at most one live public link even through a direct API call;
+  the explicit `turn it off` control remains in the desk share dialog.
+
 ## [0.6.7] - 2026-12-20
 
 ### Fixed

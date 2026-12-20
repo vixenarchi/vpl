@@ -169,9 +169,20 @@ export function sharesKit({ table, readRpc, roleRpc, empty = null }) {
     );
   }
 
+  /* one project holds at most one live code: a new link retires every earlier
+   * link code at the storage layer, so even a direct makeLink call cannot leave
+   * an old URL alive beside the new one */
+  async function retireLinks(projectId) {
+    const db = await client();
+    const { error } = await db.from(table).delete()
+      .eq('project_id', projectId).not('code', 'is', null);
+    if (error) throw error;
+  }
+
   async function makeLink(projectId) {
     const db = await client();
     const s = await session();
+    await retireLinks(projectId);
     const { data, error } = await db.from(table)
       .insert({ project_id: projectId, owner_id: s.user.id, code: newCode(), pending: false })
       .select(SHARE_COLS).single();
