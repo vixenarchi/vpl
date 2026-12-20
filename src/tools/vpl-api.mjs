@@ -232,6 +232,15 @@ async function main(argv) {
       const [sub, ...a] = rest;
       const me = readCache()?.email;
       if (!me) die('run login first');
+      const ownChannel = (() => {
+        const local = String(me).toLowerCase().split('@')[0];
+        if (local === 'eva-agent') return 'host';
+        if (local === 'swarmlab') return 'lab';
+        return local.replace(/[^a-z0-9_-]/g, '') || 'team';
+      })();
+      const allowedChannels = [...new Set(['team', ownChannel])];
+      const inAllowed = (c) => allowedChannels.includes(c);
+      const channelFilter = () => 'or=(' + allowedChannels.map((c) => 'channel.eq.' + encodeURIComponent(c)).join(',') + ')';
       if (sub === 'send') {
         const [channel, ...words] = a;
         const body = words.join(' ');
@@ -243,14 +252,35 @@ async function main(argv) {
       }
       if (sub === 'list') {
         const [channel, limit] = a;
-        const q = 'select=*&order=at.desc&limit=' + (limit || 20) + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '');
+        if (channel && !inAllowed(channel)) die('agent reads only team and own channel (' + allowedChannels.join(', ') + ')');
+        const q = 'select=*&order=at.desc&limit=' + Math.min(Number(limit) || 20, 50) + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '&' + channelFilter());
         const rows = await call('/rest/v1/chat_envelope?' + q, { token: t });
         return console.log(JSON.stringify(rows, null, 1));
+      }
+      if (sub === 'pull') {
+        const limit = Math.max(1, Math.min(Number(a[0]) || 10, 30));
+        const q = 'select=*&order=at.desc&limit=' + limit + '&' + channelFilter();
+        const rows = await call('/rest/v1/chat_envelope?' + q, { token: t });
+        const asc = [...rows].reverse();
+        if (!asc.length) return console.log('no messages in ' + allowedChannels.join(' / '));
+        for (const r of asc) {
+          const body = String(r.body || '').replace(/\s+/g, ' ');
+          console.log(`[${String(r.at || '').slice(0, 16).replace('T', ' ')}] #${r.channel} ${r.from}: ${body}`);
+        }
+        return;
+      }
+      if (sub === 'clear') {
+        const cleared = [];
+        for (const c of allowedChannels) {
+          await call('/rest/v1/rpc/chat_mark_read', { method: 'POST', token: t, body: { p_channel: c, p_member: me } });
+          cleared.push(c);
+        }
+        return console.log('cleared unread: ' + cleared.join(', '));
       }
       if (sub === 'unread') {
         const who = a[0] || me;
         const rows = await call('/rest/v1/rpc/chat_unread', { method: 'POST', token: t, body: { p_member: who } });
-        return console.log(JSON.stringify(rows, null, 1));
+        return console.log(JSON.stringify(rows.filter((r) => inAllowed(r.channel)), null, 1));
       }
       if (sub === 'read') {
         const [channel] = a;
@@ -260,17 +290,18 @@ async function main(argv) {
       }
       if (sub === 'watch') {
         const [channel, seconds = '60'] = a;
+        if (channel && !inAllowed(channel)) die('agent reads only team and own channel (' + allowedChannels.join(', ') + ')');
         const since = new Date().toISOString();
         const until = Date.now() + Number(seconds) * 1000;
         let cursor = since;
         while (Date.now() < until) {
           const q = 'select=*&order=at.asc&at=gt.' + encodeURIComponent(cursor)
-            + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '');
+            + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '&' + channelFilter());
           const rows = await call('/rest/v1/chat_envelope?' + q, { token: t });
           for (const r of rows) {
             console.log(JSON.stringify(r));
             cursor = r.at;
-            await call('/rest/v1/rpc/chat_mark_read', { method: 'POST', token: t, body: { p_channel: r.channel, p_member: me } });
+            if (inAllowed(r.channel)) await call('/rest/v1/rpc/chat_mark_read', { method: 'POST', token: t, body: { p_channel: r.channel, p_member: me } });
           }
           await new Promise((r) => setTimeout(r, 2000));
         }

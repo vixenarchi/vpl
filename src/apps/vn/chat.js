@@ -99,6 +99,13 @@ $('#login').addEventListener('submit', async (e) => {
   } catch (err) { sayErr(err.message || String(err)); }
 });
 $('#btn-out').onclick = async () => { clearInterval(timer); await signOut(); await enter(); };
+$('#btn-clear').onclick = async () => {
+  if (!me || !channels.length) return;
+  try {
+    for (const c of channels) await rpc('chat_mark_read', { p_channel: c.id, p_member: me.email }).catch(() => {});
+    await load();
+  } catch (err) { alert(err.message); }
+};
 $('#btn-google').onclick = async () => {
   sayErr('');
   try { await signInWithGoogle(); } catch (err) { sayErr(err.message || String(err)); }

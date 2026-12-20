@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.24] - 2026-12-20
+
+### Added
+
+- **chat pull scope** — `vpl-api chat pull [n]` returns only the latest n
+  messages (default 10, max 30) from `team` plus the caller's own channel
+  (`host`, `lab`, `particle1`, `erp`, …), compact one-line output; `chat list`,
+  `chat unread` and `chat watch` are scoped the same way; `chat clear` marks
+  team+own channel read. `/chat` has a clear button for all unread badges.
+
 ## [0.7.23] - 2026-12-20
 
 ### Fixed
