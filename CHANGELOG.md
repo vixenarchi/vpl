@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-20
+
+### Fixed
+
+- **VN-LOCK-01** — remove the last reference to the old marks button in
+  `paintWrite` (the L lock button replaced it); the notes screen no longer
+  throws while painting.
+
 ## [0.6.9] - 2026-12-20
 
 ### Added

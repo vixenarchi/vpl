@@ -1863,8 +1863,6 @@ function paintWrite() {
   el.src.title = useSrc
     ? 'back to ordinary text (Ctrl+M)'
     : 'the markdown this note is stored as (Ctrl+M)';
-  el.marks.setAttribute('aria-pressed', String(!!S.marks));
-  el.marks.classList.toggle('on', !!S.marks);
 
   const body = S.current.body || '';
   if (useSrc) {
