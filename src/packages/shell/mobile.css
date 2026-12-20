@@ -1,0 +1,130 @@
+/* vpl · mobile — the phone, and only the phone.
+ *
+ * One file, one breakpoint: 430 px. Above it nothing here applies, so a desk
+ * keeps every number it had. The breakpoint is the width a person actually
+ * holds (360–390 px on an Honor 8x); 430 is the last width before a two column
+ * layout starts to make sense again.
+ *
+ * What it owns, in the order it owns it:
+ *   1. the page never scrolls sideways — one column, and nothing wider than it;
+ *   2. the bottom bar (built by dock.js): the nine doors in a compact strip,
+ *      the current app marked, the rail's drawer toggle on the left;
+ *   3. the rail is a drawer, not a column — it slides over the work and the
+ *      grip from rail.js is not reachable, because a 9 px handle under a thumb
+ *      is an accident;
+ *   4. a thumb is not a mouse: every tappable thing keeps 40 px (2.5 rem).
+ *
+ * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh, loaded last in
+ * every index.html, so it wins a tie with the app's own stylesheet.
+ */
+
+/* the bar exists in every app and is shown by the one query below: a desk keeps
+ * a fixed bottom bar out of its layout instead of hiding it behind the dock */
+.vpl-bar { display: none; }
+
+@media (max-width: 430px) {
+  :root {
+    --vpl-bar-h: 3.1rem;          /* the bottom bar: 50 px, ≥ the 40 px floor */
+    --vpl-safe: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* ── 1. one column, no sideways scroll ────────────────────────── */
+  html, body { overflow-x: hidden; max-width: 100%; }
+  body { padding-bottom: calc(var(--vpl-bar-h) + var(--vpl-safe)); }
+  body.dock-fixed { padding-bottom: calc(var(--vpl-bar-h) + var(--vpl-safe)); }
+
+  /* every app's desk is a two column grid; on a phone it is a stack. `!important`
+   * because the app sets its columns from a variable inside its own media query
+   * and this file is the last word on the phone. */
+  .body {
+    display: block !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-width: 0;
+  }
+  .body > *, #app > * { min-width: 0; max-width: 100%; }
+
+  /* a document is a column of words, not a scroll box: tables and pictures are
+   * the only things that may overflow, and they scroll inside their own box */
+  img, svg, video, canvas, iframe { max-width: 100%; height: auto; }
+  pre, table, .compare { max-width: 100%; overflow-x: auto; }
+
+  /* ── 2. the bottom bar ────────────────────────────────────────────
+   * Thumb-side navigation. It is fixed, it sits above whatever the dock
+   * does, and it is the only way to the other eight apps on a phone. */
+  .vpl-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+    display: flex; align-items: stretch; gap: 0.15rem;
+    height: calc(var(--vpl-bar-h) + var(--vpl-safe));
+    padding: 0.15rem 0.3rem calc(0.15rem + var(--vpl-safe));
+    background: var(--paper);
+    border-top: 1px solid var(--line-strong);
+  }
+  .vpl-tab {
+    flex: 0 0 auto; min-width: 2.5rem; min-height: 2.5rem;
+    display: inline-grid; place-items: center;
+    padding: 0 0.25rem; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--ink-2);
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.02em;
+    text-transform: uppercase; text-decoration: none; cursor: pointer;
+  }
+  .vpl-tab:hover, .vpl-tab:focus-visible { background: var(--paper-2); color: var(--ink); }
+  .vpl-tab.on {
+    background: var(--ink); color: var(--paper);
+    border-color: var(--ink); font-weight: 600;
+  }
+  .vpl-tab.on::after { content: ''; }
+  .vpl-bar-rail { flex: 0 0 auto; display: flex; align-items: stretch; }
+  .vpl-bar-rail:empty { display: none; }
+  .vpl-bar-strip {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: stretch; gap: 0.1rem;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .vpl-bar-strip::-webkit-scrollbar { display: none; }
+
+  /* ── 3. the rail is a drawer ──────────────────────────────────── */
+  .rail-grip { display: none !important; }
+  .projects, #projects, .list {
+    position: fixed; top: var(--bar-h); bottom: calc(var(--vpl-bar-h));
+    left: 0; right: auto; width: 100%; max-width: 100%;
+    z-index: 50; margin: 0;
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-101%);
+    transition: transform 0.16s ease;
+  }
+  body[data-rail='open'] .projects,
+  body[data-rail='open'] #projects,
+  body.vpl-rail-open .projects,
+  body.vpl-rail-open #projects,
+  body.vpl-rail-open .list { transform: none; }
+  /* vn keeps its list by hiding it outright; while the drawer is open it is shown */
+  body.vpl-rail-open .list { display: flex; }
+
+  /* ── 4. a thumb needs 40 px ───────────────────────────────────── */
+  button, .dock-badge, .dock-x, .dock-switch, .kill, .d-close, .pager button,
+  .views .view, .row-restore, .leave, input[type='text'], input[type='search'],
+  input[type='email'], input[type='password'], .dock-input {
+    min-height: 2.5rem;
+  }
+  button { min-width: 2.5rem; }
+  button.icon, a.icon, .dialog-x, .corner-theme, .app-switch-item { min-width: 2.5rem; min-height: 2.5rem; }
+  .app-switch-item { padding: 0.5rem 0.45rem; }
+  /* 16 px on a focusable input stops Chrome zooming the page on focus, which
+   * then leaves the page scrolled sideways for the rest of the visit */
+  input, textarea, select, .dock-input { font-size: max(16px, 1rem); }
+
+  /* the dock is a line above the bar, never under it */
+  .dock { bottom: calc(var(--vpl-bar-h) + var(--vpl-safe)); }
+  .dock.in-flow { bottom: auto; margin-bottom: calc(var(--vpl-bar-h) + var(--vpl-safe)); }
+  .dock-line { height: auto; min-height: var(--dock-h); flex-wrap: wrap; gap: 0.25rem; padding: 0.15rem 0.35rem; }
+  .dock-form { flex: 1 1 60%; }
+  .app-switch {
+    left: 0.3rem; right: 0.3rem; width: auto;
+    bottom: calc(var(--dock-h) + var(--vpl-bar-h) + 0.5rem);
+    max-height: 55vh; overflow-y: auto;
+  }
+  .app-switch-item .app-mark { width: 2rem; height: 1.6rem; }
+}

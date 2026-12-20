@@ -1100,3 +1100,23 @@ kbd {
   outline: 2px solid var(--mark); outline-offset: 2px;
 }
 @media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }
+
+/* ── phone: 360–390 px ────────────────────────────────────────────────
+ * Round 4. Same shell as vn, the file pane adds its folder bar: 44 px rows,
+ * one column, nothing clipped. Warm Quiet tokens untouched. */
+@media (max-width: 430px) {
+  .list-head { padding: 0.5rem 0.6rem; gap: 0.35rem; }
+  .list-items button { min-height: 44px; padding: 0.5rem 0.6rem; }
+  .list-items .li-title-row { align-items: center; gap: 0.35rem; }
+  .list-items .li-title { font-size: 0.9rem; }
+  .note { padding: 0.6rem 0.75rem 4.5rem; }
+  .note-bar { flex-wrap: wrap; row-gap: 0.35rem; }
+  .note-meta { flex: 1 1 100%; flex-wrap: wrap; row-gap: 0.25rem; }
+  input.title { width: 100%; min-width: 0; font-size: 1.15rem; padding: 0.3rem 0.15rem; }
+  .dir-bar { flex-wrap: wrap; row-gap: 0.3rem; }
+  .dir-items button { min-height: 44px; }
+  .editor, .note-body, .doc { font-size: 1rem; }
+  .doc pre, .doc table { max-width: 100%; overflow-x: auto; }
+  .note-actions, .dir-actions { flex-wrap: wrap; row-gap: 0.25rem; }
+  .note-actions .ghost { min-height: 2.5rem; padding: 0.25rem 0.55rem; }
+}

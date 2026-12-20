@@ -191,8 +191,75 @@ export function mountRail(rail, { app = '', setVar = '--rail-w', min = MIN, max 
     if (current() > ceiling()) write(ceiling());
   });
 
+  mountDrawer(rail);
+
   return {
     width: current,
     reset: () => { document.getElementById(STYLE_ID)?.remove(); root.style.removeProperty(setVar); },
   };
+}
+
+/* ── the rail on a phone is a drawer ──────────────────────────────────
+ * The grip above is a desk gesture; a phone needs a door. mobile.css already
+ * says what the drawer looks like (a class on <body>, never an inline style,
+ * so the desk keeps its column). This adds only the hand that opens it: when a
+ * phone is what is looking, a button appears in the bottom bar, it marks itself
+ * while the drawer is out, Escape and a picked row both put it away.
+ *
+ * The phone is `max-width: 430px`, the same number as the stylesheet: one
+ * breakpoint in the project, not two.
+ */
+const PHONE = '(max-width: 430px)';
+
+function mountDrawer(rail) {
+  const body = document.body;
+  const mq = window.matchMedia ? window.matchMedia(PHONE) : { matches: false };
+  let btn = null;
+
+  const shut = () => {
+    body.classList.remove('vpl-rail-open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  };
+  const open = () => {
+    body.classList.add('vpl-rail-open');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  };
+
+  const attach = () => {
+    /* the bar is dock.js's, and it may mount after this file: follow it */
+    const slot = document.getElementById('vpl-bar-rail');
+    if (!slot) { btn = null; return; }
+    if (btn && btn.isConnected) return;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vpl-tab';
+    btn.setAttribute('aria-label', 'open the list');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', rail.id || '');
+    btn.title = 'the list';
+    btn.textContent = '☰';
+    btn.addEventListener('click', () => {
+      if (body.classList.contains('vpl-rail-open')) shut(); else open();
+    });
+    slot.append(btn);
+  };
+
+  attach();
+  if (!btn) {
+    const wait = new MutationObserver(() => { attach(); if (btn) wait.disconnect(); });
+    wait.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => wait.disconnect(), 15000);
+  }
+
+  /* a row in the list is the answer the drawer was asking for */
+  rail.addEventListener('click', (e) => {
+    if (mq.matches && e.target.closest('a, li, .proj-row, .row')) shut();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && body.classList.contains('vpl-rail-open')) shut();
+  });
+  /* a page that grows into a desk keeps no phone drawer open behind it */
+  const onSize = () => { if (!mq.matches) shut(); };
+  if (mq.addEventListener) mq.addEventListener('change', onSize);
+  else if (mq.addListener) mq.addListener(onSize);
 }
