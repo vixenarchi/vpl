@@ -99,10 +99,10 @@ const order = await pg.evaluate(() => {
     .map((c) => (c.id ? '#' + c.id : c.classList[0]));
 });
 const wanted = NAME === 'vp'
-  ? ['brand', 'grow', '#who', '#btn-ai', '#btn-out']
+  ? ['brand', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out']
   : NAME === 'vn'
-    ? ['#btn-projects', 'brand', '#btn-new', '#btn-refresh', 'grow', '#who', '#btn-ai', '#btn-out']
-    : ['#btn-projects', 'brand', '#btn-new', 'grow', '#who', '#btn-ai', '#btn-out'];
+    ? ['#btn-projects', 'brand', '#btn-new', '#btn-refresh', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out']
+    : ['#btn-projects', 'brand', '#btn-new', 'grow', 'vpl-sw', '#who', '#btn-ai', '#btn-out'];
 ok(JSON.stringify(order) === JSON.stringify(wanted),
   'the bar is in the suite\'s order', JSON.stringify(order));
 const boxed = (await pg.textContent('.bar .brand-mark') || '').trim().toLowerCase();

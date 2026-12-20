@@ -37,7 +37,6 @@
    * because the app sets its columns from a variable inside its own media query
    * and this file is the last word on the phone. */
   .body {
-    display: block !important;
     grid-template-columns: minmax(0, 1fr) !important;
     min-width: 0;
   }
