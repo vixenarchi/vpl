@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-20
+
+### Fixed
+
+- **CHAT-01 message pane** — message rows now carry `data-id` /
+  `data-message-id` (the envelope id), channel rows carry `id="ch-<channel>"`,
+  and a channel click queues a reload instead of being dropped while a poll is
+  in flight; the probe message survives reload and is visible/selectable.
+
 ## [0.7.2] - 2026-12-20
 
 ### Fixed

@@ -3,7 +3,7 @@ import { client, session, signIn, signOut } from '/vendor/db.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let db, me, channels = [], members = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
-let timer = null, busy = false;
+let timer = null, loading = false, again = false;
 
 async function rpc(fn, args) {
   const { data, error } = await db.rpc(fn, args);
@@ -20,7 +20,7 @@ function paintChannels(unread) {
   const map = new Map((unread || []).map((u) => [u.channel, Number(u.unread || 0)]));
   $('#channels').innerHTML = channels.map((c) => {
     const n = map.get(c.id) || 0;
-    return `<div class="ch ${c.id === active ? 'on' : ''}" data-ch="${esc(c.id)}">
+    return `<div class="ch ${c.id === active ? 'on' : ''}" id="ch-${esc(c.id)}" data-ch="${esc(c.id)}">
       <span># ${esc(c.id)}</span>${n ? `<span class="badge">${n}</span>` : ''}</div>`;
   }).join('');
   for (const row of document.querySelectorAll('.ch')) {
@@ -47,8 +47,8 @@ function paintMembers() {
   }
 }
 async function load() {
-  if (busy) return;
-  busy = true;
+  if (loading) { again = true; return; }
+  loading = true;
   try {
     const [ch, tm, un] = await Promise.all([
       rows('chat_channels'), rows('team_members'), rpc('chat_unread', { p_member: me.email }),
@@ -62,16 +62,17 @@ async function load() {
       .select('*').eq('channel', active).order('at', { ascending: true }).limit(200);
     if (error) throw error;
     const box = $('#msgs');
+    box.dataset.channel = active;
     const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     box.innerHTML = (msgs || []).map((m) => `
-      <div class="m ${m.from === me.email ? 'me' : ''}">
+      <div class="m ${m.from === me.email ? 'me' : ''}" data-id="${esc(m.id)}" data-message-id="${esc(m.id)}">
         <div class="meta">${esc(m.from)} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`).join('')
       || '<p class="muted">no messages yet.</p>';
     if (near || !box.dataset.init) box.scrollTop = box.scrollHeight;
     box.dataset.init = '1';
     await rpc('chat_mark_read', { p_channel: active, p_member: me.email }).catch(() => {});
   } catch (e) { sayErr(e.message); }
-  finally { busy = false; }
+  finally { loading = false; if (again) { again = false; load(); } }
 }
 function sayErr(t) { $('#login-err').textContent = t || ''; }
 async function enter() {
@@ -86,8 +87,8 @@ async function enter() {
   $('#who').textContent = me.email || me.id;
   await load();
   clearInterval(timer);
-  timer = setInterval(() => { if (!document.hidden && !busy) load(); }, 3000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) load(); });
+  timer = setInterval(() => { if (!document.hidden) load(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }
 $('#login').addEventListener('submit', async (e) => {
   e.preventDefault(); sayErr('');
