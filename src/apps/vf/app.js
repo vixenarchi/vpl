@@ -748,8 +748,11 @@ async function saveTitle() {
 }
 
 async function refreshCurrent() {
-  if (!S.current) return;
-  const fresh = await db.getNode(S.current.id).catch(() => null);
+  if (!S.current || S.dirty) return;
+  if (document.activeElement === el['dir-title']) return;
+  const id = S.current.id;
+  const fresh = await db.getNode(id).catch(() => null);
+  if (!S.current || S.current.id !== id) return;
   if (!fresh || fresh.updated_at === S.current.updated_at) return;
   S.current = fresh;
   const at = S.nodes.findIndex((n) => n.id === fresh.id);

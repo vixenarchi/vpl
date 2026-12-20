@@ -137,6 +137,8 @@ const saveProject = debounce(async () => {
 
 async function refreshProject() {
   if (!S.project) return;
+  const active = document.activeElement;
+  if (active && (active.id === 'proj-title' || active.id === 'brief')) return;
   const rows = await db.listProjects().catch(() => []);
   const fresh = rows.find((p) => p.id === S.project.id);
   if (!fresh) return;

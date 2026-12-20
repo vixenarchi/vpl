@@ -1815,7 +1815,8 @@ async function openNote(id) {
   paintWrite();
   paintCurrentControls();
   S.lockPause = false;
-  await lockTick(false);
+  paintLock();
+  lockTick(false);
   lockStart();
 
   setMode(editable ? S.mode : 'view', { force: true });

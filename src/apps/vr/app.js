@@ -862,6 +862,8 @@ function queue(id, field, value) {
 
 async function refreshRows() {
   if (!S.project) return;
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#sheet tr.detail, #sheet textarea, #sheet input, #sheet select')) return;
   const rows = await db.listReqs(S.project.id).catch(() => []);
   if (!rows.length) return;
   const changed = rows.length !== S.reqs.length ||

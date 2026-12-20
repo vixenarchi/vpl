@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-20
+
+### Fixed
+
+- **VN-LOCK-01** — opening a note no longer waits for the lock RPC; the lock
+  paints and acquires in the background, so a click stays instant.
+- **STALE-01** — focus/visibility refresh skips while a field is focused
+  (va/vd title/brief, vf folder name, vr row detail), so a refresh cannot
+  overwrite what somebody is typing.
+
 ## [0.7.1] - 2026-12-20
 
 ### Fixed
