@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.13] - 2026-12-20
+
+### Added
+
+- **TEAM-01 first version** — `/team` on vn: one place to see and edit team
+  members, roles and boundaries (the same `team_members` list chat uses);
+  adding a member also joins them to the team chat channel, removing takes
+  them out of both.
+
 ## [0.7.12] - 2026-12-20
 
 ### Fixed
