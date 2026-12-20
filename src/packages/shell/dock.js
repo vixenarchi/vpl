@@ -167,7 +167,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       <button type="button" class="dock-switch" data-a="switch" aria-haspopup="true" aria-expanded="false"
               title="switch app (Ctrl+K)" aria-label="switch app">apps</button>
       <button type="button" class="dock-badge" data-a="toggle" aria-expanded="false"
-              title="ask about what is on screen">✎</button>
+              aria-keyshortcuts="Alt+A" title="ask about what is on screen (Alt+A)">✎</button>
       <form class="dock-form" autocomplete="off">
         <input class="dock-input" type="text" spellcheck="false"
                placeholder="${esc(placeholder || 'ask about what is on screen…')}" aria-label="ask about what is on screen">
@@ -183,7 +183,7 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       <input class="app-switch-input" type="search" placeholder="type to find an app…"
              aria-label="find an app" autocomplete="off" spellcheck="false">
       <ul class="app-switch-list" role="list"></ul>
-      <p class="app-switch-hint">Ctrl+K · the current app is marked</p>
+      <p class="app-switch-hint">Ctrl+K switches app · Alt+A asks here</p>
     </div>`;
   /* The dock lives inside the app, under the work area, so the page gives it
    * room instead of hiding behind it: every app is a column — bar, work, dock.
@@ -268,6 +268,15 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
       e.preventDefault();
       if (swPanel.hidden) openSwitch(); else { swInput.focus(); swInput.select(); }
+      return;
+    }
+    /* Alt+A: the line is one keystroke away, in every app, and it is the one
+     * shortcut the dock prints in its own switcher. Alt, not Ctrl, because
+     * Ctrl+A is every text field's own key. */
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'a' || e.key === 'A')
+        && document.activeElement !== input) {
+      e.preventDefault();
+      show(true);
       return;
     }
     if (e.key === 'Escape' && !swPanel.hidden) closeSwitch();

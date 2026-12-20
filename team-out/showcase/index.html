@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vpl · look — requirements</title>
+<meta name="theme-color" content="#faf8f4">
+<!--
+  vpl · showcase — one page, no build, no external font, no network.
+
+  Open it with: file:///repo/vpl/team-out/showcase/index.html
+  The variables below are copied from src/packages/shell/tokens.css (palette and
+  type only). This page is a proposal, not a ninth app: it does not live in
+  src/apps/, so nothing here can leak into the product until it is adopted.
+-->
+<style>
+/* ── palette: the shell's, copied, not invented ──────────────────────── */
+:root {
+  --paper:       #faf8f4;
+  --paper-2:     #f2eee6;
+  --paper-3:     #e9e3d8;
+  --ink:         #1f1d1a;
+  --ink-2:       #55504a;
+  --ink-3:       #8a8378;
+  --line:        #e0d9cd;
+  --line-strong: #cdc3b2;
+  --mark:        #b4531f;   /* the only accent */
+  --danger:      #a3352b;
+  --good:        #4a6b52;   /* moss, from --tone-shared */
+
+  --sans:  ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --serif: ui-serif, Georgia, 'Times New Roman', 'Iowan Old Style', serif;
+  --mono:  ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* one scale, used everywhere: 4 8 12 16 24 32 */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem;
+
+  --r: 8px;          /* controls and cards */
+  --r-sm: 4px;       /* the app mark, as in the shell bar */
+  --rail-w: 14.5rem;
+  --bar-h: 2.75rem;
+}
+[data-theme='dark'] {
+  --paper: #1a1816; --paper-2: #232120; --paper-3: #33302c;
+  --ink: #f7f3ec; --ink-2: #ddd6cb; --ink-3: #b5ada1;
+  --line: #8a8177; --line-strong: #a39a8f;
+  --mark: #ffb06b; --danger: #ff9084; --good: #9fc4a8;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; border-radius: var(--r-sm); }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ── header ──────────────────────────────────────────────────────────
+   One hairline under the bar, and nothing else: the bar earns its place by
+   holding the mark and the person, not by being decorated. */
+.bar {
+  height: var(--bar-h); flex: 0 0 auto;
+  display: flex; align-items: center; gap: var(--s3);
+  padding: 0 var(--s5);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.brand { display: inline-flex; align-items: center; gap: var(--s2); text-decoration: none; color: var(--ink); }
+.mark {
+  display: grid; place-items: center; flex: none;
+  min-width: 1.9rem; height: 1.6rem; padding: 0 0.3rem;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--paper-2);
+  font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--ink);
+}
+.word { font-family: var(--serif); font-size: 1rem; color: var(--ink-2); }
+.sep { color: var(--line-strong); }
+.where { font-size: 0.78rem; color: var(--ink-3); }
+.grow { flex: 1 1 0; min-width: 0; }
+.who {
+  display: inline-flex; align-items: center; gap: var(--s2);
+  font-size: 0.78rem; color: var(--ink-2);
+}
+.who::before {
+  content: 'm'; display: grid; place-items: center;
+  width: 1.4rem; height: 1.4rem; flex: none; border-radius: 50%;
+  background: var(--paper-3); color: var(--ink-2);
+  font-size: 0.62rem; text-transform: uppercase;
+}
+.icon {
+  border: 0; background: none; cursor: pointer; color: var(--ink-3);
+  font-size: 0.95rem; line-height: 1;
+  padding: var(--s2); border-radius: var(--r);
+  transition: color .12s, background .12s;
+}
+.icon:hover { color: var(--ink); background: var(--paper-3); }
+
+/* ── the two columns ─────────────────────────────────────────────────
+   The rail is a tinted field, not a bordered box: one full-height surface
+   says "this is a different place" better than a vertical rule does. */
+.shell {
+  height: calc(100% - var(--bar-h));
+  display: grid; grid-template-columns: var(--rail-w) 1fr;
+}
+.rail {
+  background: var(--paper-2);
+  padding: var(--s5) var(--s3) var(--s3);
+  display: flex; flex-direction: column; gap: var(--s5);
+  overflow: auto;
+}
+.rail-label {
+  font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--ink-3);
+  padding: 0 var(--s3); margin: 0 0 var(--s2);
+}
+.rail nav { display: grid; gap: 1px; }
+.rail a {
+  display: block; padding: 0.38rem var(--s3);
+  border-radius: var(--r);
+  color: var(--ink-2); text-decoration: none; font-size: 0.86rem;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.rail a:hover { background: var(--paper-3); color: var(--ink); }
+/* the current one is a word in the ink colour plus a weight change — no pill,
+   no bar, no second border on a page that already has hairlines */
+.rail a[aria-current='page'] { background: var(--paper); color: var(--ink); font-weight: 600; }
+.rail a .n { float: right; font-family: var(--mono); font-size: 0.7rem; color: var(--ink-3); }
+.rail-foot { margin-top: auto; padding: 0 var(--s3); font-size: 0.72rem; color: var(--ink-3); }
+
+/* ── the work column ─────────────────────────────────────────────────
+   One measure. Everything left-aligned on the same axis, 46rem, and the air
+   above the card does the grouping work that a box would have done. */
+.work { overflow: auto; padding: var(--s6) var(--s6) var(--s6) var(--s6); }
+.page { max-width: 46rem; margin: 0 auto; display: grid; gap: var(--s5); }
+
+.eyebrow {
+  font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--s2);
+}
+h1 {
+  font-family: var(--serif); font-weight: 400;
+  font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.01em;
+  margin: 0; color: var(--ink);
+}
+.dek { margin: var(--s2) 0 0; color: var(--ink-2); font-size: 0.92rem; max-width: 38rem; }
+
+/* ── stat row: numbers, no boxes ─────────────────────────────────── */
+.stats { display: flex; flex-wrap: wrap; gap: var(--s6); margin: var(--s1) 0 0; padding: 0; }
+.stat { display: grid; gap: 1px; }
+.stat b {
+  font-family: var(--serif); font-weight: 400; font-size: 1.4rem;
+  line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.stat span { font-size: 0.72rem; color: var(--ink-3); letter-spacing: 0.01em; }
+.stat.alert b { color: var(--mark); }
+
+/* ── the card ────────────────────────────────────────────────────── */
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  /* the shadow is almost invisible; it is here so the card reads as a surface
+     lifted off the paper, never to draw an edge twice */
+  box-shadow: 0 1px 0 rgb(31 29 26 / 3%);
+  overflow: hidden;
+}
+.card-head {
+  display: flex; align-items: baseline; gap: var(--s3);
+  padding: var(--s4) var(--s4) var(--s3);
+}
+.card-head h2 { font-family: var(--serif); font-weight: 400; font-size: 1.05rem; margin: 0; }
+.card-head .count { font-family: var(--mono); font-size: 0.68rem; color: var(--ink-3); }
+.card-head .grow { flex: 1; }
+.card-head .link {
+  border: 0; background: none; cursor: pointer; padding: 0;
+  color: var(--ink-3); font-size: 0.76rem;
+}
+.card-head .link:hover { color: var(--mark); }
+
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  text-align: left; font-family: var(--mono); font-weight: 400;
+  font-size: 0.64rem; letter-spacing: 0.09em; text-transform: uppercase;
+  color: var(--ink-3); padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+tbody td {
+  padding: 0.62rem var(--s4); vertical-align: baseline;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.86rem; color: var(--ink-2);
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--paper-2); }
+td.id { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-3); width: 4.2rem; }
+td.text { color: var(--ink); }
+td.num { font-variant-numeric: tabular-nums; color: var(--ink-3); width: 3rem; text-align: right; }
+
+/* a state is a word first: the colour is a hint, never the message */
+.tag {
+  display: inline-block; font-size: 0.68rem; letter-spacing: 0.02em;
+  padding: 0.02rem var(--s2); border-radius: 999px;
+  border: 1px solid var(--line-strong); color: var(--ink-2);
+  white-space: nowrap;
+}
+.tag.pass { border-color: color-mix(in oklab, var(--good) 45%, var(--line)); color: var(--good); }
+.tag.open { border-color: color-mix(in oklab, var(--mark) 45%, var(--line)); color: var(--mark); }
+.tag.idle { color: var(--ink-3); }
+
+/* ── the form field, with an error ───────────────────────────────── */
+.card-body { padding: var(--s4); display: grid; gap: var(--s3); }
+.field { display: grid; gap: var(--s2); max-width: 24rem; }
+.field label { font-size: 0.76rem; color: var(--ink-2); }
+.field label .opt { color: var(--ink-3); }
+.field input {
+  width: 100%; min-height: 2.15rem; padding: 0.4rem var(--s3);
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: var(--r);
+  transition: border-color .12s, box-shadow .12s;
+}
+.field input::placeholder { color: var(--ink-3); }
+.field input:hover { border-color: var(--ink-3); }
+.field input:focus { outline: none; border-color: var(--mark); box-shadow: 0 0 0 3px color-mix(in oklab, var(--mark) 16%, transparent); }
+/* the error is: a red edge, a real message, and the icon in the label row.
+   Three signals, so a colour-blind person is not stuck. */
+.field[data-state='error'] input { border-color: var(--danger); }
+.field[data-state='error'] input:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 16%, transparent); }
+.field .err {
+  display: flex; align-items: baseline; gap: var(--s2);
+  margin: 0; font-size: 0.76rem; color: var(--danger);
+}
+.field .err::before { content: '!'; font-family: var(--mono); font-weight: 700; }
+.field .hint { margin: 0; font-size: 0.74rem; color: var(--ink-3); }
+
+/* ── buttons: one filled, one outlined, same box ─────────────────── */
+.actions { display: flex; align-items: center; gap: var(--s2); }
+.btn {
+  border: 1px solid var(--line-strong); border-radius: var(--r);
+  background: transparent; color: var(--ink-2);
+  padding: 0.42rem var(--s3); font-size: 0.84rem; cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.btn:hover { background: var(--paper-2); color: var(--ink); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: var(--ink-2); border-color: var(--ink-2); }
+.btn.quiet { border-color: transparent; color: var(--ink-3); }
+.btn.quiet:hover { border-color: var(--line); color: var(--ink-2); }
+
+/* ── the phone: the rail becomes a strip of words, not a drawer ──── */
+@media (max-width: 800px) {
+  .shell { grid-template-columns: 1fr; height: auto; }
+  .rail { padding: var(--s3) var(--s3) 0; gap: var(--s3); background: var(--paper); border-bottom: 1px solid var(--line); }
+  .rail nav { display: flex; gap: var(--s2); overflow-x: auto; padding-bottom: var(--s3); }
+  .rail a[aria-current='page'] { background: var(--paper-2); }
+  .rail-foot, .rail-label { display: none; }
+  .work { padding: var(--s5) var(--s4); }
+  .stats { gap: var(--s5); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <a class="brand" href="#">
+    <span class="mark" aria-hidden="true">vr</span>
+    <span class="word">vpl</span>
+  </a>
+  <span class="sep" aria-hidden="true">/</span>
+  <span class="where">requirements</span>
+  <span class="grow"></span>
+  <span class="who">marta</span>
+  <button class="icon" type="button" id="theme" title="dark or light" aria-label="toggle theme">◐</button>
+  <button class="icon" type="button" title="settings" aria-label="settings">⚙</button>
+</header>
+
+<div class="shell">
+
+  <!-- left rail: where the work is chosen -->
+  <aside class="rail">
+    <div>
+      <p class="rail-label">specs</p>
+      <nav>
+        <a href="#" aria-current="page">Access control<span class="n">42</span></a>
+        <a href="#">Onboarding<span class="n">18</span></a>
+        <a href="#">Billing &amp; invoices<span class="n">27</span></a>
+        <a href="#">Search<span class="n">9</span></a>
+        <a href="#">Reports<span class="n">14</span></a>
+      </nav>
+    </div>
+    <div>
+      <p class="rail-label">shared with me</p>
+      <nav>
+        <a href="#">Audit log <span class="n">6</span></a>
+        <a href="#">Mobile shell <span class="n">3</span></a>
+      </nav>
+    </div>
+    <p class="rail-foot">recycle bin · 2</p>
+  </aside>
+
+  <!-- the work -->
+  <main class="work">
+    <div class="page">
+
+      <div>
+        <p class="eyebrow">spec · access control</p>
+        <h1>Access control</h1>
+        <p class="dek">A sheet of rows, one testable sentence each. Nothing here is
+          a promise until it has a test and a person who ran it.</p>
+      </div>
+
+      <!-- stat row: four numbers, no boxes, one of them carries the accent -->
+      <div class="stats">
+        <div class="stat"><b>42</b><span>requirements</span></div>
+        <div class="stat"><b>31</b><span>tested</span></div>
+        <div class="stat"><b>6</b><span>in review</span></div>
+        <div class="stat alert"><b>3</b><span>blocking</span></div>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Requirements</h2>
+          <span class="count">4 of 42</span>
+          <span class="grow"></span>
+          <button class="link" type="button">show all</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">id</th>
+              <th scope="col">requirement</th>
+              <th scope="col">state</th>
+              <th scope="col" style="text-align:right">tests</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id">R-101</td>
+              <td class="text">A guest may read a shared note but not edit it.</td>
+              <td><span class="tag pass">passes</span></td>
+              <td class="num">4</td>
+            </tr>
+            <tr>
+              <td class="id">R-104</td>
+              <td class="text">Revoking a link takes effect before the next page load.</td>
+              <td><span class="tag open">in review</span></td>
+              <td class="num">2</td>
+            </tr>
+            <tr>
+              <td class="id">R-107</td>
+              <td class="text">An owner is told in the bar when someone is editing.</td>
+              <td><span class="tag pass">passes</span></td>
+              <td class="num">3</td>
+            </tr>
+            <tr>
+              <td class="id">R-112</td>
+              <td class="text">A failed sign-in says what to fix, never who exists.</td>
+              <td><span class="tag idle">not run</span></td>
+              <td class="num">0</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="card-body">
+          <div class="field" data-state="error">
+            <label for="owner">owner of R-112 <span class="opt">— optional</span></label>
+            <input id="owner" type="text" value="marta@studio"
+                   aria-invalid="true" aria-describedby="owner-err">
+            <p class="err" id="owner-err">This address has no domain. Use the full one, like marta@studio.test.</p>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="button">Save the row</button>
+            <button class="btn" type="button">Discard</button>
+            <button class="btn quiet" type="button">History</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+/* ten lines, so the reviewer can see the same page in both palettes */
+document.getElementById('theme').addEventListener('click', () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme === 'dark';
+  dark ? delete root.dataset.theme : (root.dataset.theme = 'dark');
+});
+</script>
+</body>
+</html>

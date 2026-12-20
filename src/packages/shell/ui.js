@@ -41,6 +41,44 @@ export function msg(el, text, state = '') {
   }
 }
 
+/* ── a dialog is one room with one door ──────────────────────────────
+ * Tab that walks out of a modal lands on the page behind it, which looks
+ * like the dialog is broken; and closing one leaves the caret nowhere, so a
+ * keyboard reader starts again from the top of the document. Both are the
+ * browser's to fix and neither is fixed, so: Tab cycles inside the open
+ * dialog, and a close returns the caret to the control that opened it.
+ * `open` and `toggle` both fire as plain events on the <dialog> itself, so
+ * they are caught in the capture phase, where bubbling cannot hide them. */
+if (typeof document !== 'undefined') {
+  let back = null;
+  const focusable = (d) => [...d.querySelectorAll(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+  )].filter((n) => !n.disabled && n.getClientRects().length > 0);
+
+  document.addEventListener('open', (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDialogElement) || !d.open) return;
+    back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    d.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Tab') return;
+      const f = focusable(d);
+      if (!f.length) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      const at = document.activeElement;
+      if (ev.shiftKey && (at === first || !d.contains(at))) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && (at === last || !d.contains(at))) { ev.preventDefault(); first.focus(); }
+    });
+  }, true);
+
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDialogElement) || d.open) return;
+    if (back?.isConnected) back.focus();
+    back = null;
+  }, true);
+}
+
 export function applyTheme() {
   const now = document.documentElement.dataset.theme;
   const next = now === 'dark' ? 'light' : 'dark';
