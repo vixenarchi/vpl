@@ -129,3 +129,20 @@
 }
 
 @media (max-width: 720px) { .bar .brand { min-width: 2.2rem; justify-content: center; } }
+
+/* ── the header on a phone: 40 px targets, no clipped last button ─────
+ * VPL-UX-08/09: the header row was wider than 360 px (btn-out at 374) and
+ * controls were 38 px. The switcher lives in the bottom bar on a phone, the
+ * duplicate refresh button steps aside, and any remaining overflow scrolls
+ * inside the bar instead of being cut by body overflow-x:hidden. */
+@media (max-width: 430px) {
+  .bar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .bar::-webkit-scrollbar { display: none; }
+  .bar button, .bar a.icon, .bar .brand, .bar .vpl-sw-btn {
+    min-width: 2.5rem; min-height: 2.5rem;
+  }
+  .bar .brand { justify-content: center; }
+  .bar .vpl-sw { display: none; }
+  .bar #btn-refresh { display: none; }
+  .bar #who { flex: 0 0 auto; max-width: 4.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

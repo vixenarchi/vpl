@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-20
+
+### Fixed
+
+- **VPL-UX-08/09** — phone header fits/reaches every control: 40 px target
+  floor for header buttons and brand, duplicate switcher hidden on the phone
+  (bottom bar has it), vn refresh hidden on the phone, header scrolls inside
+  itself if still needed instead of clipping `btn-out` at 374 px.
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
