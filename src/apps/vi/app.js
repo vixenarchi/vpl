@@ -415,6 +415,9 @@ function applyRole() {
   $('#projects').hidden = !!S.guest;
   $('#btn-projects').hidden = !!S.guest;
   $('#proj-title').readOnly = S.role !== 'owner';
+  /* a reader sees the same fields, visibly read-only, instead of typing into
+   * boxes that silently swallow every keystroke */
+  for (const f of $$('.panel input[type="text"], .panel textarea')) f.readOnly = !canWrite();
   $('#btn-share').hidden = S.role !== 'owner';
   /* the copy is the honest answer to "I was given this funnel and I disagree
    * with it": a copy needs an account to land in, the original is untouched */

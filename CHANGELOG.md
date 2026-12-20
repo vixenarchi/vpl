@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.12] - 2026-12-20
+
+### Fixed
+
+- **G-03** — read-only shared items no longer look like ordinary editable
+  inputs: vd's brief is readOnly for a view grant, and vi sets readOnly on
+  every text field in a panel when the role cannot write (tokens.css gives
+  readonly fields their visible cue).
+
 ## [0.7.11] - 2026-12-20
 
 ### Fixed

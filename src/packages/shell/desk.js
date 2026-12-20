@@ -505,6 +505,7 @@ export function deskScreen({
     title.readOnly = S.role !== 'owner';
     const brief = $('#brief');
     if (document.activeElement !== brief && brief.value !== (p.brief || '')) brief.value = p.brief || '';
+    brief.readOnly = S.role === 'view';
     hooks.growBrief(brief);
 
     const sel = $('#template');
