@@ -364,8 +364,12 @@ export function deskScreen({
 
     $('#btn-new').onclick = async () => {
       const p = await db.createProject('untitled ' + thing, DEFAULT_TEMPLATE);
-      await hooks.loadProjects();
+      /* Open it before the rail repaint (and make sure the row is in the list
+       * the rail reads): a repaint first made the new row visible while the old
+       * job was still open, so a fast keystroke could land in the old job. */
+      if (!S.projects.some((x) => x.id === p.id)) S.projects.unshift(p);
       await openJob(p.id);
+      await hooks.loadProjects();
       $('#proj-title').focus();
       $('#proj-title').select();
       document.body.dataset.rail = '';

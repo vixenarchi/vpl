@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-20
+
+### Fixed
+
+- **desk new job** — `#btn-new` now opens the new job before repainting the
+  rail; a keystroke immediately after the row appeared could land in the
+  previously open job and leave the new one untitled.
+
 ## [0.7.5] - 2026-12-20
 
 ### Fixed
