@@ -134,6 +134,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
+<script src="vendor/forward.js"></script>
 <script src="config.local.js"></script>
 <script type="module" src="vendor/gate.js"></script>
 <script type="module" src="vendor/find.js"></script>
@@ -143,17 +144,5 @@
 <script type="module" src="vendor/switcher.js"></script>
   <!-- settings: one component, the same in every app (vendor/settings.js) -->
   <dialog id="ai-dialog" class="dialog"></dialog>
-<script>
-/* The empty state's button: this page's own form above IS the create form, so
- * the sentence jumps to it and puts the cursor in the first field. */
-document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('[data-go]');
-  if (!b) return;
-  e.preventDefault();
-  const field = document.getElementById(b.dataset.go);
-  field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  field?.focus({ preventScroll: true });
-});
-</script>
 </body>
 </html>

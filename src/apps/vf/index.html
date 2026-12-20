@@ -218,15 +218,7 @@
   </div>
 </div>
 
-<script>
-/* ── the empty state's button ──────────────────────────────────────
- * One forward to the control it names: the welcome card must lead to the
- * app's create form, and that form's one entry point already exists. */
-document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('[data-forward]');
-  if (b) document.getElementById(b.dataset.forward)?.click();
-});
-</script>
+<script src="vendor/forward.js"></script>
 <script src="config.local.js"></script>
 <script type="module" src="vendor/gate.js"></script>
 <script type="module" src="vendor/find.js"></script>

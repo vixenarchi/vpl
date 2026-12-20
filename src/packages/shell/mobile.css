@@ -128,3 +128,5 @@
   }
   .app-switch-item .app-mark { width: 2rem; height: 1.6rem; }
 }
+
+@media (max-width: 720px) { .bar .brand { min-width: 2.2rem; justify-content: center; } }
