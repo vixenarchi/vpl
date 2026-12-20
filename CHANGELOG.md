@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.22] - 2026-12-20
+
+### Added
+
+- **voice chat input** — `/chat` has a mic button (Web Speech API; hr-HR/en-US)
+  that dictates into the message box while walking; hidden when the browser has
+  no speech recognition; no server or secret involved.
+
 ## [0.7.21] - 2026-12-20
 
 ### Fixed

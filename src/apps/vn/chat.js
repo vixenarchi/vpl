@@ -128,3 +128,32 @@ $('#teamform').addEventListener('submit', async (e) => {
   await load();
 });
 enter().catch((e) => { $('#gate').hidden = false; sayErr(e.message); });
+
+/* Voice input: Chrome/Android Web Speech API turns speech into the message text.
+ * No server, no secret; if the browser has no speech recognition the button is
+ * hidden and the keyboard remains. */
+(function wireMic() {
+  const btn = $('#btn-mic'), input = $('#body'), msg = $('#mic-msg');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!btn) return;
+  if (!SR) { btn.hidden = true; return; }
+  let rec = null, base = '';
+  const setMsg = (t) => { if (msg) msg.textContent = t || ''; };
+  btn.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR();
+    rec.lang = String(navigator.language || 'en').toLowerCase().startsWith('hr') ? 'hr-HR' : 'en-US';
+    rec.continuous = true;
+    rec.interimResults = true;
+    base = input.value.trim();
+    rec.onstart = () => { btn.classList.add('on'); btn.textContent = '■'; setMsg('listening…'); };
+    rec.onresult = (e) => {
+      let t = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+      input.value = ((base ? base + ' ' : '') + t).replace(/\s+/g, ' ').trim();
+    };
+    rec.onerror = (e) => { setMsg('mic: ' + (e.error || 'failed')); };
+    rec.onend = () => { btn.classList.remove('on'); btn.textContent = '🎤'; rec = null; setMsg(''); };
+    try { rec.start(); } catch (err) { setMsg(err.message || String(err)); rec = null; }
+  };
+})();

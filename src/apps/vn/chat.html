@@ -24,8 +24,11 @@
   .m { max-width: 75%; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #e4dfd5; white-space: pre-wrap; overflow-wrap: anywhere; }
   .m.me { align-self: flex-end; background: #e8f1ff; border-color: #cfe0fb; }
   .m .meta { font-size: 11px; opacity: .55; margin-bottom: 2px; }
-  form.send { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #ddd8ce; }
-  form.send input { flex: 1; padding: 10px; border: 1px solid #cfc9bd; border-radius: 8px; font: inherit; }
+  form.send { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid #ddd8ce; align-items: center; }
+  form.send input { flex: 1; min-width: 0; padding: 10px; border: 1px solid #cfc9bd; border-radius: 8px; font: inherit; }
+  #btn-mic { flex: 0 0 auto; min-width: 42px; padding: 8px 10px; font-size: 18px; line-height: 1; }
+  #btn-mic.on { background: #1f1d1a; color: #fff; border-color: #1f1d1a; }
+  #mic-msg { flex: 1 0 100%; order: 9; font-size: 12px; min-height: 0; }
   button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid #cfc9bd; background: #fff; cursor: pointer; }
   button.primary { background: #1f1d1a; color: #fff; border-color: #1f1d1a; }
   #gate { max-width: 360px; margin: 12vh auto; padding: 22px; background: #fff; border: 1px solid #ddd8ce; border-radius: 12px; }
@@ -74,7 +77,9 @@
     <div id="msgs"></div>
     <form class="send" id="send">
       <input id="body" type="text" placeholder="write a message…" autocomplete="off" required>
+      <button id="btn-mic" type="button" title="speak your message" aria-label="speak your message">🎤</button>
       <button class="primary" type="submit">send</button>
+      <span id="mic-msg" class="muted" role="status" aria-live="polite"></span>
     </form>
   </main>
 </div>
