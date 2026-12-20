@@ -1,7 +1,7 @@
 {
-  "version": "1",
+  "version": 1,
   "name": "vpl",
-  "description": "Vixen productivity lite — a tree of notes and a sheet of requirements, published as one small agent network.",
+  "description": "Vixen productivity lite \u2014 a tree of notes and a sheet of requirements, published as one small agent network.",
   "networks": [
     {
       "name": "vpl-notes",
