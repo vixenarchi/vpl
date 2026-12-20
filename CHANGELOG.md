@@ -8,6 +8,13 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.16] - 2026-12-20
+
+### Fixed
+
+- **vc-02** — the “every number must come from your papers” caution is now
+  visible inside a check too, not only before one exists.
+
 ## [0.7.15] - 2026-12-20
 
 ### Added
