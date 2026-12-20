@@ -105,9 +105,9 @@ const {
 /* what has to be fetched when a job opens: the pile, the bin, the answers and
  * whether this person may act on it. Adopting them is the desk's (desk.js). */
 async function loadJob(id, p) {
-  const artifacts = await db.listArtifacts(id);
+  const artifacts = await db.listArtifacts(id).catch(() => []);
   const bin = await db.listArtifacts(id, { bin: true }).catch(() => []);
-  const outputs = await db.listOutputs(id);
+  const outputs = await db.listOutputs(id).catch(() => []);
   const role = await db.roleOn(p);
   return { role, state: { artifacts, bin, outputs } };
 }
@@ -117,23 +117,30 @@ async function loadJob(id, p) {
 /* ── a job on the desk ────────────────────────────────────────────── */
 
 /* title and brief save themselves; a job with no name is a job you lose */
-const saveProject = debounce(async () => {
-  if (!S.project || S.role !== 'owner') return;
-  const title = $('#proj-title').value.trim() || 'untitled job';
-  const brief = $('#brief').value;
+/* Capture the job id and its loaded stamp when the keystroke happens: the
+ * debounce may fire after the person has switched to another job. Writing the
+ * open text box into whichever job happens to be open then was a real bug. */
+const saveProject = debounce(async (id, title, brief, before) => {
+  if (!id) return;
   try {
-    const before = S.project.updated_at;
-    S.project = await db.updateProject(S.project.id, { title, brief }, before);
-    const row = S.projects.find((p) => p.id === S.project.id);
-    if (row) Object.assign(row, S.project);
+    const saved = await db.updateProject(id, { title, brief }, before);
+    if (S.project?.id === id) S.project = saved;
+    const row = S.projects.find((p) => p.id === id);
+    if (row) Object.assign(row, saved);
     renderRail();
   } catch (err) {
     if (err.code === 'STALE') {
-      await refreshProject();
+      if (S.project?.id === id) await refreshProject();
       toast('this job changed somewhere else — reloaded the saved copy');
     } else toast(err.message);
   }
 });
+function queueSaveProject() {
+  if (!S.project || S.role !== 'owner') return;
+  const title = $('#proj-title').value.trim() || 'untitled job';
+  const brief = $('#brief').value;
+  saveProject(S.project.id, title, brief, S.project.updated_at);
+}
 
 async function refreshProject() {
   if (!S.project) return;
@@ -153,8 +160,8 @@ async function refreshProject() {
 window.addEventListener('focus', () => { if (S.project && S.role === 'owner') refreshProject().catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.project && S.role === 'owner') refreshProject().catch(() => {}); });
 
-$('#proj-title').addEventListener('input', saveProject);
-$('#brief').addEventListener('input', () => { growBrief($('#brief')); saveProject(); });
+$('#proj-title').addEventListener('input', queueSaveProject);
+$('#brief').addEventListener('input', () => { growBrief($('#brief')); queueSaveProject(); });
 
 $('#template').addEventListener('change', async () => {
   if (S.role !== 'owner' || !S.project) return;

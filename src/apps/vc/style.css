@@ -81,7 +81,7 @@ input:focus, textarea:focus, select:focus { outline: 1px solid var(--ink); outli
   padding-right: 0.15rem; letter-spacing: 0.02em;
 }
 .proj-row .kill { opacity: 0; font-size: 0.72rem; padding: 0.1rem 0.3rem; border: none; background: none; color: var(--ink-3); }
-.proj-row:hover .kill, .proj-row.on .kill { opacity: 1; }
+.proj-row:hover .kill, .proj-row.on .kill, .proj-row:focus-within .kill { opacity: 1; }
 .proj-none { padding: 0.2rem 0.8rem; font-size: 0.76rem; line-height: 1.4; }
 
 /* ── the desk ─────────────────────────────────────────────────────── */

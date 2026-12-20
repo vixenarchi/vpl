@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-20
+
+### Fixed
+
+- **Intern-farm finding** — va/vd debounced title/brief saves now capture the
+  job id and its loaded `updated_at` at the keystroke, so switching jobs before
+  the debounce fires can no longer write the old text into the new job;
+  `loadJob` falls back to empty lists instead of blanking the desk on a failed
+  query; rail delete/restore controls are visible on keyboard focus
+  (`:focus-within`) in va/vd/vc.
+
 ## [0.7.3] - 2026-12-20
 
 ### Fixed
