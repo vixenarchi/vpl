@@ -3,7 +3,7 @@ import { client, session, signIn, signInWithGoogle, signOut } from '/vendor/db.j
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let db, me, channels = [], members = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
-let timer = null, loading = false, again = false;
+let timer = null, loading = false, again = false, painted = '';
 
 async function rpc(fn, args) {
   const { data, error } = await db.rpc(fn, args);
@@ -63,13 +63,24 @@ async function load() {
     if (error) throw error;
     const box = $('#msgs');
     box.dataset.channel = active;
-    const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    box.innerHTML = (msgs || []).map((m) => `
-      <div class="m ${m.from === me.email ? 'me' : ''}" data-id="${esc(m.id)}" data-message-id="${esc(m.id)}">
-        <div class="meta">${esc(m.from)} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`).join('')
-      || '<p class="muted">no messages yet.</p>';
-    if (near || !box.dataset.init) box.scrollTop = box.scrollHeight;
-    box.dataset.init = '1';
+    /* The poll must not rebuild the list underneath a reader who is selecting
+     * words: replacing innerHTML collapses the selection, so a drag that began
+     * on a word ended at the top of the message. Touch the DOM only when the
+     * envelope set changed, and leave it alone while a selection is live. */
+    const key = active + '|' + (msgs || []).map((m) => m.id + ':' + m.at).join('|');
+    const sel = window.getSelection();
+    const selecting = sel && !sel.isCollapsed && sel.rangeCount &&
+      box.contains(sel.getRangeAt(0).commonAncestorContainer);
+    if (key !== painted && !selecting) {
+      const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      box.innerHTML = (msgs || []).map((m) => `
+        <div class="m ${m.from === me.email ? 'me' : ''}" data-id="${esc(m.id)}" data-message-id="${esc(m.id)}">
+          <div class="meta">${esc(m.from)} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`).join('')
+        || '<p class="muted">no messages yet.</p>';
+      if (near || !box.dataset.init) box.scrollTop = box.scrollHeight;
+      box.dataset.init = '1';
+      painted = key;
+    }
     await rpc('chat_mark_read', { p_channel: active, p_member: me.email }).catch(() => {});
   } catch (e) { sayErr(e.message); }
   finally { loading = false; if (again) { again = false; load(); } }

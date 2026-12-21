@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-21
+
+### Fixed
+
+- **Chat selection** — the chat poll rebuilt the whole message list every
+  3 seconds, so selecting words in a message collapsed the selection to the
+  start of the block. The list is now rebuilt only when the set of envelopes
+  changes, and never while a selection is live. Verified with a Playwright
+  probe: selection `chat bus s` stayed selected after 4.5 s; before the fix it
+  collapsed to an empty range.
+
 ## [0.11.2] - 2026-12-21
 
 ### Fixed
