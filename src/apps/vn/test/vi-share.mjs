@@ -31,8 +31,10 @@ await pg.waitForTimeout(1200);
  * earlier crash made "the test project was deleted" fail against a stranger's
  * row. This run's name is its own. */
 const TITLE = 'vi-share ' + Date.now();
+const shareRowsBefore = await pg.locator('.proj-row').count();
 await pg.click('#btn-new');
-await pg.waitForTimeout(1200);
+await pg.waitForFunction((n) => document.querySelectorAll('.proj-row').length > n
+  && document.getElementById('proj-title')?.value === 'untitled funnel', shareRowsBefore, { timeout: 15000 }).catch(() => {});
 await pg.fill('#proj-title', TITLE);
 await pg.press('#proj-title', 'Enter');
 await pg.waitForTimeout(400);
@@ -54,9 +56,10 @@ ok((await pg.locator('.note').count()) === 1, 'the funnel has something to share
 await pg.click('#btn-share');
 await pg.waitForTimeout(600);
 await pg.click('#share-make');
-await pg.waitForTimeout(1500);
+await pg.waitForFunction(() => { const i = document.querySelector('#share-link'); return i && /^http/.test(i.value); }, null, { timeout: 15000 }).catch(() => {});
 const link = await pg.inputValue('#share-link');
 ok(/^http.*\?s=\w{10,}$/.test(link), 'a public link was minted');
+await pg.waitForFunction(() => document.querySelectorAll('#share-list li').length >= 1, null, { timeout: 10000 }).catch(() => {});
 ok((await pg.locator('#share-list li').count()) >= 1, 'and it is listed with a revoke button');
 
 // a guest with no session opens it

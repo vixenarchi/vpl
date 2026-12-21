@@ -22,10 +22,12 @@ await pg.click('#btn-login');
 await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(600);
 
-// fresh funnel
+// fresh funnel (poll for a NEW row, not just any open funnel: an old project
+// may already be on screen, and a fixed sleep raced the insert under gate load)
+const viRowsBefore = await pg.locator('.proj-row').count();
 await pg.click('#btn-new');
-await pg.waitForTimeout(900);
-ok(await pg.isVisible('#funnel'), 'new funnel opens');
+ok(await until(async () => (await pg.locator('.proj-row').count()) > viRowsBefore
+  && (await pg.inputValue('#proj-title')) === 'untitled funnel', 15000), 'new funnel opens');
 await pg.fill('#proj-title', 'check funnel');
 await pg.press('#proj-title', 'Enter');
 await pg.waitForTimeout(500);
