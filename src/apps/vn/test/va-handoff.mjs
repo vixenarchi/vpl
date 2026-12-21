@@ -70,11 +70,17 @@ await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(900);
 
 /* ── a job with one input, shared with the agent ─────────────────── */
+const rowsBefore = await pg.locator('#proj-list .proj-row').count();
 if (await pg.locator('#welcome').isVisible()) await pg.click('#btn-first');
 else await pg.click('#btn-new');
-await until(async () => (await pg.inputValue('#proj-title')) === 'untitled job');
+/* #btn-new creates asynchronously. A leftover "untitled job" already on screen
+ * matched the old title check, so the rename landed on that row while the new
+ * project opened underneath; wait for the NEW row, then wait for its name. */
+ok(await until(async () => (await pg.locator('#proj-list .proj-row').count()) > rowsBefore
+  && (await pg.inputValue('#proj-title')) === 'untitled job'), 'a new job opened');
 await pg.fill('#proj-title', 'va-handoff ' + STAMP);
-await pg.waitForTimeout(1200);
+ok(await until(async () => (await pg.locator('#proj-list .proj-row', { hasText: 'va-handoff ' + STAMP }).count()) === 1, 8000),
+  'the new job got its name');
 await pg.click('#btn-add-text');
 await pg.waitForSelector('#art-dialog[open]');
 await pg.fill('#art-title', 'brief ' + STAMP);
