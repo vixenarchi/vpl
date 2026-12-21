@@ -515,6 +515,8 @@ function paintSheet() {
   else if (S.q) none.textContent = 'nothing matches that.';
   else if (S.themeId) none.textContent = 'nothing here yet — type below, it goes into ' + themePath(S.themeId) + '.';
   else none.textContent = 'no rows yet.';
+  const emptyAdd = $('#sheet-empty-add');
+  if (emptyAdd) emptyAdd.hidden = !(rows.length === 0 && !S.binMode && !S.q && S.project && canWrite());
 }
 
 function chipHTML(axis, value, extra = '') {
@@ -803,7 +805,7 @@ function paintTree() {
     }
   }
   if (!roots().length) {
-    li.push(`<li class="tt-empty muted">no themes yet${canWrite() ? ' — ＋ makes the first' : ''}</li>`);
+    li.push(`<li class="tt-empty muted">no themes yet${canWrite() ? ' <button type="button" class="link" data-new-theme>new theme</button>' : ''}</li>`);
   }
   box.innerHTML = li.join('');
   paintCrumb();
@@ -1930,6 +1932,7 @@ function wireChrome() {
 
   /* the tree: pick a theme, add one under it, or delete one */
   $('#theme-tree').addEventListener('click', async (e) => {
+    if (e.target.closest('button[data-new-theme]')) { $('#btn-new-theme')?.click(); return; }
     const pick = e.target.closest('button[data-theme]');
     if (pick) {
       S.themeId = pick.dataset.theme || null;
@@ -1965,6 +1968,10 @@ function wireChrome() {
     }
   });
 
+  $('#sheet-empty-add')?.addEventListener('click', () => {
+    const input = $('#req-add');
+    if (input) { input.focus(); input.scrollIntoView({ block: 'center' }); }
+  });
   $('#btn-new-theme').onclick = async () => {
     if (!canWrite() || !S.project) return;
     const name = ((await askThemeName('a new theme')) || '').trim();

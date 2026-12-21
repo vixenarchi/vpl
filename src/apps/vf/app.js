@@ -779,6 +779,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 /* ── uploading ────────────────────────────────────────────────────── */
 el['btn-upload'].addEventListener('click', () => el['file-input'].click());
+document.getElementById('list-empty-new')?.addEventListener('click', () => newFolder(null));
+document.getElementById('empty-upload')?.addEventListener('click', () => el['btn-upload'].click());
+document.getElementById('empty-folder')?.addEventListener('click', () => newFolder(S.current?.id ?? null));
 el['btn-subdir'].addEventListener('click', () => newFolder(S.current?.id || null));
 el['btn-new'].addEventListener('click', () => newFolder(S.current?.id ?? null));
 

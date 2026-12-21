@@ -99,7 +99,8 @@ const renderArtifacts = hooks.renderArtifacts || function () {
   if (S.binMode) {
     for (const a of S.bin) list.insertAdjacentHTML('beforeend', binRowHTML(a));
     $('#art-none').hidden = S.bin.length > 0;
-    $('#art-none').textContent = S.bin.length ? '' : 'the recycle bin is empty — a removed input waits here';
+    $('#art-none-text').textContent = S.bin.length ? '' : 'the recycle bin is empty — a removed input waits here';
+    $('#empty-add-text').hidden = true;
     $('#art-count').textContent = S.bin.length ? String(S.bin.length) : '';
     paintBin();
     return;
@@ -121,7 +122,8 @@ const renderArtifacts = hooks.renderArtifacts || function () {
     list.append(li);
   }
   $('#art-none').hidden = S.artifacts.length > 0;
-  $('#art-none').textContent = 'nothing to read yet. paste a text or bring a file.';
+  $('#art-none-text').textContent = 'nothing to read yet. paste a text or bring a file.';
+  $('#empty-add-text').hidden = S.role === 'view' || S.artifacts.length > 0;
   $('#art-count').textContent = S.artifacts.length ? `${S.artifacts.length}` : '';
   paintBin();
 };

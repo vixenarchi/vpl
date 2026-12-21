@@ -191,6 +191,7 @@ function wireChrome() {
   $('#btn-projects').onclick = () => $('#projects').classList.toggle('open');
   $('#btn-new').onclick = newProject;
   $('#btn-first').onclick = newProject;
+  $('#proj-empty-new').onclick = newProject;
 
   $('#proj-title').addEventListener('change', saveTitle);
   $('#proj-title').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
@@ -309,9 +310,10 @@ function paintProjects() {
     ul.append(li);
   });
   $('#proj-none').hidden = S.projects.length > 0;
-  $('#proj-none').textContent = S.jobBin
+  $('#proj-none-text').textContent = S.jobBin
     ? 'nothing in the bin.'
     : 'no funnels yet. one project is one funnel.';
+  $('#proj-empty-new').hidden = S.jobBin || S.projects.length > 0;
 }
 
 /* The rail's own bin: a switch with a count, a sentence inside the list, and an

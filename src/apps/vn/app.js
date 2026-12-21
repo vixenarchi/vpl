@@ -524,6 +524,7 @@ function wire() {
       : !document.body.classList.contains('rail-hidden')));
   });
   el.btnNew.addEventListener('click', newNote);
+  el.listEmpty.querySelector('#list-empty-new')?.addEventListener('click', newNote);
   el.btnChild.addEventListener('click', () => newChildNote());
 
   /* The tree is a live view of what other people and other tabs do to this
@@ -1065,14 +1066,17 @@ function paintList(force = false) {
   }
 
   el.listEmpty.hidden = el.listItems.children.length > 0;
+  const emptyText = el.listEmpty.querySelector('.list-empty-text') || el.listEmpty;
+  const emptyNew = el.listEmpty.querySelector('#list-empty-new');
   if (!el.listItems.children.length) {
     /* The bin's rows arrive when it is opened, so there is a moment where it is
      * neither empty nor full. Saying "empty" then is a claim about an answer that
      * has not come back yet. */
-    el.listEmpty.textContent = S.showingTrash
+    emptyText.textContent = S.showingTrash
       ? (S.trashLoading ? 'reading the bin…' : 'the recycle bin is empty.')
       : (S.filter ? 'nothing matches.' : 'no notes yet.');
   }
+  if (emptyNew) emptyNew.hidden = S.showingTrash || !!S.filter || !!S.trashLoading;
   paintTrashCount();
   paintTone();
 }
@@ -2737,7 +2741,7 @@ function shareUrl(code) {
 }
 
 function noteShares(noteId) {
-  return S.shares.filter((g) => g.note_id === noteId && g.owner_id === myId());
+  return S.shares.filter((g) => g.note_id === noteId);
 }
 
 function shareMsg(msg) { lineMsg(el.shareMsg, msg || ''); }
@@ -2764,21 +2768,21 @@ function openShare() {
   if (!note) return;
   const owned = note.user_id === myId();
   const grant = owned ? null : myGrant(note);
-  /* Nobody who cannot act should be shown a dialog of switches that do nothing:
-   * the owner gets the sharing controls, an addressee gets the one control that
-   * is theirs, and a stranger gets no dialog at all. */
-  if (!owned && !grant) return;
+  /* TEAM-02: an edit grant carries the right to invite further people; a view
+   * grant carries only the leave control; a stranger gets no dialog at all. */
+  const canShare = owned || grant?.role === 'edit';
+  if (!canShare && !grant) return;
 
   el.shareFor.textContent = note.title?.trim() || 'untitled';
-  el.shareOwnerLink.hidden = !owned;
-  el.shareOwnerPeople.hidden = !owned;
+  el.shareOwnerLink.hidden = !canShare;
+  el.shareOwnerPeople.hidden = !canShare;
   el.shareLeave.hidden = owned;
   el.shareCancel.hidden = false;
   shareMsg('');
   whoHint('');
   leaveMsg('');
-  if (owned) paintShare();
-  else paintLeave(grant);
+  if (canShare) paintShare();
+  if (!owned) paintLeave(grant);
   el.share.showModal();
 }
 
@@ -2801,6 +2805,7 @@ function replaceShare(row) {
 
 function paintShare() {
   if (!S.current) return;
+  const owned = S.current.user_id === myId();
   const grants = noteShares(S.current.id);
   const pub = grants.find((g) => g.code);
   const people = grants.filter((g) => g.email);
@@ -2814,7 +2819,7 @@ function paintShare() {
   /* the addresses you have shared with before, offered as you type. Sharing is
    * an address you must remember exactly, and remembering '@vpl.local' or not
    * is the difference between reaching somebody and reaching nobody. */
-  const known = [...new Set(S.shares.filter((g) => g.owner_id === myId() && g.email)
+  const known = [...new Set(grants.filter((g) => g.email)
     .map((g) => g.email.toLowerCase()))].sort((a, b) => a.localeCompare(b));
   const dl = $('share-people');
   if (dl) {
@@ -2843,6 +2848,20 @@ function paintShare() {
     who.textContent = g.email;
     who.title = g.email;
 
+    /* TEAM-02: one line per grant names who made it. A grantor who no longer
+     * holds edit on this note is marked rather than silently looking active. */
+    if (g.granted_by || g.granted_by_email) {
+      const by = document.createElement('span');
+      by.className = 'share-by muted';
+      const self = g.granted_by === myId();
+      const ownerMade = g.granted_by && g.granted_by === g.owner_id;
+      const label = self ? 'you' : (g.granted_by_email || 'someone');
+      const active = ownerMade || self || grants.some((x) => x.granted_by_email
+        && g.granted_by_email && x.granted_by_email.toLowerCase() === g.granted_by_email.toLowerCase() && x.role === 'edit');
+      by.textContent = ' · granted by ' + label + (label !== 'you' && !active ? ' (no longer has access)' : '');
+      who.append(by);
+    }
+
     if (g.pending) {
       const wait = document.createElement('span');
       wait.className = 'share-wait';
@@ -2851,8 +2870,10 @@ function paintShare() {
       who.append(wait);
     }
 
+    const canManage = owned || g.granted_by === myId();
     const role = document.createElement('select');
     role.className = 'share-role';
+    role.disabled = !canManage;
     role.setAttribute('aria-label', 'permission for ' + g.email);
     for (const [value, label] of [['view', 'can read'], ['edit', 'can write']]) {
       const o = document.createElement('option');
@@ -2912,6 +2933,7 @@ function paintShare() {
       allow.className = 'ghost share-allow';
       allow.textContent = 'allow';
       allow.title = 'they have signed up — let them in';
+      allow.hidden = !canManage;
       allow.addEventListener('click', async () => {
         allow.disabled = true;
         try {
@@ -2930,9 +2952,11 @@ function paintShare() {
           shareMsg(friendly(err));
         }
       });
-      li.append(who, role, allow, rm);
+      if (canManage) li.append(who, role, allow, rm);
+      else li.append(who, role, allow);
     } else {
-      li.append(who, role, rm);
+      if (canManage) li.append(who, role, rm);
+      else li.append(who, role);
     }
     el.shareList.append(li);
   }

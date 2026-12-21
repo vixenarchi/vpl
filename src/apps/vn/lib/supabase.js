@@ -236,7 +236,7 @@ export async function exportBundle(rootId = null) {
  * chapter. The database generates the code; the client never chooses one.
  */
 
-const SHARE_FIELDS = 'id,note_id,owner_id,code,email,role,pending,binned_at,created_at';
+const SHARE_FIELDS = 'id,note_id,owner_id,code,email,role,pending,binned_at,created_at,granted_by,granted_by_email,granted_at';
 
 /* Everything this viewer may see: grants it owns, grants addressed to it, and
  * any public code (a public link has to resolve without an account). The app

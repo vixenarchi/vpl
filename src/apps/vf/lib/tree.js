@@ -58,11 +58,14 @@ export function paintTree(S, el, handlers) {
   }
 
   el['list-empty'].hidden = el['list-items'].children.length > 0;
+  const emptyText = document.getElementById('list-empty-text') || el['list-empty'];
+  const emptyNew = document.getElementById('list-empty-new');
   if (!el['list-items'].children.length) {
-    el['list-empty'].textContent = S.showingTrash
+    emptyText.textContent = S.showingTrash
       ? 'the recycle bin is empty.'
       : (S.filter ? 'nothing matches.' : 'no folders yet.');
   }
+  if (emptyNew) emptyNew.hidden = S.showingTrash || !!S.filter;
   paintTrashCount(S, el);
 }
 

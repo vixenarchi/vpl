@@ -60,7 +60,7 @@
       </div>
 
       <ul id="list-items" class="list-items" role="tree"></ul>
-      <p id="list-empty" class="list-empty" hidden>no folders yet.</p>
+      <div id="list-empty" class="list-empty" hidden><span id="list-empty-text">no folders yet.</span> <button id="list-empty-new" class="primary w-only" type="button">make a folder</button></div>
     </nav>
 
     <!-- the folder that is open: what is in it, and the way bytes come in -->
@@ -100,7 +100,7 @@
 
         <!-- drop anywhere here: the whole pane is the target, not a band at the top -->
         <ul id="dir-items" class="dir-items" aria-label="what is in this folder"></ul>
-        <p id="dir-empty" class="dir-empty" hidden>this folder is empty — upload something, or make a folder.</p>
+        <div id="dir-empty" class="dir-empty" hidden><span>this folder is empty — upload something, or make a folder.</span> <button id="empty-upload" class="primary w-only" type="button">upload files</button> <button id="empty-folder" class="ghost w-only" type="button">make a folder</button></div>
       </section>
     </main>
   </div>

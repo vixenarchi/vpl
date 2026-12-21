@@ -168,6 +168,8 @@ $('#btn-google').addEventListener('click', async () => {
 });
 
 
+$('#empty-open-settings')?.addEventListener('click', () => $('#btn-ai')?.click());
+
 /* ── making slips ─────────────────────────────────────────────────── */
 $('#mk-go').addEventListener('click', async () => {
   const btn = $('#mk-go');
@@ -311,6 +313,7 @@ async function paintKeys() {
   try { rows = await db.listKeys(); } catch (err) { toast(err.message); }
   S.keys = rows;
   $('#keys-none').hidden = rows.length > 0;
+  const eo = $('#empty-open-settings'); if (eo) eo.hidden = rows.length > 0;
   const me = S.session?.user?.id;
   $('#keys').innerHTML = rows.map((k) => {
     const mine = k.holder_id === me;

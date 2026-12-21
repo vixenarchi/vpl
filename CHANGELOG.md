@@ -8,6 +8,28 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
+### Added
+
+- **TEAM-02** (notes share model) — edit implies the right to invite. An
+  edit-grantee can create further grants (view/edit) or a link on the same note,
+  sees who granted whom, and may remove only the grants they made. Each grant
+  records `granted_by` / `granted_by_email` / `granted_at`; the owner sees every
+  grant and a grantor who lost access is marked. Viewers cannot pass anything
+  on; refusals return `insufficient_share_right` with no object content; an
+  owner revoking an editor keeps the grants that editor made. Migration
+  `20261221000100_team_edit_implies_invite.sql`, plus the vn share dialog.
+- **VPL-UX-12** — every empty list now carries the control that fills it:
+  notes (`write a note`), funnels (`start a funnel`), requirements (new theme /
+  add first row), desk inputs (`add text`), files (`make a folder`, upload),
+  keys (`open settings`), alongside the existing vz/vp actions.
+
+### Fixed
+
+- VPL-UX-04 stays partial until VPL-UX-12 is verified live; vi/vf empty states
+  are now reachable and carry their primary action.
+
 ## [0.9.0] - 2026-12-21
 
 ### Fixed

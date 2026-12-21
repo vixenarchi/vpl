@@ -113,7 +113,7 @@ export function renderDesk(options = {}) {
             <button id="btn-bin-empty" class="bin-empty" type="button" hidden>empty all</button>
           </div>
           <ul id="artifacts" class="artifacts"></ul>
-          <p id="art-none" class="muted" hidden>nothing to read yet. paste a text or bring a file.</p>
+          <div id="art-none" class="muted" hidden><span id="art-none-text">nothing to read yet. paste a text or bring a file.</span> <button id="empty-add-text" class="primary w-only" type="button">add text</button></div>
           <p id="art-msg" class="msg" aria-live="polite"></p>
           <input id="file-input" type="file" multiple hidden
                  accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.sql,.log,image/*,text/*">
@@ -450,6 +450,7 @@ export function deskScreen({
 
   /* ── what the page does once, when it opens ───────────────────────── */
   function wireScreen() {
+    $('#empty-add-text')?.addEventListener('click', () => { $('#btn-add-text')?.click(); });
     clickAwayRefresh({
       roots: ['#projects'],
       run: () => hooks.loadProjects(),
