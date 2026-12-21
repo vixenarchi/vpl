@@ -37,7 +37,7 @@ await pg.waitForFunction((n) => document.querySelectorAll('.proj-row').length > 
   && document.getElementById('proj-title')?.value === 'untitled funnel', shareRowsBefore, { timeout: 15000 }).catch(() => {});
 await pg.fill('#proj-title', TITLE);
 await pg.press('#proj-title', 'Enter');
-await pg.waitForTimeout(400);
+await pg.waitForSelector('#note-input', { state: 'visible', timeout: 20000 });
 
 await pg.click('.step[data-stage="context"]');
 await pg.waitForTimeout(300);

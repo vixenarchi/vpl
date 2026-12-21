@@ -30,7 +30,7 @@ ok(await until(async () => (await pg.locator('.proj-row').count()) > viRowsBefor
   && (await pg.inputValue('#proj-title')) === 'untitled funnel', 15000), 'new funnel opens');
 await pg.fill('#proj-title', 'check funnel');
 await pg.press('#proj-title', 'Enter');
-await pg.waitForTimeout(500);
+await pg.waitForSelector('#note-input', { state: 'visible', timeout: 15000 });
 
 let added = 0;
 const add = async (t) => {
