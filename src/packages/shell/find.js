@@ -13,28 +13,27 @@
  */
 import { client } from './db.js';
 
-const LIMIT = 400;          // rows read per table, newest first where it exists
+const LIMIT = 120;          // server-matched rows read per table
 const SHOWN = 60;           // hits drawn for one query
-const TTL = 60 * 1000;      // a table is re-read at most once a minute
 
 /* Where each app keeps its words, and how a hit gets back to its own screen. */
 const SOURCES = [
   { app: 'notes', url: 'https://vn.terg.hr/', table: 'vn_notes',
-    cols: ['title', 'preview'], route: (r) => '#/n/' + r.id },
+    cols: ['title', 'body'], route: (r) => '#/n/' + r.id },
   { app: 'ideas', url: 'https://vi.terg.hr/', table: 'vi_ideas',
-    cols: ['title', 'body', 'statement'] },
+    cols: ['text', 'reason', 'exploration'], label: (r) => r.text || 'untitled idea' },
   { app: 'requirements', url: 'https://vr.terg.hr/', table: 'vr_reqs',
     cols: ['ref', 'title', 'statement', 'detail'] },
   { app: 'documents', url: 'https://vd.terg.hr/', table: 'vd_projects',
     cols: ['title', 'brief'], label: (r) => r.title || 'untitled document' },
   { app: 'architecture', url: 'https://va.terg.hr/', table: 'va_jobs',
-    cols: ['title', 'brief'] },
+    cols: ['task', 'note', 'path', 'error'], label: (r) => r.task || r.note || r.path || 'untitled job' },
   { app: 'files', url: 'https://vf.terg.hr/', table: 'vf_nodes',
     cols: ['title', 'file_name'], label: (r) => r.title || r.file_name || 'untitled file' },
   { app: 'compliance', url: 'https://vc.terg.hr/', table: 'vc_targets',
-    cols: ['title', 'brief'] },
+    cols: ['name'], label: (r) => r.name || 'untitled control' },
   { app: 'dictionary', url: 'https://vz.terg.hr/', table: 'vz_pairs',
-    cols: ['term', 'meaning'] },
+    cols: ['key', 'value'], label: (r) => r.key || 'untitled word' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
@@ -78,23 +77,23 @@ let flat = [];              // drawn rows, in order: { el, go }
 let cursor = -1;
 let seq = 0;                // a stale answer must not paint over a newer one
 let timer = 0;
-const cache = new Map();    // table -> { at, rows }
 
 /* ── reading one table ────────────────────────────────────────────── */
 /* Column lists are the apps' own. If a column is not there (an older table),
  * the read falls back to what every table here has, so one hop never blanks
  * the whole search. */
-async function rowsOf(db, src) {
-  const hit = cache.get(src.table);
-  if (hit && Date.now() - hit.at < TTL) return hit.rows;
-  const tries = [src.cols.join(','), 'id,title', 'id'];
-  let rows = [];
-  for (const cols of tries) {
-    const { data, error } = await db.from(src.table).select(cols).limit(LIMIT);
-    if (!error) { rows = data || []; break; }
-  }
-  cache.set(src.table, { at: Date.now(), rows });
-  return rows;
+/* Ask the database for rows matching the longest word, in every text column
+ * the app owns, instead of reading the first 400 rows and hoping the thing is
+ * among them. The suite has 6,900 notes; a global find that only sees the
+ * newest 400 is not a global find. All words are then checked locally. */
+async function rowsOf(db, src, needle) {
+  const cols = src.cols.join(',');
+  const expr = src.cols.map((c) => c + '.ilike.*' + needle + '*').join(',');
+  try {
+    const { data, error } = await db.from(src.table).select(cols).or(expr).limit(LIMIT);
+    if (!error) return data || [];
+  } catch { /* fall through */ }
+  return [];
 }
 
 function snippet(text, words) {
@@ -125,10 +124,12 @@ async function search(query) {
   let db;
   try { db = await client(); } catch { status.textContent = 'no data'; return; }
 
+  const needle = words.slice().sort((a, b) => b.length - a.length)[0]
+    .replace(/[(),*%]/g, ' ').trim() || words[0];
   const hits = [];
   await Promise.all(SOURCES.map(async (src) => {
     let rows;
-    try { rows = await rowsOf(db, src); } catch { return; }
+    try { rows = await rowsOf(db, src, needle); } catch { return; }
     if (mine !== seq) return;
     for (const row of rows) {
       const title = titleOf(src, row);

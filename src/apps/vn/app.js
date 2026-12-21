@@ -1713,14 +1713,26 @@ async function openCreated(note) {
   });
 }
 
+let creatingNote = false;
+async function whileCreatingNote(btn, fn) {
+  if (creatingNote) return;
+  creatingNote = true;
+  const oldTitle = btn ? btn.title : '';
+  if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.title = 'creating…'; }
+  try { await fn(); }
+  catch (err) { toast(friendly(err)); }
+  finally {
+    creatingNote = false;
+    if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.title = oldTitle; }
+  }
+}
+
 async function newNote() {
-  try {
+  await whileCreatingNote(el.btnNew, async () => {
     S.showingTrash = false;
     const note = await db.createNote({ position: siblingsOf(null).length });
     await openCreated(note);
-  } catch (err) {
-    toast(friendly(err));
-  }
+  });
 }
 
 async function newChildNote() {
@@ -1728,7 +1740,7 @@ async function newChildNote() {
   if (S.current.deleted_at) return toast('restore this note first.');
   if (!canEdit(S.current)) return toast('this note is read-only.');
   const parentId = S.current.id;
-  try {
+  await whileCreatingNote(el.btnChild, async () => {
     if (S.dirty) await flush();
     const note = await db.createNote({
       parent_id: parentId,
@@ -1736,9 +1748,7 @@ async function newChildNote() {
     });
     S.collapsed.delete(parentId);
     await openCreated(note);
-  } catch (err) {
-    toast(friendly(err));
-  }
+  });
 }
 
 /* ── open one note ────────────────────────────────────────────────── */

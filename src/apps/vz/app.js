@@ -360,11 +360,23 @@ $('#proj-list').addEventListener('click', async (e) => {
 });
 
 $('#btn-new').onclick = async () => {
-  const p = await db.createProject('untitled');
-  await loadProjects();
-  await openProject(p.id);
-  $('#proj-title').focus();
-  $('#proj-title').select();
+  const btn = $('#btn-new'), first = $('#btn-first');
+  if (btn.dataset.busy === '1') return;
+  btn.dataset.busy = '1';
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  const firstText = first ? first.textContent : '';
+  if (first) { first.disabled = true; first.setAttribute('aria-busy', 'true'); first.textContent = 'creating…'; }
+  try {
+    const p = await db.createProject('untitled');
+    await loadProjects();
+    await openProject(p.id);
+    $('#proj-title').focus();
+    $('#proj-title').select();
+  } finally {
+    btn.dataset.busy = '';
+    btn.disabled = false; btn.removeAttribute('aria-busy');
+    if (first) { first.disabled = false; first.removeAttribute('aria-busy'); first.textContent = firstText; }
+  }
 };
 
 $('#btn-first').onclick = () => $('#btn-new').click();

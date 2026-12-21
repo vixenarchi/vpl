@@ -170,23 +170,33 @@ $('#btn-google').addEventListener('click', async () => {
 
 /* ── making slips ─────────────────────────────────────────────────── */
 $('#mk-go').addEventListener('click', async () => {
-  if (!(await refreshKeyState())) {
-    msg($('#mk-msg'), 'save a model key on your account first — ⚙ settings', 'bad');
-    return;
-  }
-  const count = Number($('#mk-count').value) || 1;
-  const credits = Number($('#mk-credits').value) || 1;
-  const until = $('#mk-until').value || null;
-  const label = $('#mk-label').value.trim();
-  msg($('#mk-msg'), 'making them…', 'busy');
+  const btn = $('#mk-go');
+  if (btn.dataset.busy === '1') return;
+  btn.dataset.busy = '1';
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true');
   try {
-    const slips = await db.makeCodes({ count, credits, until, label });
-    S.slips = slips;
-    renderSlips(slips);
-    msg($('#mk-msg'), slips.length + (slips.length === 1 ? ' code made' : ' codes made'), 'ok');
-    await paintCodes();
-  } catch (err) {
-    msg($('#mk-msg'), err.message || String(err), 'bad');
+    if (!(await refreshKeyState())) {
+      msg($('#mk-msg'), 'save a model key on your account first — ⚙ settings', 'bad');
+      return;
+    }
+    const count = Number($('#mk-count').value) || 1;
+    const credits = Number($('#mk-credits').value) || 1;
+    const until = $('#mk-until').value || null;
+    const label = $('#mk-label').value.trim();
+    msg($('#mk-msg'), 'making them…', 'busy');
+    try {
+      const slips = await db.makeCodes({ count, credits, until, label });
+      S.slips = slips;
+      renderSlips(slips);
+      msg($('#mk-msg'), slips.length + (slips.length === 1 ? ' code made' : ' codes made'), 'ok');
+      await paintCodes();
+    } catch (err) {
+      msg($('#mk-msg'), err.message || String(err), 'bad');
+    }
+  } finally {
+    btn.dataset.busy = '';
+    btn.removeAttribute('aria-busy');
+    await refreshKeyState().catch(() => {});
   }
 });
 

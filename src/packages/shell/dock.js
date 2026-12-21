@@ -21,7 +21,7 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
-import { readAi, aiEndpoint, refusal, needsKey, coldRetry, isLocalUrl, localCall } from './ai.js';
+import { readAi, aiEndpoint, refusal, needsKey, coldRetry, isLocalUrl, localCall, proxyFetch } from './ai.js';
 
 /* `proxy` in config.local.js is this deployment's shared door. With none, the
  * dock uses the app's own /api/chat and says so if that is missing too. */
@@ -450,9 +450,9 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
             messages, max_tokens: 900 + 1800, temperature: 0.2 })
         /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
         : await coldRetry(async () => {
-            const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+            const r = await proxyFetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
             if ((r.status === 404 || r.status === 405) && PROXY) {
-              return fetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+              return proxyFetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
             }
             return r;
           });

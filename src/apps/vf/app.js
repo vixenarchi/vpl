@@ -684,10 +684,18 @@ async function readFile(n) {
 }
 
 /* ── creating ─────────────────────────────────────────────────────── */
+let creatingFolder = false;
 async function newFolder(parentId = null) {
   if (parentId && !canEdit(S.nodes.find((n) => n.id === parentId))) {
     return toast('you may read this folder, not add to it');
   }
+  if (creatingFolder) return;
+  creatingFolder = true;
+  const btns = [el['btn-new'], el['btn-subdir'], document.getElementById('launch-new')].filter(Boolean);
+  const saved = btns.map((b) => b.textContent);
+  for (const b of btns) { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+  const launch = document.getElementById('launch-new');
+  if (launch) launch.textContent = 'creating…';
   try {
     const position = S.nodes.filter((n) => (n.parent_id || null) === (parentId || null)).length;
     const made = await db.createNode({ kind: 'dir', title: '', parent_id: parentId, position });
@@ -698,6 +706,9 @@ async function newFolder(parentId = null) {
     el['dir-title'].select();
   } catch (err) {
     toast(plainAuthError(err));
+  } finally {
+    creatingFolder = false;
+    btns.forEach((b, i) => { b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = saved[i]; });
   }
 }
 

@@ -123,7 +123,30 @@ async function ownIdToken(host, env) {
 /* Who may call this door. The key is the caller's own, so a wrong origin can
  * only spend its own quota — but an open relay is still an open relay, and a
  * list is cheaper than an incident. Local development is allowed on purpose. */
-export const onRequestOptions = ({ request }) => optionsResponse(request);
+/* The proxy is for the suite's signed-in pages. Origin alone is a header a
+ * caller can type; the session token is the part a stranger cannot invent.
+ * The public anon key only lets the door ask Supabase whose token it is. */
+const SUPABASE = 'https://ebhrjstllsazywbxnbqt.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImViaHJqc3RsbHNhenl3YnhuYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NTA0MDIsImV4cCI6MjExMDEyNjQwMn0.AskLuLd0E6bTWibu3VW_Jz04thLSjyWnj9DlCz-BSdY';
+
+async function sessionOk(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  const token = auth.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return false;
+  try {
+    const r = await fetch(`${env?.SUPABASE_URL || SUPABASE}/auth/v1/user`, {
+      headers: {
+        apikey: env?.SUPABASE_ANON || SUPABASE_ANON,
+        Authorization: 'Bearer ' + token,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+export const onRequestOptions = ({ request }) =>
+  optionsResponse(request, { allowHeaders: 'Content-Type, Authorization' });
 
 export async function onRequestPost({ request, env }) {
   /* the four things every door refuses, and then the bound: see _door.js and
@@ -134,6 +157,9 @@ export async function onRequestPost({ request, env }) {
   const allow = corsFor(request);
   if (!allow) {
     return json({ error: 'this origin may not use the proxy' }, 403, request);
+  }
+  if (!(await sessionOk(request, env))) {
+    return json({ error: 'sign in is required to use the proxy' }, 401, request);
   }
 
   let body;

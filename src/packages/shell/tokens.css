@@ -784,3 +784,9 @@ button { min-height: 1.9rem; }
   .side-head, .doc-head, .bar-tools, .row-tools, .draw-bar, .tools { flex-wrap: wrap; }
   .bar { gap: 0.1rem; padding: 0 0.35rem; }
 }
+
+/* VPL-UX-02: while a create is on the wire the control says so and refuses a
+ * second press; a duplicate row is worse than a moment of waiting. */
+button[aria-busy="true"], a[aria-busy="true"], input[aria-busy="true"] {
+  opacity: 0.55; cursor: progress; pointer-events: none;
+}

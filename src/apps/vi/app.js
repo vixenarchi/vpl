@@ -367,12 +367,24 @@ async function purgeProject(p) {
 
 async function newProject() {
   if (!isOwner()) return;
-  const p = await db.createProject();
-  S.projects.unshift(p);
-  await openProject(p.id);
-  const t = $('#proj-title');
-  t.focus();
-  t.select();
+  const btn = $('#btn-new'), first = $('#btn-first');
+  if (!btn || btn.dataset.busy === '1') return;
+  btn.dataset.busy = '1';
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  const firstText = first ? first.textContent : '';
+  if (first) { first.disabled = true; first.setAttribute('aria-busy', 'true'); first.textContent = 'creating…'; }
+  try {
+    const p = await db.createProject();
+    S.projects.unshift(p);
+    await openProject(p.id);
+    const t = $('#proj-title');
+    t.focus();
+    t.select();
+  } finally {
+    btn.dataset.busy = '';
+    btn.disabled = false; btn.removeAttribute('aria-busy');
+    if (first) { first.disabled = false; first.removeAttribute('aria-busy'); first.textContent = firstText; }
+  }
 }
 
 /* ✕ is not "delete". A funnel holds the whole funnel's words, so it goes to the
@@ -1518,11 +1530,11 @@ async function ask(messages) {
     ? await ai.localCall(c.url, { key: c.key, model: c.model || 'gpt-4o-mini', messages })
     /* one retry when the edge closed a cold GPU's first answer */
     : await ai.coldRetry(async () => {
-        const r = await fetch('/api/chat', {
+        const r = await ai.proxyFetch('/api/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         });
         if ((r.status === 404 || r.status === 405) && SHARED_PROXY) {
-          return fetch(SHARED_PROXY, {
+          return ai.proxyFetch(SHARED_PROXY, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
           });
         }

@@ -109,6 +109,30 @@ const boxed = (await pg.textContent('.bar .brand-mark') || '').trim().toLowerCas
 ok(boxed === NAME, 'the box says which app this is (' + boxed + ')');
 ok(await pg.locator('.bar #btn-theme').count() === 0, 'the theme is not a fourth button in the bar');
 
+/* ── VPL-UX-03 header switcher, VPL-UX-01 find entry, VPL-UX-04 empty state ── */
+const headerSw = pg.locator('.bar .vpl-sw-btn, .vpl-sw-btn');
+ok(await headerSw.first().isVisible(), 'the header has an app switcher (VPL-UX-03)');
+await headerSw.first().click();
+ok(await until(async () => pg.locator('.vpl-sw-panel').first().isVisible(), 3000), 'it opens the nine doors');
+ok((await pg.locator('.vpl-sw-panel .vpl-sw-item').count()) === 9, 'and lists all nine apps');
+ok((await pg.locator('.vpl-sw-panel .vpl-sw-item[aria-current="page"]').count()) === 1, 'with the current app marked');
+await pg.keyboard.press('Escape');
+ok(await until(async () => !(await pg.locator('.vpl-sw-panel').first().isVisible()), 2000), 'Escape closes the header switcher');
+
+const findBtn = pg.locator('#btn-find');
+ok(await findBtn.isVisible(), 'the header has the global find button (VPL-UX-01)');
+await findBtn.click();
+ok(await until(async () => pg.locator('#vfind').isVisible(), 3000), 'find opens from the header');
+await pg.keyboard.press('Escape');
+ok(await until(async () => !(await pg.locator('#vfind').isVisible()), 2000), 'Escape closes find');
+
+const empty = await pg.evaluate(() => {
+  const w = document.querySelector('#welcome, .launch');
+  const b = w && w.querySelector('button.primary, .launch-go, #btn-first, #launch-new, #launch-codes, #btn-first-generate');
+  return { found: !!w, action: b ? (b.textContent || '').trim() : '' };
+});
+ok(empty.found && empty.action.length > 0, 'the empty state offers one action to start (VPL-UX-04)', JSON.stringify(empty));
+
 /* ── one gear, one dialog ───────────────────────────────────────── */
 ok(await pg.locator('#btn-ai').isVisible(), 'there is a settings gear');
 await pg.click('#btn-ai');

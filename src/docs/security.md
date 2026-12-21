@@ -80,6 +80,12 @@ away, so that is what the doors do now:
   evidence; this one can be read from a terminal. Measured on the live project:
   33 calls to `/fetch` from one address → 30 answers, then `429` with
   `retry-after: 60`, and a `/chat` call reporting `1/60`.
+- **SEC-V-01 (0.9.0)** — `/chat` also requires a Supabase session token
+  (`Authorization: Bearer …`, checked against `/auth/v1/user` with the public
+  anon key). `Origin` stays the CORS boundary and refuses other pages, but it is
+  no longer the credential: a program that sends `Origin: https://vn.terg.hr`
+  without a session is refused 401, and a forged token is refused 401. The apps
+  send the token through `ai.proxyFetch()`.
 - Nothing secret lives behind a door: the key is the caller's own, and a `vp`
   credit is spent before the provider is called. The worst a relay can do is
   spend the caller's own quota.

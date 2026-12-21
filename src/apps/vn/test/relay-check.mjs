@@ -27,21 +27,31 @@ const ok = (cond, what, extra = '') => {
 /* One stand-in for every model provider: it records what arrived and answers a
    small, valid completion. Nothing leaves the machine. */
 let seen = null;
+let authSeen = null;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
+  const u = String(url);
   const headers = {};
   for (const [k, v] of new Headers(init.headers || {})) headers[k.toLowerCase()] = v;
-  seen = { url: String(url), headers, body: init.body };
+  if (u.includes('/auth/v1/user')) {
+    authSeen = headers;
+    const ok = headers.authorization === 'Bearer test-session';
+    return new Response(JSON.stringify(ok ? { id: 'test-user', email: 'test@example.com' } : { msg: 'bad token' }), {
+      status: ok ? 200 : 401, headers: { 'content-type': 'application/json' },
+    });
+  }
+  seen = { url: u, headers, body: init.body };
   return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
     status: 200, headers: { 'content-type': 'application/json' },
   });
 };
 
-const ask = (origin) => new Request('https://vn.terg.hr/api/chat', {
+const ask = (origin, token = 'test-session') => new Request('https://vn.terg.hr/api/chat', {
   method: 'POST',
   headers: {
     'content-type': 'application/json',
     Origin: origin,
+    ...(token ? { Authorization: 'Bearer ' + token } : {}),
   },
   body: JSON.stringify({
     url: 'https://api.terg.hr/vp/v1/chat/completions',
@@ -57,6 +67,19 @@ const a = await apiChat({ request: ask('https://vf.terg.hr'), env: {} });
 ok(a.status === 200, 'api/functions/chat.js answers', String(a.status));
 ok(seen && seen.headers.origin === 'https://vf.terg.hr',
   'and carries the caller\'s Origin on to the model', seen ? String(seen.headers.origin) : 'no request');
+const goodAuth = authSeen;
+
+/* A forged Origin with no session must not pass (SEC-V-01). The Origin list is
+ * still the CORS boundary, but it is not the credential. */
+seen = null;
+const noSession = await apiChat({ request: ask('https://vf.terg.hr', ''), env: {} });
+ok(noSession.status === 401, 'a page-shaped request without a session is refused (401)', String(noSession.status));
+seen = null;
+const badToken = await apiChat({ request: ask('https://vf.terg.hr', 'not-a-session'), env: {} });
+ok(badToken.status === 401, 'a forged token is refused (401)', String(badToken.status));
+const wrongOrigin = await apiChat({ request: ask('https://evil.example'), env: {} });
+ok(wrongOrigin.status === 403, 'a listed session from an unlisted origin is still refused (403)', String(wrongOrigin.status));
+ok(goodAuth && goodAuth.authorization === 'Bearer test-session', 'the door asks Supabase whose token it is');
 
 /* A caller with no Origin (a script) must not gain one: the relay passes what
    it was given, and invents nothing. */
@@ -87,7 +110,7 @@ for (const [label, url, model] of [
   const r = await apiChat({
     request: new Request('https://vn.terg.hr/api/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', Origin: 'https://vn.terg.hr' },
+      headers: { 'content-type': 'application/json', Origin: 'https://vn.terg.hr', Authorization: 'Bearer test-session' },
       body: JSON.stringify({ url, key: 'test-key', model, messages: [{ role: 'user', content: 'hi' }] }),
     }),
     env: {},

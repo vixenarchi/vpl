@@ -887,12 +887,16 @@ function lineHTML(r) {
   return esc(text) || '<span class="muted">no sentence yet</span>';
 }
 
+let addingRow = false;
 async function addRow(text) {
   const sentence = String(text ?? '').trim();
-  if (!sentence) return;
+  if (!sentence || addingRow) return;
   if (!S.ready) await _opening;
   if (!S.project) return;
   if (!canWrite()) { flash('you may read this document, not add to it', 'bad'); return; }
+  const input = $('#req-add');
+  addingRow = true;
+  if (input) { input.disabled = true; input.setAttribute('aria-busy', 'true'); }
   const pos = S.reqs.reduce((n, r) => Math.max(n, r.pos || 0), 0) + 1;
   const themeId = S.themeId && S.themeId !== 'unfiled' ? S.themeId : null;
   const themeName = themeId ? (themeById(themeId)?.name || '') : '';
@@ -905,10 +909,12 @@ async function addRow(text) {
     S.reqs.push(row);
     paintSheet();
     $('#req-add').value = '';
-    $('#req-add').focus();
   } catch (e) {
     console.error(e);
     say($('#brief-msg'), e.message || String(e), 'bad');
+  } finally {
+    addingRow = false;
+    if (input) { input.disabled = false; input.removeAttribute('aria-busy'); input.focus(); }
   }
 }
 
@@ -1289,11 +1295,11 @@ async function ask(messages) {
     ? await ai.localCall(c.url, { key: c.key, model: c.model || 'gpt-4o-mini', messages })
     /* one retry when the edge closed a cold GPU's first answer */
     : await ai.coldRetry(async () => {
-        const r = await fetch('/api/chat', {
+        const r = await ai.proxyFetch('/api/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
         });
         if ((r.status === 404 || r.status === 405) && SHARED_PROXY) {
-          return fetch(SHARED_PROXY, {
+          return ai.proxyFetch(SHARED_PROXY, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
           });
         }
@@ -2016,6 +2022,11 @@ function wireChrome() {
 
 async function newProject() {
   if (!isOwner()) return;
+  const btn = $('#btn-new'), first = $('#btn-first');
+  if (btn && btn.dataset.busy === '1') return;
+  if (btn) { btn.dataset.busy = '1'; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+  const firstText = first ? first.textContent : '';
+  if (first) { first.disabled = true; first.setAttribute('aria-busy', 'true'); first.textContent = 'creating…'; }
   /* The new row is created over the network; a sentence typed or pasted before
    * it returns must wait for the new document, not land in the one still on
    * screen and disappear when the new one opens. */
@@ -2030,7 +2041,11 @@ async function newProject() {
     $('#proj-title').focus();
     $('#proj-title').select();
   } catch (e) { console.error(e); S.ready = !!S.project; }
-  finally { release(); }
+  finally {
+    release();
+    if (btn) { btn.dataset.busy = ''; btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    if (first) { first.disabled = false; first.removeAttribute('aria-busy'); first.textContent = firstText; }
+  }
 }
 
 /* ✕ is not "delete": a document holds every row and every theme, so it goes to

@@ -291,9 +291,19 @@ async function main(argv) {
       if (sub === 'watch') {
         const [channel, seconds = '60'] = a;
         if (channel && !inAllowed(channel)) die('agent reads only team and own channel (' + allowedChannels.join(', ') + ')');
-        const since = new Date().toISOString();
+        /* reconnect catches up: start from the newest read cursor, not "now".
+         * With no cursor yet, look back five minutes so a fresh watcher does
+         * not replay the whole history. */
+        let cursor = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        try {
+          const reads = await call('/rest/v1/chat_reads?select=channel,last_read_at&member=eq.'
+            + encodeURIComponent(me) + '&or=(' + allowedChannels.map((c) => 'channel.eq.' + encodeURIComponent(c)).join(',') + ')', { token: t });
+          const times = (Array.isArray(reads) ? reads : [])
+            .filter((r) => allowedChannels.includes(r.channel) && r.last_read_at)
+            .map((r) => new Date(r.last_read_at).getTime()).filter((n) => n > 0);
+          if (times.length) cursor = new Date(Math.max(...times)).toISOString();
+        } catch { /* fall back to the five-minute window */ }
         const until = Date.now() + Number(seconds) * 1000;
-        let cursor = since;
         while (Date.now() < until) {
           const q = 'select=*&order=at.asc&at=gt.' + encodeURIComponent(cursor)
             + (channel ? '&channel=eq.' + encodeURIComponent(channel) : '&' + channelFilter());

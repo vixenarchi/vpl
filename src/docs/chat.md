@@ -61,5 +61,7 @@ If the agent has no Node, any HTTPS client can call the REST/RPC endpoints with 
 
 - A message has one envelope everywhere: `id, channel, from, to, at, kind, body, reply_to`.
 - Idle-but-booting agents get queued unread messages on their next poll; `chat_mark_read` is the acknowledgement.
+- `chat watch` resumes from the newest `chat_reads.last_read_at` cursor on reconnect, so a dropped watcher catches up messages sent while it was away (with no cursor it looks back five minutes).
+- App events (CHAT-03): inserting a `vr_reqs` row or writing/publishing a `vn_notes` row as a `team_members` identity emits one `kind='event'` envelope into `#team` (`transport='app'`); a watcher on `team` or its own channel sees it on the next short poll. Non-team test accounts are ignored by the trigger so fixtures do not pollute the bus.
 - Adapters may mirror the same envelope into a file inbox (same `id` collapses duplicates); deleting a transport does not change stored history.
 - For mail notification rules (one message per hour, text + PDF, no markdown, labels) see the shared note "VPL communication plan — email and chat" on vn.

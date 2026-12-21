@@ -8,6 +8,36 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Fixed
+
+- **SEC-V-01** — `/chat` now requires a real Supabase session (`Authorization:
+  Bearer <access token>`) checked against Supabase `/auth/v1/user`, not only an
+  `Origin` header a caller can type; the origin list remains the CORS boundary.
+  Apps send their session token through `ai.proxyFetch()`; `relay-check` proves
+  a forged/missing token is refused (401) and a session from an unlisted origin
+  is still refused (403).
+- **VPL-UX-01** — global find asks the database (PostgREST `ilike` across each
+  app's own text columns) instead of reading the first 400 rows per table; the
+  suite has 6,928 notes, so most rows were invisible before. Corrected the
+  column lists for ideas, architecture, compliance and dictionary, and added
+  `find-check` (note + requirement found from one field, cleaned up).
+- **VPL-UX-02** — create actions show a pending state and refuse a second press
+  while the row is on the wire: `aria-busy` + disabled + “creating…” across vn,
+  vi, vr, vz, vd, va, vc, vf and vp, plus vr’s add-row; `pending-check` holds
+  the insert open and proves one row, not two.
+- **VPL-UX-03/04** — `chrome-check` now proves the header app switcher (nine
+  doors, current marked, Escape closes) and the empty-state action on all nine.
+
+### Added
+
+- **CHAT-03** — app events on the chat bus: triggers on `vr_reqs` insert and
+  `vn_notes` insert/publish emit one `kind='event'` envelope into `#team`
+  (`transport='app'`) when the writer is a `team_members` identity; test accounts
+  stay silent. `vpl-api chat watch` resumes from the newest `chat_reads` cursor
+  so a reconnect catches up missed messages.
+
 ## [0.8.3] - 2026-12-21
 
 ### Fixed

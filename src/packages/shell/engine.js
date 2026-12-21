@@ -117,12 +117,12 @@ export async function callModel(messages, { signal } = {}) {
     ? await ai.localCall(c.url, { key: c.key, model: c.model || 'gpt-4o-mini', messages, signal })
     /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
     : await ai.coldRetry(async () => {
-        const r = await fetch('/api/chat', {
+        const r = await ai.proxyFetch('/api/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
         });
         /* on a phone or a static host there is no /api/chat; the shared door is it */
         if ((r.status === 404 || r.status === 405) && PROXY) {
-          return fetch(PROXY, {
+          return ai.proxyFetch(PROXY, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal,
           });
         }

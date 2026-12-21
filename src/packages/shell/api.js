@@ -354,6 +354,7 @@ function query(base, table, token, onUnauthorized) {
     contains(col, v) { this._params.append(col, 'cs.' + JSON.stringify(v)); return this; },
     not(col, op, v) { this._params.append(col, 'not.' + op + '.' + (v === null ? 'null' : v)); return this; },
     filter(col, op, v) { this._params.append(col, op + '.' + v); return this; },
+    or(expr) { this._params.set('or', expr.startsWith('(') ? expr : '(' + expr + ')'); return this; },
     match(obj) { for (const [k, v] of Object.entries(obj)) this.eq(k, v); return this; },
     order(col, o = {}) {
       const dir = o.ascending === false ? 'desc' : 'asc';

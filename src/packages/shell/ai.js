@@ -278,6 +278,23 @@ function isJwt(t) {
 let tokenSource = null;
 export function setTokenSource(fn) { tokenSource = fn; }
 
+/* A model call through the suite's door carries the person's session, not only
+ * an Origin header. Origin is client-controlled; a valid Supabase access token
+ * is the part a stranger cannot invent. The public anon key is the same one the
+ * apps ship in config.local.js. */
+export async function proxyFetch(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  if (!headers.has('Authorization')) {
+    try {
+      const mod = await import('./db.js');
+      const token = await mod.currentToken?.();
+      if (token) headers.set('Authorization', 'Bearer ' + token);
+    } catch { /* not signed in: the door will answer 401 */ }
+  }
+  return fetch(url, { ...opts, headers });
+}
+
+
 async function tokenNow() {
   if (tokenSource) {
     try {

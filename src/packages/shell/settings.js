@@ -21,7 +21,7 @@ import {
   PROVIDERS, SEARCH_PROVIDERS, aiEndpoint, providerFor, needsKey, refusal, coldRetry,
   isLocalUrl, localCall,
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
-  accountAi, saveAccountAi, forgetAccountAi,
+  accountAi, saveAccountAi, forgetAccountAi, proxyFetch,
 } from './ai.js';
 
 export const THEMES = [
@@ -488,11 +488,11 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
           max_tokens: budget, temperature: 0 })
       /* one retry when the edge closed a cold GPU's first answer (see coldRetry) */
       : await coldRetry(async () => {
-          const r = await fetch('/api/chat', {
+          const r = await proxyFetch('/api/chat', {
             method: 'POST', headers: { 'content-type': 'application/json' }, body,
           });
           if ((r.status === 404 || r.status === 405) && proxy) {
-            return fetch(proxy, {
+            return proxyFetch(proxy, {
               method: 'POST', headers: { 'content-type': 'application/json' }, body,
             });
           }

@@ -363,16 +363,29 @@ export function deskScreen({
     };
 
     $('#btn-new').onclick = async () => {
-      const p = await db.createProject('untitled ' + thing, DEFAULT_TEMPLATE);
-      /* Open it before the rail repaint (and make sure the row is in the list
-       * the rail reads): a repaint first made the new row visible while the old
-       * job was still open, so a fast keystroke could land in the old job. */
-      if (!S.projects.some((x) => x.id === p.id)) S.projects.unshift(p);
-      await openJob(p.id);
-      await hooks.loadProjects();
-      $('#proj-title').focus();
-      $('#proj-title').select();
-      document.body.dataset.rail = '';
+      const btn = $('#btn-new'), first = $('#btn-first');
+      if (btn.dataset.busy === '1') return;
+      btn.dataset.busy = '1';
+      const oldTitle = btn.title;
+      const firstText = first ? first.textContent : '';
+      btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.title = 'creating…';
+      if (first) { first.disabled = true; first.setAttribute('aria-busy', 'true'); first.textContent = 'creating…'; }
+      try {
+        const p = await db.createProject('untitled ' + thing, DEFAULT_TEMPLATE);
+        /* Open it before the rail repaint (and make sure the row is in the list
+         * the rail reads): a repaint first made the new row visible while the old
+         * job was still open, so a fast keystroke could land in the old job. */
+        if (!S.projects.some((x) => x.id === p.id)) S.projects.unshift(p);
+        await openJob(p.id);
+        await hooks.loadProjects();
+        $('#proj-title').focus();
+        $('#proj-title').select();
+        document.body.dataset.rail = '';
+      } finally {
+        btn.dataset.busy = '';
+        btn.disabled = false; btn.removeAttribute('aria-busy'); btn.title = oldTitle;
+        if (first) { first.disabled = false; first.removeAttribute('aria-busy'); first.textContent = firstText; }
+      }
     };
 
     $('#btn-first').onclick = () => $('#btn-new').click();
