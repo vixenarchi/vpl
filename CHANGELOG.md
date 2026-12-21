@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-21
+
+### Fixed
+
+- **TEAM-02 on vr/vz/vd/vc/va** — those five share tables default `pending` to
+  true; an ordinary REST share call for an existing account without an explicit
+  `pending:false` stored a waiting invitation, so the edit-grantee could not
+  pass it on. `vpl_share_guard()` now clears `pending` when the target address
+  exists (unknown addresses stay owner-only invitations and are refused for
+  edit-grantees); migration `20261221000300_team_share_known_pending_false.sql`.
+  Verified on all six project apps with the Lab-style body omitting `pending`.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added
