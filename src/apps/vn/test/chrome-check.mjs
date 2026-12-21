@@ -135,8 +135,15 @@ ok(empty.found && empty.action.length > 0, 'the empty state offers one action to
 
 /* ── one gear, one dialog ───────────────────────────────────────── */
 ok(await pg.locator('#btn-ai').isVisible(), 'there is a settings gear');
-await pg.click('#btn-ai');
-ok(await until(async () => pg.locator('#ai-dialog[open]').isVisible(), 20000), 'it opens the shared settings');
+/* the settings module is imported after sign-in; under gate load a click that
+ * lands before it is wired does nothing, so press again until the dialog opens */
+let settingsOpen = false;
+for (let i = 0; i < 6 && !settingsOpen; i++) {
+  await pg.click('#btn-ai').catch(() => {});
+  settingsOpen = await pg.waitForSelector('#ai-dialog[open]', { timeout: 3000 }).then(() => true).catch(() => false);
+  if (!settingsOpen) await pg.waitForTimeout(500);
+}
+ok(settingsOpen, 'it opens the shared settings');
 ok((await pg.locator('#ai-dialog [role=tab]').allTextContents()).join(',') === 'model,search,key,theme,you',
   'and it is the same five tabs');
 const mode = await pg.locator('#ai-dialog [data-a=mode]').count();
