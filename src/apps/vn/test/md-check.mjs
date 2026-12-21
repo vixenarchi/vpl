@@ -205,7 +205,9 @@ await page.waitForTimeout(300);
 const lockOn = await page.evaluate(() => document.getElementById('btn-lock').getAttribute('aria-pressed'));
 check(lockOn === 'true', 'an open editable note holds the lock (L pressed)');
 await page.click('#btn-lock');
-await page.waitForTimeout(400);
+await page.waitForFunction(
+  () => document.getElementById('btn-lock').getAttribute('aria-pressed') === 'false',
+  null, { timeout: 6000 }).catch(() => {});
 const lockOff = await page.evaluate(() => ({
   pressed: document.getElementById('btn-lock').getAttribute('aria-pressed'),
   title: document.getElementById('btn-lock').title,
@@ -213,7 +215,11 @@ const lockOff = await page.evaluate(() => ({
 check(lockOff.pressed === 'false' && /free|release|lock/i.test(lockOff.title),
   'pressing L releases the lock', JSON.stringify(lockOff));
 await page.click('#btn-lock');
-await page.waitForTimeout(500);
+/* the second toggle waits for the release RPC in lockChain; a fixed 500 ms
+ * guess raced it under a slow database and made the paste checks fail too */
+await page.waitForFunction(
+  () => document.getElementById('btn-lock').getAttribute('aria-pressed') === 'true',
+  null, { timeout: 6000 }).catch(() => {});
 const lockBack = await page.evaluate(() => document.getElementById('btn-lock').getAttribute('aria-pressed'));
 check(lockBack === 'true', 'pressing L again locks the note on this screen');
 
