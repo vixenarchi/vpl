@@ -161,7 +161,7 @@ const MAP = {
     hash: '#/d/',
     make: async (pg, text) => {
       await pg.click('#btn-new');
-      await pg.waitForTimeout(1200);
+      await pg.waitForSelector('#dir-title', { state: 'visible', timeout: 15000 });
       await pg.fill('#dir-title', text);
       await pg.waitForTimeout(1400);
     },
