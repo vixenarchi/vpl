@@ -40,16 +40,16 @@ await pg.press('#proj-title', 'Enter');
 await pg.waitForSelector('#note-input', { state: 'visible', timeout: 20000 });
 
 await pg.click('.step[data-stage="context"]');
-await pg.waitForTimeout(300);
+await pg.waitForSelector('#ctx-text', { state: 'visible', timeout: 15000 });
 await pg.fill('#ctx-text', 'small roofing firms, price saturated, we build faster than we sell');
 await pg.click('#ctx-save');
 await pg.waitForTimeout(700);
 await pg.click('.step[data-stage="ideation"]');
-await pg.waitForTimeout(300);
+await pg.waitForSelector('#note-input', { state: 'visible', timeout: 15000 });
 
 await pg.fill('#note-input', 'a quote built from one measurement');
 await pg.press('#note-input', 'Enter');
-await pg.waitForTimeout(800);
+await pg.waitForFunction(() => document.querySelectorAll('.note').length === 1, null, { timeout: 15000 }).catch(() => {});
 ok((await pg.locator('.note').count()) === 1, 'the funnel has something to share');
 
 // the dialog mints a link
