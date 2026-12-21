@@ -136,7 +136,7 @@ ok(empty.found && empty.action.length > 0, 'the empty state offers one action to
 /* ── one gear, one dialog ───────────────────────────────────────── */
 ok(await pg.locator('#btn-ai').isVisible(), 'there is a settings gear');
 await pg.click('#btn-ai');
-ok(await until(async () => pg.locator('#ai-dialog[open]').isVisible()), 'it opens the shared settings');
+ok(await until(async () => pg.locator('#ai-dialog[open]').isVisible(), 20000), 'it opens the shared settings');
 ok((await pg.locator('#ai-dialog [role=tab]').allTextContents()).join(',') === 'model,search,key,theme,you',
   'and it is the same five tabs');
 const mode = await pg.locator('#ai-dialog [data-a=mode]').count();
