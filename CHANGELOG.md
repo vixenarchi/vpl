@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-21
+
+### Fixed
+
+- **VPL-UX-10** — the phone bottom app strip now shows an edge fade when more
+  apps continue to the right, plus scroll padding so the last door clears the
+  fade; gated at `max-width: 400px` where the nine fit. (creative team)
+- **VPL-UX-11** — the 40 px tab target floor is stated as a rule with its
+  reasoning; a tenth app scrolls or wraps, never shrinks a door. (creative team)
+
 ## [0.8.2] - 2026-12-20
 
 ### Fixed
