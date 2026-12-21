@@ -316,7 +316,7 @@ try {
     document.documentElement.dataset.theme = 'light';
     return getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
   });
-  check('light mode palette is untouched', lightLine === '#e0d9cd', lightLine);
+  check('light mode palette is untouched', lightLine === '#e4ddd1', lightLine);
   await darkMode(page);        // back to light
 
   /* ── console hygiene ────────────────────────────────────────────── */

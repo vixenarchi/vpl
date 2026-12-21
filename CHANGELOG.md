@@ -17,6 +17,9 @@ fix mean in these numbers is in
   fade; gated at `max-width: 400px` where the nine fit. (creative team)
 - **VPL-UX-11** — the 40 px tab target floor is stated as a rule with its
   reasoning; a tenth app scrolls or wraps, never shrinks a door. (creative team)
+- **vf phone rows** — long file names wrap at ≤430 px instead of all clipping
+  to ellipses; the size column stays whole. Gate expectation for the light
+  `--line` token updated to the current Warm Quiet value `#e4ddd1`.
 
 ## [0.8.2] - 2026-12-20
 

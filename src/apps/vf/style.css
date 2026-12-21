@@ -1115,6 +1115,10 @@ kbd {
   input.title { width: 100%; min-width: 0; font-size: 1.15rem; padding: 0.3rem 0.15rem; }
   .dir-bar { flex-wrap: wrap; row-gap: 0.3rem; }
   .dir-items button { min-height: 44px; }
+  /* On a 390 px phone the folder row has icon + name + size + two 44 px tools;
+   * a long name then ellipsised to nothing. Let the name wrap instead, so a
+   * person can still read which file it is; the row grows, the size stays whole. */
+  .item-name { white-space: normal; overflow-wrap: anywhere; }
   .editor, .note-body, .doc { font-size: 1rem; }
   .doc pre, .doc table { max-width: 100%; overflow-x: auto; }
   .note-actions, .dir-actions { flex-wrap: wrap; row-gap: 0.25rem; }
