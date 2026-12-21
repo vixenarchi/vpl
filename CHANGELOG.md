@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-21
+
+### Fixed
+
+- **TEAM-02 backfill** — rows stored with `pending=true` before 0.11.1 for
+  addresses that already have an account now become real grants
+  (`pending=false`) on vi/vr/vz/vd/vc/va; genuine invitations to addresses
+  without an account stay pending. Migration
+  `20261221000400_team_share_backfill_pending_false.sql` (applied live; guard
+  trigger disabled only inside the backfill transaction).
+
 ## [0.11.1] - 2026-12-21
 
 ### Fixed
