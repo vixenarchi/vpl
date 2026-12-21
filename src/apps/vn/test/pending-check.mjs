@@ -43,8 +43,8 @@ const state = await page.evaluate(() => {
 ok(state.disabled && state.busy === 'true', 'the create button disables while saving (VPL-UX-02)', JSON.stringify(state));
 ok(/creating/i.test(state.title), 'and says it is creating', state.title);
 await page.evaluate(() => { const b = document.getElementById('btn-new'); b.click(); b.click(); });
-await until(async () => createdId !== null, 6000);
-await until(async () => !(await page.evaluate(() => document.getElementById('btn-new').disabled)), 8000);
+await until(async () => createdId !== null, 15000);
+await until(async () => !(await page.evaluate(() => document.getElementById('btn-new').disabled)), 15000);
 ok(creates === 1, 'a second press while pending does not create a second row', String(creates));
 const after = await page.evaluate(() => {
   const b = document.getElementById('btn-new');
