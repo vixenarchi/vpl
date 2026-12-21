@@ -58,6 +58,21 @@
     background: var(--paper);
     border-top: 1px solid var(--line-strong);
   }
+  /* VPL-UX-11 · a tenth app must never make a tab thinner.
+   * The floor is 40 px (2.5 rem) because the hand is a thumb, not a cursor. The
+   * strip may SCROLL, it may not shrink a door. If SUITE_APPS in dock.js grows
+   * past nine, keep `flex: 0 0 auto` and `min-width: 2.5rem` here and let the
+   * strip take the extra doors: do NOT answer a new door with `flex: 1`,
+   * `min-width: 0`, a smaller font-size or a tighter gap.
+   * When one swipe stops reaching the end comfortably, the answer is a SECOND
+   * ROW, never smaller tabs:
+   *     .vpl-bar { flex-wrap: wrap; height: auto; }
+   *     .vpl-bar-strip { flex-wrap: wrap; overflow: visible; }
+   *     .vpl-bar-strip .vpl-tab { flex: 1 1 2.5rem; }   -- still >= 40 px
+   * and then raise --vpl-bar-h so `body` padding-bottom and `.dock { bottom }`
+   * still clear the taller bar (both read that one variable, above). The
+   * VPL-UX-10 fade then has nothing to fade and costs nothing.
+   * Rule of thumb: nine doors are one swipe; ten to twelve want the row. */
   .vpl-tab {
     flex: 0 0 auto; min-width: 2.5rem; min-height: 2.5rem;
     display: inline-grid; place-items: center;
@@ -74,6 +89,23 @@
   .vpl-tab.on::after { content: ''; }
   .vpl-bar-rail { flex: 0 0 auto; display: flex; align-items: stretch; }
   .vpl-bar-rail:empty { display: none; }
+  /* VPL-UX-10 · the strip scrolls, so it has to look like it scrolls.
+   * Nine doors are 373 px wide in the 308 px the strip has at 360 px with the
+   * rail toggle showing (9 × 2.5 rem floor + 8 × 0.1 rem gap). A strip that
+   * ends on a clean tab edge reads as "that is all of them" and nobody swipes.
+   * The cue is PAINT ONLY and it is the right edge fading, never the tab
+   * shrinking (see the floor, below). `padding-inline-end` gives the strip a
+   * scroll overhang so the last door can be scrolled clear of the fade instead
+   * of staying half-eaten for good. The mask paints in the scroll container's
+   * border box, so the fade holds the edge while the tabs pass under it: a
+   * scroll shadow with no colour, so it survives paper, dark and all nine
+   * themes without a per-theme value. Measured at 360 px: 308 px of strip,
+   * 397 px of tabs, 40 × 44 px targets, last door clipped by ~66 px.
+   * Gated at 400 px on purpose, and it is the number to re-check if the suite
+   * grows. Below it the last door is clipped by 23–89 px (fade earns its place);
+   * above it at most a sliver is hidden, and by 430 px the nine fit exactly
+   * (378 px of strip, 378 px of tabs) — a fade there would promise a tenth door
+   * that does not exist, so it is switched off rather than left to lie. */
   .vpl-bar-strip {
     flex: 1 1 auto; min-width: 0;
     display: flex; align-items: stretch; gap: 0.1rem;
@@ -81,6 +113,13 @@
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
   }
   .vpl-bar-strip::-webkit-scrollbar { display: none; }
+  @media (max-width: 400px) {
+    .vpl-bar-strip {
+      padding-inline-end: 1.5rem;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+    }
+  }
 
   /* ── 3. the rail is a drawer ──────────────────────────────────── */
   .rail-grip { display: none !important; }
