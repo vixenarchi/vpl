@@ -306,11 +306,21 @@ export function mountShareDialog({ db, project, thing = 'job', intro = '' }) {
     $('#share-off').hidden = !link;
     const list = $('#share-list');
     list.innerHTML = '';
+    let me = null;
+    try { me = (await db.session?.())?.user?.id || null; } catch { /* guest */ }
+    const ownerId = project()?.user_id || null;
     for (const r of rows.filter((x) => !x.code)) {
       const li = document.createElement('li');
+      const active = r.granted_by === r.owner_id || !r.granted_by_email
+        || rows.some((x) => x.email && x.role === 'edit'
+          && x.email.toLowerCase() === r.granted_by_email.toLowerCase());
+      const by = r.granted_by ? ` · granted by ${r.granted_by === ownerId ? 'owner' : (r.granted_by_email || 'someone')}`
+        + (r.granted_by !== ownerId && !active ? ' (no longer has access)' : '') : '';
+      const canRemove = me && (ownerId === me || r.granted_by === me);
       li.innerHTML = `<span class="who">${esc(r.email)}</span>`
         + `<span class="role">${r.role === 'edit' ? 'can write' : 'can read'}</span>`
-        + `<button class="ghost" type="button" data-off="${r.id}">remove</button>`;
+        + (by ? `<span class="muted share-by">${esc(by)}</span>` : '')
+        + (canRemove ? `<button class="ghost" type="button" data-off="${r.id}">remove</button>` : '');
       list.append(li);
     }
   }

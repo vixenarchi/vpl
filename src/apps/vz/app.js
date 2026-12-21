@@ -432,7 +432,7 @@ function applyRole() {
   $('#proj-title').readOnly = !owner;
   $('#proj-title').classList.toggle('ro', !owner);
   $('#add').hidden = !mayWrite;
-  $('#btn-share').hidden = !owner;
+  $('#btn-share').hidden = !(owner || S.role === 'edit');
   $('#btn-paste').hidden = !mayWrite;
 
   const banner = $('#guest-banner');
@@ -842,7 +842,7 @@ $('#paste-do').onclick = async () => {
 
 /* ── share: link, person, published service ───────────────────────── */
 async function openShare() {
-  if (!S.project) return;
+  if (!S.project || !(S.role === 'owner' || S.role === 'edit')) return;
   S.shares = await db.listShares(S.project.id).catch(() => []);
   $('#share-email').value = '';
   msg($('#share-msg'), '');
@@ -855,11 +855,20 @@ function renderShare() {
   $('#share-link').value = link ? `${location.origin}/?s=${link.code}` : '';
   const people = S.shares.filter((s) => s.email);
   const list = $('#share-list');
-  list.innerHTML = people.map((s) => `<li data-id="${s.id}">
-      <span class="who">${esc(s.email)}</span>
+  const me = S.session?.user?.id;
+  const ownerId = S.project?.user_id;
+  list.innerHTML = people.map((s) => {
+    const active = s.granted_by === s.owner_id || !s.granted_by_email
+      || S.shares.some((x) => x.email && x.role === 'edit' && x.email.toLowerCase() === s.granted_by_email.toLowerCase());
+    const by = s.granted_by ? ` · granted by ${s.granted_by === ownerId ? 'owner' : (s.granted_by_email || 'someone')}`
+      + (s.granted_by !== ownerId && !active ? ' (no longer has access)' : '') : '';
+    const canRemove = me && (ownerId === me || s.granted_by === me);
+    return `<li data-id="${s.id}">
+      <span class="who">${esc(s.email)}${by ? esc(by) : ''}</span>
       <span class="role">${s.role === 'edit' ? 'can write' : 'can read'}</span>
-      <button type="button" data-revoke>revoke</button>
-    </li>`).join('');
+      ${canRemove ? '<button type="button" data-revoke>revoke</button>' : ''}
+    </li>`;
+  }).join('');
 
   const p = S.project;
   $('#publish-on').checked = !!p.published;

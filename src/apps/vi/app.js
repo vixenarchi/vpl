@@ -432,7 +432,7 @@ function applyRole() {
   /* a reader sees the same fields, visibly read-only, instead of typing into
    * boxes that silently swallow every keystroke */
   for (const f of $$('.panel input[type="text"], .panel textarea')) f.readOnly = !canWrite();
-  $('#btn-share').hidden = S.role !== 'owner';
+  $('#btn-share').hidden = S.role !== 'owner' && S.role !== 'edit';
   /* the copy is the honest answer to "I was given this funnel and I disagree
    * with it": a copy needs an account to land in, the original is untouched */
   const own = $('#btn-own');
@@ -1305,13 +1305,21 @@ async function paintShares() {
   $('#share-link').value = link ? shareLink(link) : '';
   $('#share-make').textContent = link ? 'new link' : 'make link';
   $('#share-copy').disabled = !link;
+  const me = S.session?.user?.id;
+  const ownerId = S.project.user_id;
   rows.forEach((r) => {
     const li = document.createElement('li');
     const who = r.code ? 'anyone with the link' : r.email;
-    li.innerHTML = `<span class="who">${esc(who)}</span>
+    const active = r.granted_by === r.owner_id || !r.granted_by_email
+      || rows.some((x) => x.email && x.role === 'edit' && x.email.toLowerCase() === r.granted_by_email.toLowerCase());
+    const by = r.granted_by ? ` · granted by ${r.granted_by === ownerId ? 'owner' : (r.granted_by_email || 'someone')}`
+      + (r.granted_by !== ownerId && !active ? ' (no longer has access)' : '') : '';
+    const canRemove = me && (ownerId === me || r.granted_by === me);
+    li.innerHTML = `<span class="who">${esc(who)}${by ? esc(by) : ''}</span>
       <span class="role">${r.code || r.role !== 'edit' ? 'can read' : 'can write'}</span>
-      <button class="ghost" type="button">revoke</button>`;
-    li.querySelector('button').onclick = async () => {
+      ${canRemove ? '<button class="ghost" type="button">revoke</button>' : ''}`;
+    const rm = li.querySelector('button');
+    if (rm) rm.onclick = async () => {
       await db.revokeShare(r.id);
       say($('#share-msg'), 'revoked', 'ok');
       void paintShares();
@@ -1322,7 +1330,7 @@ async function paintShares() {
 }
 
 function openShare() {
-  if (!isOwner()) return;
+  if (!isOwner() && S.role !== 'edit') return;
   say($('#share-msg'), '');
   $('#share-email').value = '';
   $('#share-link').value = '';

@@ -8,6 +8,21 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
+### Added
+
+- **TEAM-02 across the other sharing apps** — edit implies the right to invite
+  now applies to `vi`, `vr`, `vz`, `vd`, `vc`, `va` and `vf` as well as notes:
+  generic `vpl_share_guard()` trigger + per-app edit select/insert/update/delete
+  policies and `granted_by` / `granted_by_email` / `granted_at` columns
+  (migration `20261221000200_team_edit_implies_invite_all_apps.sql`). Share
+  dialogs open for edit grantees, show who granted whom (with a lost-access
+  marker), and offer removal only for the owner or the grantor; the recipient
+  can still leave their own grant. Viewers cannot pass anything on; refusals
+  return `insufficient_share_right` with no object content; owner revocation
+  keeps grantee-made grants. `vp` has no share model.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

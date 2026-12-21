@@ -394,7 +394,7 @@ async function openNode(id) {
   S.shares = mergeShares(S.shares, shares);
   S.current = found;
   S.showingTrash = false;
-  if (el['btn-share']) el['btn-share'].hidden = found.user_id !== myId();
+  if (el['btn-share']) el['btn-share'].hidden = found.user_id !== myId() && myGrantFor(found)?.role !== 'edit';
 
   el['view-none'].hidden = true;
   el['view-dir'].hidden = false;
@@ -1197,7 +1197,7 @@ el['share-add'].addEventListener('submit', (e) => { e.preventDefault(); void add
 async function openShare() {
   const cur = S.current;
   if (!cur) return;
-  if (cur.user_id !== myId()) return toast('only the owner shares this folder');
+  if (cur.user_id !== myId() && myGrantFor(cur)?.role !== 'edit') return toast('only the owner or an editor shares this folder');
 
   S.shareNode = cur;
   msg('#share-msg', '');
@@ -1222,14 +1222,22 @@ function paintShare() {
   el['share-off'].hidden = !link;
 
   const people = mine.filter((s) => s.email);
+  const me = myId();
+  const ownerId = cur.user_id;
   el['share-list'].innerHTML = '';
   for (const g of people) {
     const li = document.createElement('li');
     li.className = 'share-person';
-    li.innerHTML = `<span class="share-who">${esc(g.email)}</span>`
+    const active = g.granted_by === g.owner_id || !g.granted_by_email
+      || S.shares.some((x) => x.email && x.role === 'edit' && x.email.toLowerCase() === g.granted_by_email.toLowerCase());
+    const by = g.granted_by ? ` · granted by ${g.granted_by === ownerId ? 'owner' : (g.granted_by_email || 'someone')}`
+      + (g.granted_by !== ownerId && !active ? ' (no longer has access)' : '') : '';
+    const canRemove = ownerId === me || g.granted_by === me;
+    li.innerHTML = `<span class="share-who">${esc(g.email)}${by ? esc(by) : ''}</span>`
       + `<span class="share-role-tag">${g.role === 'edit' ? 'can write' : 'can read'}</span>`
-      + '<button class="share-drop" type="button" title="take it back">✕</button>';
-    li.querySelector('.share-drop').addEventListener('click', async () => {
+      + (canRemove ? '<button class="share-drop" type="button" title="take it back">✕</button>' : '');
+    const drop = li.querySelector('.share-drop');
+    if (drop) drop.addEventListener('click', async () => {
       try { await db.revokeShare(g.id); await refreshShares(); }
       catch (err) { msg('#share-msg', plainAuthError(err), 'bad'); }
     });

@@ -93,7 +93,7 @@ export function renderDesk(options = {}) {
         <button id="btn-own" class="ghost" type="button" hidden>copy to mine</button>
         <button id="btn-copy" class="ghost" type="button">copy</button>
         <button id="btn-print" class="ghost" type="button" title="ctrl+p">print</button>
-        <button id="btn-share" class="ghost o-only" type="button">share</button>
+        <button id="btn-share" class="ghost" type="button" hidden>share</button>
       </div>
       <p id="guest-banner" class="guest-banner" hidden></p>
 
@@ -420,6 +420,7 @@ export function deskScreen({
     $('#welcome').hidden = true;
     $('#spec').hidden = false;
     $('#btn-own').hidden = S.role === 'owner' || !S.role;
+    const shareBtn = $('#btn-share'); if (shareBtn) shareBtn.hidden = !(S.role === 'owner' || S.role === 'edit');
     $('#guest-banner').hidden = true;
     renderRail();
     paintSpec();

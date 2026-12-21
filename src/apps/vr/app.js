@@ -432,7 +432,7 @@ function applyRole() {
   document.body.dataset.role = S.role;
   document.body.classList.toggle('guest', !!S.guest);
   $('#btn-out').hidden = !!S.guest;
-  $('#btn-share').hidden = !isOwner();
+  $('#btn-share').hidden = !canWrite();
   /* A document somebody shared with you is theirs; this is how you take a copy
    * where the strengths and the order are yours. Links and signed-in readers
    * both get it, and nobody gets it on the owner's own screen. */
@@ -1728,12 +1728,20 @@ async function paintShares() {
   try { rows = await db.listShares(S.project.id); } catch {}
   const link = rows.find((s) => s.code);
   if (link) $('#share-link').value = location.origin + '/?s=' + link.code;
-  $('#share-list').innerHTML = rows.map((s) => `
-    <li>
-      <span class="who">${s.code ? 'anyone with the link' : esc(s.email)}</span>
+  const me = S.session?.user?.id;
+  const ownerId = S.project.user_id;
+  $('#share-list').innerHTML = rows.map((s) => {
+    const active = s.granted_by === s.owner_id || !s.granted_by_email
+      || rows.some((x) => x.email && x.role === 'edit' && x.email.toLowerCase() === s.granted_by_email.toLowerCase());
+    const by = s.granted_by ? ` · granted by ${s.granted_by === ownerId ? 'owner' : (s.granted_by_email || 'someone')}`
+      + (s.granted_by !== ownerId && !active ? ' (no longer has access)' : '') : '';
+    const canRemove = me && (ownerId === me || s.granted_by === me);
+    return `<li>
+      <span class="who">${s.code ? 'anyone with the link' : esc(s.email)}${by ? esc(by) : ''}</span>
       <span class="role">${s.role === 'edit' ? 'can write' : 'can read'}</span>
-      <button class="ghost" type="button" data-revoke="${s.id}">revoke</button>
-    </li>`).join('');
+      ${canRemove ? `<button class="ghost" type="button" data-revoke="${s.id}">revoke</button>` : ''}
+    </li>`;
+  }).join('');
 }
 
 /* ── a guest opens a link ─────────────────────────────────────────── */

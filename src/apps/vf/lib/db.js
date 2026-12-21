@@ -183,7 +183,7 @@ export async function purgeNode(node) {
 export async function listShares() {
   const db = await client();
   return pages(
-    () => db.from('vf_shares').select('id,node_id,owner_id,code,email,role,binned_at,created_at'),
+    () => db.from('vf_shares').select('id,node_id,owner_id,code,email,role,binned_at,created_at,granted_by,granted_by_email,granted_at'),
     [['created_at', { ascending: true }], ['id', { ascending: true }]],
   );
 }
@@ -191,7 +191,7 @@ export async function listShares() {
 export async function sharesFor(nodeId) {
   const db = await client();
   const { data, error } = await db.from('vf_shares')
-    .select('id,node_id,owner_id,code,email,role,created_at')
+    .select('id,node_id,owner_id,code,email,role,created_at,granted_by,granted_by_email,granted_at')
     .eq('node_id', nodeId);
   if (error) throw error;
   return data || [];

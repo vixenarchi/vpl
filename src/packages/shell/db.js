@@ -152,7 +152,7 @@ export function newCode() {
   return [...bytes].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 }
 
-const SHARE_COLS = 'id,project_id,owner_id,code,email,role,pending,binned_at,created_at';
+const SHARE_COLS = 'id,project_id,owner_id,code,email,role,pending,binned_at,created_at,granted_by,granted_by_email,granted_at';
 
 /**
  * `sharesKit({ table, readRpc, roleRpc, empty })` returns the app's share
