@@ -8,6 +8,21 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
+### Added
+
+- **CHAT-09 — one mail per recorded conversation.** A room maps to one VPL
+  requirements project through `chat_room_projects`; `/zapisnik on` refuses a
+  room with no project instead of creating one silently. When recording ends,
+  one `chat_minutes` row is written: every requirement-like sentence from the
+  span becomes a draft `vr_reqs` row with its quote, the human recipients are
+  snapshotted, and `not_captured` names the off period before the span. The
+  `chat-minutes-mail` worker sends exactly one mail per row and marks it sent.
+  Verified on `vpl-chat-test`: one sentence produced one draft
+  `CHAT-20261222-080303-01`; one mail reached `vpl-agent@terg.hr` and
+  `terg.tester@gmail.com`; a second worker run sent nothing.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added
