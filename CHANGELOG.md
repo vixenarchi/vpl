@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-22
+
+### Fixed
+
+- **CHAT-11 — an agent may write only where it can hear.** `chat_send` now
+  refuses an agent write to any channel other than `#team` or its own home
+  channel, with a named reason; a lost reply is no longer reported as a
+  successful write. Verified: eva-agent -> `#friend` returns 400
+  `an agent may write only to #team or its own channel (#host); a reply in #friend would be lost`.
+
 ## [0.16.2] - 2026-12-22
 
 ### Fixed
