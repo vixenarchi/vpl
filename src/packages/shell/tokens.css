@@ -790,3 +790,18 @@ button { min-height: 1.9rem; }
 button[aria-busy="true"], a[aria-busy="true"], input[aria-busy="true"] {
   opacity: 0.55; cursor: progress; pointer-events: none;
 }
+
+/* CHAT-10: the one context carried between apps is visible and disposable. */
+.dock-context {
+  font-size: 0.68rem; padding: 0.18rem 0.42rem; border-radius: 5px;
+  border: 1px solid var(--line); background: none; color: var(--ink-3); cursor: pointer;
+}
+.dock-context:hover { color: var(--ink); background: var(--paper-2); }
+.dock-context-panel {
+  position: absolute; left: 0.5rem; right: 0.5rem; bottom: calc(var(--dock-h) + 0.35rem);
+  z-index: 72; max-height: 14rem; overflow: auto; padding: 0.55rem 0.65rem;
+  background: var(--paper); border: 1px solid var(--line-strong); border-radius: 8px;
+  box-shadow: 0 -10px 24px rgb(0 0 0 / 12%);
+}
+.dock-context-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; line-height: 1.4; color: var(--ink-2); }
+.dock-context-forget { margin-top: 0.4rem; font-size: 0.72rem; padding: 0.18rem 0.45rem; }

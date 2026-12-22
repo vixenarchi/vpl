@@ -382,6 +382,43 @@ export async function forgetAccountAi() {
   await rest(AI_TABLE + '?user_id=eq.' + id, { method: 'DELETE' });
 }
 
+/* ── one context carried between apps (CHAT-10) ─────────────────────
+ * A person has at most one carried context per firm. It is their row, the
+ * RLS policy is the firm boundary, and the dock exposes it for reading and
+ * deletion. The value is text, never a model answer that was not accepted.
+ */
+const CONTEXT_TABLE = 'vpl_context';
+export function contextFirm() {
+  try { return localStorage.getItem('vpl.firm') || 'personal'; } catch { return 'personal'; }
+}
+export async function readContext() {
+  const firm = contextFirm();
+  const { data } = await rest(CONTEXT_TABLE + '?select=app,item,text,updated_at&firm_id=eq.' +
+    encodeURIComponent(firm) + '&limit=1');
+  const row = Array.isArray(data) ? data[0] : null;
+  return row ? { app: row.app || '', item: row.item || '', text: row.text || '', updated: row.updated_at } : null;
+}
+export async function saveContext({ app = '', item = '', text = '' } = {}) {
+  const token = await tokenNow();
+  const id = token && tokenUser(token);
+  if (!id) throw new Error('sign in first');
+  const firm = contextFirm();
+  const res = await rest(CONTEXT_TABLE + '?on_conflict=user_id,firm_id', {
+    method: 'POST',
+    headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: id, firm_id: firm, app, item,
+      text: String(text || '').slice(0, 4000), updated_at: new Date().toISOString() }),
+  });
+  if (res.status >= 300) throw new Error('context refused (' + res.status + ')');
+}
+export async function clearContext() {
+  const token = await tokenNow();
+  const id = token && tokenUser(token);
+  if (!id) return;
+  await rest(CONTEXT_TABLE + '?user_id=eq.' + id + '&firm_id=eq.' + encodeURIComponent(contextFirm()),
+    { method: 'DELETE' });
+}
+
 /* A new browser with no key takes the account's, quietly, once. Returns true
  * when it did — the app uses that to repaint whatever says "no key yet". */
 /* The account is the truth for the key, not "whatever this browser happened to

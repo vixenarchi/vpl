@@ -8,6 +8,24 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+### Added
+
+- **CHAT-10 — one context carried between apps.** `vpl_context` stores one
+  short carried context per person and firm, protected by RLS; the dock reads
+  it before an answer, adds only the current app and what is viewed, and shows
+  the carried text in a `context` panel with a `forget` action. A sentence saved
+  in vn is readable in vi for the same account; the same account under a
+  different `vpl.firm` sees nothing. The dock prompt treats carried text as
+  continuity, not as the current document.
+
+### Fixed
+
+- **CHAT-08 gap naming.** `chat_recording_read` now returns explicit `gap` rows
+  with `gap_start`/`gap_end` and a sentence such as `Recording was off from … to
+  …`; a reader no longer has to infer an off span from a missing message.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

@@ -21,7 +21,8 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
-import { readAi, aiEndpoint, refusal, needsKey, coldRetry, isLocalUrl, localCall, proxyFetch } from './ai.js';
+import { readAi, aiEndpoint, refusal, needsKey, coldRetry, isLocalUrl, localCall, proxyFetch,
+  readContext, saveContext, clearContext } from './ai.js';
 
 /* `proxy` in config.local.js is this deployment's shared door. With none, the
  * dock uses the app's own /api/chat and says so if that is missing too. */
@@ -205,10 +206,15 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
         <button class="dock-go" type="submit">ask</button>
       </form>
       <button type="button" class="dock-x" data-a="hide" title="put the transcript away" hidden>▾</button>
+      <button type="button" class="dock-context" data-a="context" title="what this suite carries between apps">context</button>
     </div>
     <div class="dock-log" hidden>
       <div class="dock-thread" aria-live="polite"></div>
       <p class="dock-msg"></p>
+    </div>
+    <div class="dock-context-panel" hidden>
+      <div class="dock-context-body"></div>
+      <button type="button" class="dock-context-forget" data-a="context-forget">forget</button>
     </div>
     <div class="app-switch" hidden role="dialog" aria-label="switch app">
       <input class="app-switch-input" type="search" placeholder="type to find an app…"
@@ -232,6 +238,9 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
   const msgEl = el.querySelector('.dock-msg');
   const hideBtn = el.querySelector('[data-a=hide]');
   const toggle = el.querySelector('[data-a=toggle]');
+  const contextBtn = el.querySelector('[data-a=context]');
+  const contextPanel = el.querySelector('.dock-context-panel');
+  const contextBody = el.querySelector('.dock-context-body');
   let busy = false;
   const history = [];
 
@@ -319,6 +328,21 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
     msgEl.textContent = text || '';
     msgEl.dataset.state = state;
   };
+
+  async function paintContext() {
+    let c = null;
+    try { c = await readContext(); } catch { /* signed out is not an error here */ }
+    contextPanel.hidden = false;
+    contextBody.textContent = c?.text
+      ? `carried from ${c.app || 'another app'}${c.item ? ' — ' + c.item : ''}\n\n${c.text}`
+      : 'nothing is carried between apps right now.';
+    contextPanel.querySelector('.dock-context-forget').hidden = !c;
+  }
+  contextBtn.addEventListener('click', paintContext);
+  contextPanel.querySelector('[data-a=context-forget]').addEventListener('click', async () => {
+    try { await clearContext(); await paintContext(); }
+    catch (e) { say('could not forget the context: ' + e.message, 'bad'); }
+  });
 
   function show(open) {
     log.hidden = !open;
@@ -410,6 +434,14 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
      * asked from, and the answer is meant to land there */
     const here = scene();
     const hasSelection = !!here.selection.trim();
+    /* Read the context before saving this view: otherwise app B would carry
+     * app B to itself and the handoff from app A would disappear. */
+    let carried = null;
+    try { carried = await readContext(); } catch { /* no context is normal */ }
+    if (here.text.trim()) {
+      try { await saveContext({ app, item: here.text.split('\n')[0].slice(0, 80), text: here.text }); }
+      catch { /* the prompt must still work when context storage is unavailable */ }
+    }
 
     busy = true;
     toggle.disabled = true;
@@ -420,10 +452,15 @@ export function mountDock({ app = 'this app', context, onUse, placeholder, openS
       'When they ask for a change — rewrite, shorten, fix the grammar, translate, continue, make it clearer — answer with ONLY the new text, ready to be put into their document. No preamble, no quotation marks around it, no code fences, no "here is".',
       'When they ask a question, answer in as few words as will do, in their own language.',
       'If what is on screen does not contain the answer, say what is missing instead of inventing it.',
+      'Context carried from another app is a note for continuity, not part of the current document; use it only when the question needs it and never present it as the current text.',
       'Plain text in answers that will be inserted: no headings, no bullet lists, no bold.',
     ].join(' ');
 
     const parts = [];
+    if (carried?.text && carried.app !== app) {
+      parts.push('Context carried from ' + (carried.app || 'another app') +
+        (carried.item ? ' (' + carried.item + ')' : '') + ':\n\n' + carried.text);
+    }
     if (here.text.trim()) parts.push('What is on screen:\n\n' + here.text);
     if (hasSelection) {
       parts.push('They selected exactly this, and "replace selection" will put your answer in its place:\n\n'
