@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-22
+
+### Fixed
+
+- **INGEST-01 source hash.** `extractFile` computes SHA-256 of the uploaded
+  bytes in the browser and the save RPC writes it into every VR detail and VI
+  reason, so each accepted row names the exact source file.
+
 ## [0.16.1] - 2026-12-22
 
 ### Fixed

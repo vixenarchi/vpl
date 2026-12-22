@@ -55,14 +55,21 @@ async function docxText(file) {
   return { text: result.value || '', kind: 'docx' };
 }
 
+async function sha256(buf) {
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export async function extractFile(file) {
   const name = file.name || 'attachment';
+  const raw = await file.arrayBuffer();
+  const hash = await sha256(raw);
   const type = (file.type || '').toLowerCase();
   const ext = name.toLowerCase().split('.').pop();
   let got;
   if (type.startsWith('image/')) {
     const url = await dataUrl(file);
-    return { name, type, kind: 'image', text: '', image: url, notCaptured: 'Image is sent only if the chosen model accepts image input.' };
+    return { name, type, kind: 'image', text: '', image: url, hash, notCaptured: 'Image is sent only if the chosen model accepts image input.' };
   }
   if (ext === 'pdf' || type === 'application/pdf') got = await pdfText(file);
   else if (['xlsx', 'xls'].includes(ext) || /spreadsheet/.test(type)) got = await xlsxText(file);
@@ -76,7 +83,7 @@ export async function extractFile(file) {
     notCaptured = 'The file was longer than the safe context; only the first ' + LIMIT + ' characters were sent.';
   }
   if (!text && got.kind !== 'image') throw new Error('no readable text found in ' + name);
-  return { name, type, kind: got.kind, text, image: got.image || '', notCaptured: [got.notCaptured, notCaptured].filter(Boolean).join(' ') };
+  return { name, type, kind: got.kind, text, image: got.image || '', hash, notCaptured: [got.notCaptured, notCaptured].filter(Boolean).join(' ') };
 }
 
 export const INGEST_ACCEPT = '.pdf,.xlsx,.xls,.csv,.txt,.md,.docx,.json,image/*';

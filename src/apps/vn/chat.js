@@ -152,7 +152,7 @@ async function ingestFile(file) {
     let data;
     try { data = JSON.parse(clean); } catch { throw new Error('the model did not return JSON; drop and try a smaller file'); }
     if (got.notCaptured) data.not_captured = [...(data.not_captured || []), got.notCaptured];
-    renderIngest(data, { name: got.name, status: (data.questions?.[0] || 'review the proposed rows') });
+    renderIngest(data, { name: got.name, hash: got.hash, status: (data.questions?.[0] || 'review the proposed rows') });
   } catch (err) {
     e.status.textContent = err.message || String(err);
     pendingIngest = null;
@@ -163,7 +163,7 @@ async function saveIngest() {
   const picked = [...document.querySelectorAll('#ingest-rows input[data-ingest-index]:checked')]
     .map((x) => pendingIngest.data.requirements[Number(x.dataset.ingestIndex)])
     .filter(Boolean)
-    .map((r) => ({ kind: $('#ingest-target').value === 'idea' ? 'idea' : 'requirement', statement: r.statement || r.title || '', quote: r.quote || '', location: r.location || '', source: pendingIngest.meta.name }));
+    .map((r) => ({ kind: $('#ingest-target').value === 'idea' ? 'idea' : 'requirement', statement: r.statement || r.title || '', quote: r.quote || '', location: r.location || '', source: pendingIngest.meta.name, hash: pendingIngest.meta.hash || '' }));
   if (!picked.length) return alert('select at least one row');
   try {
     const out = await rpc('chat_ingest_save', { p_channel: active, p_items: picked });
