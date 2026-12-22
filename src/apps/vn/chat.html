@@ -27,6 +27,17 @@
   #rec-toggle { align-self: flex-start; margin: 6px 16px 0; font-size: 11px; padding: 4px 9px; }
   #rec-toggle[aria-pressed='true'] { background: var(--danger); border-color: var(--danger); color: var(--paper); }
   #new-messages { align-self: center; margin: 0 16px 8px; border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  #ingest { margin: 8px 16px; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper-2); }
+  #ingest .ingest-head { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 6px; }
+  #ingest .ingest-name { font-weight: 650; }
+  #ingest .ingest-status { opacity: .65; }
+  #ingest-rows { display: grid; gap: 5px; max-height: 12rem; overflow: auto; }
+  #ingest-rows label { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; line-height: 1.35; }
+  #ingest-rows input { margin-top: 2px; }
+  #ingest-rows small { display: block; opacity: .6; }
+  #ingest .ingest-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #ingest-target { font: inherit; font-size: 11px; padding: 3px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--paper); color: var(--ink); }
+  #btn-ingest { flex: 0 0 auto; min-width: 42px; padding: 8px 10px; font-size: 18px; line-height: 1; }
   .order { display: flex; gap: 5px; align-items: center; font-size: 12px; opacity: .8; }
   .order select { font: inherit; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
   /* inverted reading: newest first, with the composer and the notice above the list */
@@ -127,8 +138,19 @@
     <button id="rec-toggle" type="button" aria-pressed="false" title="zapisnik: recording state is visible to the whole room">○ zapisnik off</button>
     <div id="msgs"></div>
     <button id="new-messages" type="button" hidden aria-live="polite"></button>
+    <section id="ingest" hidden aria-live="polite">
+      <div class="ingest-head"><span class="ingest-name"></span><span class="ingest-status"></span></div>
+      <div id="ingest-rows"></div>
+      <div class="ingest-actions">
+        <select id="ingest-target" title="where the approved rows go"><option value="requirement">requirements</option><option value="idea">ideas</option></select>
+        <button id="ingest-save" type="button" class="primary">save selected</button>
+        <button id="ingest-drop" type="button">drop</button>
+      </div>
+    </section>
     <form class="send" id="send">
+      <input id="ingest-file" type="file" hidden accept=".pdf,.xlsx,.xls,.csv,.txt,.md,.docx,.json,image/*">
       <textarea id="body" rows="2" placeholder="write a message…" autocomplete="off" required></textarea>
+      <button id="btn-ingest" type="button" title="attach a document for your model" aria-label="attach a document">📎</button>
       <button id="btn-mic" type="button" title="speak your message" aria-label="speak your message">🎤</button>
       <button class="primary" type="submit">send</button>
       <span id="mic-msg" class="muted" role="status" aria-live="polite"></span>

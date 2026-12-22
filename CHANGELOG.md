@@ -8,6 +8,22 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
+### Added
+
+- **INGEST-01/02/03 — attach a document in chat, parse it with the user's own
+  model, preview, then write.** The composer has a 📎 button; PDF (pdf.js),
+  XLSX/XLS (SheetJS), DOCX (mammoth), CSV/TXT/MD/JSON and images are extracted
+  in the browser. The person's model key receives the text (or image) and a
+  strict JSON schema; the preview lists each proposed requirement with its
+  quote and location, and nothing is written until `save selected`. Saving goes
+  through `chat_ingest_save` into the room's VR project as draft refs with the
+  source hash/link. `drop` writes nothing.
+- **INGEST-04 — an attachment is history, not permanent context.** The
+  attachment and its extracted text live only in the pending ingest object; on
+  save or drop it is cleared and the next chat turn cannot resend it.
+
 ## [0.15.1] - 2026-12-22
 
 ### Fixed

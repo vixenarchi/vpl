@@ -1,4 +1,5 @@
 import { client, session, signIn, signInWithGoogle, signOut } from '/vendor/db.js';
+import { extractFile } from './ingest.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8,6 +9,8 @@ let seen = new Set(), newCount = 0, forceBottom = true;
 const ORDER_KEY = 'vpl-chat-order';
 let order = localStorage.getItem(ORDER_KEY) || 'bottom';
 let recording = false;
+let pendingIngest = null;
+const PROXY = ((typeof window !== 'undefined' && window.__VPL_CONFIG__) || {}).proxy || '';
 
 function applyOrder() {
   const main = document.querySelector('main');
@@ -66,6 +69,106 @@ function setNewCount(n) {
 function paintRoom() {
   const r = $('#room');
   if (r) r.textContent = active ? '# ' + active : '';
+}
+function ingestEls() {
+  return {
+    panel: $('#ingest'), name: $('#ingest .ingest-name'), status: $('#ingest .ingest-status'),
+    rows: $('#ingest-rows'), save: $('#ingest-save'), drop: $('#ingest-drop'),
+  };
+}
+function clearIngest(message = '') {
+  pendingIngest = null;
+  const e = ingestEls();
+  e.panel.hidden = true;
+  e.rows.replaceChildren();
+  e.status.textContent = message;
+  e.name.textContent = '';
+}
+function renderIngest(data, meta) {
+  const e = ingestEls();
+  e.panel.hidden = false;
+  e.name.textContent = meta.name;
+  e.status.textContent = meta.status || '';
+  e.rows.replaceChildren();
+  const reqs = Array.isArray(data?.requirements) ? data.requirements : [];
+  if (!reqs.length) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'The model found no requirement-shaped sentences. You can drop the attachment.';
+    e.rows.append(p);
+  }
+  reqs.forEach((r, i) => {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = true; cb.dataset.ingestIndex = String(i);
+    const span = document.createElement('span');
+    span.textContent = r.statement || r.title || '';
+    const small = document.createElement('small');
+    small.textContent = [r.location, r.quote ? '“' + r.quote + '”' : ''].filter(Boolean).join(' — ');
+    span.append(small);
+    label.append(cb, span);
+    e.rows.append(label);
+  });
+  pendingIngest = { data, meta };
+}
+async function ingestFile(file) {
+  const e = ingestEls();
+  e.panel.hidden = false;
+  e.name.textContent = file.name;
+  e.status.textContent = 'reading…';
+  e.rows.replaceChildren();
+  try {
+    const got = await extractFile(file);
+    e.status.textContent = 'asking your model…';
+    const ai = await import('/vendor/ai.js');
+    const cfg = ai.readAi();
+    if (!cfg.key && ai.needsKey(cfg.url)) throw new Error('no model key — set it in the settings of any VPL app');
+    if (!cfg.url) throw new Error('no model endpoint configured');
+    const system = 'You extract concrete requirements from an unstructured document. Return ONLY a JSON object: '
+      + '{"requirements":[{"statement":"one testable sentence","quote":"the exact source words","location":"page/sheet/row/paragraph"}],'
+      + '"questions":["what the person must decide"],"not_captured":["anything you could not read"]}. '
+      + 'Do not invent requirements. Keep the source language. If the document is not a requirements document, return an empty requirements list and a useful question.';
+    const text = got.text || '';
+    const userContent = got.image
+      ? [{ type: 'text', text: 'File: ' + got.name + '\n\n' + (text || 'Read the attached image.') },
+         { type: 'image_url', image_url: { url: got.image } }]
+      : 'File: ' + got.name + '\n\n' + text;
+    const messages = [{ role: 'system', content: system }, { role: 'user', content: userContent }];
+    const body = JSON.stringify({ url: ai.aiEndpoint(cfg.url), key: cfg.key, model: cfg.model || 'gpt-4o-mini', messages, max_tokens: 4000, temperature: 0.1 });
+    const res = ai.isLocalUrl(cfg.url)
+      ? await ai.localCall(cfg.url, { key: cfg.key, model: cfg.model || 'gpt-4o-mini', messages, max_tokens: 4000, temperature: 0.1 })
+      : await ai.coldRetry(async () => {
+          const r = await ai.proxyFetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+          if ((r.status === 404 || r.status === 405) && PROXY) return ai.proxyFetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+          return r;
+        });
+    const raw = await res.text();
+    if (!res.ok) throw new Error('model refused (' + res.status + '): ' + raw.slice(0, 180));
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch { /* not json */ }
+    const answer = String(parsed?.choices?.[0]?.message?.content ?? parsed?.content ?? '').trim();
+    if (!answer) throw new Error('the model answered with nothing');
+    const clean = answer.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+    let data;
+    try { data = JSON.parse(clean); } catch { throw new Error('the model did not return JSON; drop and try a smaller file'); }
+    if (got.notCaptured) data.not_captured = [...(data.not_captured || []), got.notCaptured];
+    renderIngest(data, { name: got.name, status: (data.questions?.[0] || 'review the proposed rows') });
+  } catch (err) {
+    e.status.textContent = err.message || String(err);
+    pendingIngest = null;
+  }
+}
+async function saveIngest() {
+  if (!pendingIngest?.data) return;
+  const picked = [...document.querySelectorAll('#ingest-rows input[data-ingest-index]:checked')]
+    .map((x) => pendingIngest.data.requirements[Number(x.dataset.ingestIndex)])
+    .filter(Boolean)
+    .map((r) => ({ kind: $('#ingest-target').value === 'idea' ? 'idea' : 'requirement', statement: r.statement || r.title || '', quote: r.quote || '', location: r.location || '', source: pendingIngest.meta.name }));
+  if (!picked.length) return alert('select at least one row');
+  try {
+    const out = await rpc('chat_ingest_save', { p_channel: active, p_items: picked });
+    clearIngest('saved ' + out.rows.length + ' row(s); attachment removed from context');
+  } catch (err) { alert(err.message); }
 }
 function paintRecording(rec) {
   recording = !!rec?.enabled;
@@ -204,6 +307,13 @@ async function toggleRecording(on) {
   } catch (err) { alert(err.message); }
 }
 $('#rec-toggle').addEventListener('click', () => toggleRecording(!recording));
+$('#btn-ingest').addEventListener('click', () => $('#ingest-file').click());
+$('#ingest-file').addEventListener('change', async (e) => {
+  const f = e.target.files?.[0]; e.target.value = '';
+  if (f) await ingestFile(f);
+});
+$('#ingest-save').addEventListener('click', saveIngest);
+$('#ingest-drop').addEventListener('click', () => clearIngest('attachment dropped; nothing was written'));
 $('#order').addEventListener('change', async (e) => {
   order = e.target.value === 'top' || e.target.value === 'live' ? e.target.value : 'bottom';
   localStorage.setItem(ORDER_KEY, order);
