@@ -7,6 +7,7 @@ let timer = null, loading = false, again = false, painted = '';
 let seen = new Set(), newCount = 0, forceBottom = true;
 const ORDER_KEY = 'vpl-chat-order';
 let order = localStorage.getItem(ORDER_KEY) || 'bottom';
+let recording = false;
 
 function applyOrder() {
   const main = document.querySelector('main');
@@ -66,6 +67,17 @@ function paintRoom() {
   const r = $('#room');
   if (r) r.textContent = active ? '# ' + active : '';
 }
+function paintRecording(rec) {
+  recording = !!rec?.enabled;
+  const b = $('#rec-toggle');
+  if (!b) return;
+  b.setAttribute('aria-pressed', recording ? 'true' : 'false');
+  b.textContent = recording ? '● zapisnik ON' : '○ zapisnik off';
+  b.title = recording
+    ? 'zapisnik is recording this room; the state is visible to everyone'
+    : 'zapisnik is off; nothing said now enters the minutes';
+  b.disabled = memberRole(me?.email) === 'agent';
+}
 function paintMembers() {
   $('#members').innerHTML = members.map((m) => `
     <div class="member">
@@ -85,8 +97,9 @@ async function load() {
   if (loading) { again = true; return; }
   loading = true;
   try {
-    const [ch, tm, un] = await Promise.all([
+    const [ch, tm, un, rec] = await Promise.all([
       rows('chat_channels'), rows('team_members'), rpc('chat_unread', { p_member: me.email }),
+      rpc('chat_recording_state', { p_channel: active }).catch(() => ({ enabled: false })),
     ]);
     channels = ch.sort((a, b) => a.id.localeCompare(b.id));
     members = tm.sort((a, b) => (a.member === me.email ? -1 : b.member === me.email ? 1 : a.member.localeCompare(b.member)));
@@ -94,6 +107,7 @@ async function load() {
     paintChannels(un);
     paintMembers();
     paintRoom();
+    paintRecording(rec);
     const { data: msgs, error } = await db.from('chat_envelope')
       .select('*').eq('channel', active).order('at', { ascending: true }).limit(200);
     if (error) throw error;
@@ -182,6 +196,14 @@ $('#body').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#send').requestSubmit(); }
 });
 
+async function toggleRecording(on) {
+  try {
+    const rec = await rpc('chat_recording_toggle', { p_channel: active, p_on: !!on });
+    paintRecording(rec);
+    await load();
+  } catch (err) { alert(err.message); }
+}
+$('#rec-toggle').addEventListener('click', () => toggleRecording(!recording));
 $('#order').addEventListener('change', async (e) => {
   order = e.target.value === 'top' || e.target.value === 'live' ? e.target.value : 'bottom';
   localStorage.setItem(ORDER_KEY, order);
@@ -205,6 +227,13 @@ $('#send').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = $('#body').value.trim();
   if (!body || !me) return;
+  const cmd = /^\/zapisnik(?:\s+(on|off))?$/i.exec(body);
+  if (cmd) {
+    if (!cmd[1]) return alert('use /zapisnik on or /zapisnik off');
+    await toggleRecording(cmd[1].toLowerCase() === 'on');
+    $('#body').value = '';
+    return;
+  }
   $('#body').disabled = true;
   try {
     await rpc('chat_send', { p_channel: active, p_from: me.email, p_body: body });

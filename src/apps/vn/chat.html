@@ -24,6 +24,8 @@
   main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   #msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
   #room { padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 650; letter-spacing: .04em; }
+  #rec-toggle { align-self: flex-start; margin: 6px 16px 0; font-size: 11px; padding: 4px 9px; }
+  #rec-toggle[aria-pressed='true'] { background: var(--danger); border-color: var(--danger); color: var(--paper); }
   #new-messages { align-self: center; margin: 0 16px 8px; border-color: var(--ink); background: var(--ink); color: var(--paper); }
   .order { display: flex; gap: 5px; align-items: center; font-size: 12px; opacity: .8; }
   .order select { font: inherit; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
@@ -122,6 +124,7 @@
   </aside>
   <main>
     <div id="room" class="room" aria-live="polite"></div>
+    <button id="rec-toggle" type="button" aria-pressed="false" title="zapisnik: recording state is visible to the whole room">○ zapisnik off</button>
     <div id="msgs"></div>
     <button id="new-messages" type="button" hidden aria-live="polite"></button>
     <form class="send" id="send">

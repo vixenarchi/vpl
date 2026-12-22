@@ -8,6 +8,20 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
+### Added
+
+- **CHAT-08 — a recording switch for the room.** `/zapisnik on|off`, plus a
+  visible `● zapisnik` control, changes a server-side state read by every
+  member on the next poll. A recording span is opened and closed in
+  `chat_recording_spans`; messages outside a span are absent from
+  `chat_recording_read`, so an off period cannot leak into the minutes.
+  An agent may ask for the minutes to start, but the RPC refuses an agent
+  actor with `an agent may ask, but may not start the minutes`. Verified with
+  a two-step probe: on, one message, off, one message; only the in-span
+  message appeared in the read; the agent-on call returned 400.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added
