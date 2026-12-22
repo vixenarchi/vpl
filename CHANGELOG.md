@@ -8,6 +8,14 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-22
+
+### Fixed
+
+- **CHAT-10 empty save.** `saveContext` now ignores an empty or whitespace-only
+  body instead of inserting a context row with no words; a panel that can POST
+  an empty form no longer grows a silent row.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

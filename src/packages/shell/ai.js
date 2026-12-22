@@ -399,6 +399,8 @@ export async function readContext() {
   return row ? { app: row.app || '', item: row.item || '', text: row.text || '', updated: row.updated_at } : null;
 }
 export async function saveContext({ app = '', item = '', text = '' } = {}) {
+  const body = String(text || '').trim();
+  if (!body) return false; // an empty save must not create a row that says nothing
   const token = await tokenNow();
   const id = token && tokenUser(token);
   if (!id) throw new Error('sign in first');
