@@ -37,7 +37,7 @@ async function pdfText(file) {
 }
 
 async function xlsxText(file) {
-  await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
   if (!window.XLSX) throw new Error('spreadsheet parser did not load');
   const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
   const out = [];

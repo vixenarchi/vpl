@@ -8,6 +8,15 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-22
+
+### Fixed
+
+- **INGEST-01 XLSX parser.** The SheetJS build is now loaded from jsDelivr
+  (`xlsx@0.18.5`), not the CDN that answered but failed inside the chat page.
+  Verified with a real XLSX: the file reaches the preview and stops at the
+  expected `no model key` gate instead of a parser error.
+
 ## [0.16.0] - 2026-12-22
 
 ### Added
