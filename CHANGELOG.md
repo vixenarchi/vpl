@@ -8,6 +8,31 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
+### Added
+
+- **CHAT-04 — the message shows a person, not a mailbox.** The chat meta line
+  uses the team member's display name and role and keeps the address in the
+  hover title; the room name is named once at the top. Verified with the
+  `vpl-link` room: `Host · agent`, `Vladimir · owner`, `Lab · agent`.
+- **CHAT-05 — a new message leaves a marker.** The message panel is now a real
+  scroll container; a reader more than 80 px from the bottom gets a visible
+  `new messages — jump to latest` button with a count, and one click returns to
+  the newest message. Opening a channel starts at the newest message and your
+  own message always lands at the bottom. Verified with a remote message while
+  scrolled up: badge `1 new message`, click returned to bottom.
+- **CHAT-06 — newest first, if the reader asks.** A per-person `view` selector
+  persists `newest bottom` (default), `newest top`, and `follow live`. In
+  `newest top` the list is reversed and the composer and notice move with it;
+  the setting survives a reload.
+
+### Fixed
+
+- The chat layout no longer grows the whole page with the message history; the
+  message panel scrolls itself, so the bottom threshold and the marker describe
+  the same surface.
+
 ## [0.11.3] - 2026-12-21
 
 ### Fixed

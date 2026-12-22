@@ -4,6 +4,16 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let db, me, channels = [], members = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
 let timer = null, loading = false, again = false, painted = '';
+let seen = new Set(), newCount = 0, forceBottom = true;
+const ORDER_KEY = 'vpl-chat-order';
+let order = localStorage.getItem(ORDER_KEY) || 'bottom';
+
+function applyOrder() {
+  const main = document.querySelector('main');
+  if (main) main.classList.toggle('top', order === 'top');
+  const sel = $('#order');
+  if (sel) sel.value = order;
+}
 
 async function rpc(fn, args) {
   const { data, error } = await db.rpc(fn, args);
@@ -27,9 +37,34 @@ function paintChannels(unread) {
     row.onclick = async () => {
       active = row.dataset.ch;
       localStorage.setItem('vpl-chat-channel', active);
+      seen = new Set();
+      painted = '';
+      forceBottom = true;
+      setNewCount(0);
       await load();
     };
   }
+}
+
+function memberOf(email) {
+  return members.find((m) => m.member === email) || null;
+}
+function memberName(email) {
+  return memberOf(email)?.name || String(email || '').split('@')[0] || 'unknown';
+}
+function memberRole(email) {
+  return memberOf(email)?.role || '';
+}
+function setNewCount(n) {
+  newCount = n;
+  const b = $('#new-messages');
+  if (!b) return;
+  b.hidden = !n;
+  b.textContent = n ? `${n} new message${n === 1 ? '' : 's'} — ${order === 'top' ? 'jump to newest' : 'jump to latest'}` : '';
+}
+function paintRoom() {
+  const r = $('#room');
+  if (r) r.textContent = active ? '# ' + active : '';
 }
 function paintMembers() {
   $('#members').innerHTML = members.map((m) => `
@@ -58,6 +93,7 @@ async function load() {
     if (!channels.some((c) => c.id === active)) active = channels[0]?.id || 'team';
     paintChannels(un);
     paintMembers();
+    paintRoom();
     const { data: msgs, error } = await db.from('chat_envelope')
       .select('*').eq('channel', active).order('at', { ascending: true }).limit(200);
     if (error) throw error;
@@ -67,18 +103,37 @@ async function load() {
      * words: replacing innerHTML collapses the selection, so a drag that began
      * on a word ended at the top of the message. Touch the DOM only when the
      * envelope set changed, and leave it alone while a selection is live. */
-    const key = active + '|' + (msgs || []).map((m) => m.id + ':' + m.at).join('|');
+    const key = active + '|' + order + '|' + (msgs || []).map((m) => m.id + ':' + m.at).join('|');
     const sel = window.getSelection();
     const selecting = sel && !sel.isCollapsed && sel.rangeCount &&
       box.contains(sel.getRangeAt(0).commonAncestorContainer);
     if (key !== painted && !selecting) {
-      const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-      box.innerHTML = (msgs || []).map((m) => `
+      const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+      const nearTop = box.scrollTop < 80;
+      const fresh = (msgs || []).filter((m) => !seen.has(m.id));
+      const mine = fresh.some((m) => m.from === me.email);
+      const view = order === 'top' ? [...(msgs || [])].reverse() : (msgs || []);
+      box.innerHTML = view.map((m) => {
+        const name = memberName(m.from);
+        const role = memberRole(m.from);
+        return `
         <div class="m ${m.from === me.email ? 'me' : ''}" data-id="${esc(m.id)}" data-message-id="${esc(m.id)}">
-          <div class="meta">${esc(m.from)} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`).join('')
-        || '<p class="muted">no messages yet.</p>';
-      if (near || !box.dataset.init) box.scrollTop = box.scrollHeight;
+          <div class="meta"><span class="who" title="${esc(m.from)}${role ? ' — ' + esc(role) : ''}">${esc(name)}</span>${role ? ` <span class="role">${esc(role)}</span>` : ''} · ${esc(new Date(m.at).toLocaleString())}</div>${esc(m.body)}</div>`;
+      }).join('') || '<p class="muted">no messages yet.</p>';
+      for (const m of msgs || []) seen.add(m.id);
+      const anchored = order === 'top' ? nearTop : nearBottom;
+      const follow = forceBottom || !box.dataset.init || mine || order === 'live';
+      if (order === 'top') {
+        if (anchored || follow) { box.scrollTop = 0; setNewCount(0); }
+        else if (fresh.length) setNewCount(newCount + fresh.length);
+      } else if (anchored || follow) {
+        box.scrollTop = box.scrollHeight;
+        setNewCount(0);
+      } else if (fresh.length) {
+        setNewCount(newCount + fresh.length);
+      }
       box.dataset.init = '1';
+      forceBottom = false;
       painted = key;
     }
     await rpc('chat_mark_read', { p_channel: active, p_member: me.email }).catch(() => {});
@@ -96,6 +151,8 @@ async function enter() {
   db = await client();
   $('#gate').hidden = true; $('#app').hidden = false; $('#btn-out').hidden = false;
   $('#who').textContent = me.email || me.id;
+  applyOrder();
+  forceBottom = true;
   await load();
   clearInterval(timer);
   timer = setInterval(() => { if (!document.hidden) load(); }, 3000);
@@ -125,6 +182,25 @@ $('#body').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#send').requestSubmit(); }
 });
 
+$('#order').addEventListener('change', async (e) => {
+  order = e.target.value === 'top' || e.target.value === 'live' ? e.target.value : 'bottom';
+  localStorage.setItem(ORDER_KEY, order);
+  applyOrder();
+  painted = '';
+  forceBottom = true;
+  setNewCount(0);
+  await load();
+});
+$('#new-messages').addEventListener('click', () => {
+  const box = $('#msgs');
+  forceBottom = true;
+  box.scrollTop = order === 'top' ? 0 : box.scrollHeight;
+  setNewCount(0);
+});
+$('#msgs').addEventListener('scroll', () => {
+  const box = $('#msgs');
+  if (order === 'top' ? box.scrollTop < 80 : box.scrollHeight - box.scrollTop - box.clientHeight < 80) setNewCount(0);
+});
 $('#send').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = $('#body').value.trim();
@@ -133,6 +209,7 @@ $('#send').addEventListener('submit', async (e) => {
   try {
     await rpc('chat_send', { p_channel: active, p_from: me.email, p_body: body });
     $('#body').value = '';
+    forceBottom = true;
     await load();
   } catch (err) { alert(err.message); }
   finally { $('#body').disabled = false; $('#body').focus(); }
