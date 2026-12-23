@@ -16,7 +16,7 @@
 import { fromFiles, toFiles } from './_tree.js';
 import { refusal } from './_door.js';
 
-const SUPABASE = 'https://ebhrjstllsazywbxnbqt.supabase.co';
+const SUPABASE = 'https://xwfeuygejwtciffywnvh.supabase.co';
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {

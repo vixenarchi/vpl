@@ -19,7 +19,7 @@ import { corsFor } from './_origins.js';
 import { refusal } from './_door.js';
 import { json, sse, optionsResponse } from './_reply.js';
 
-const SUPABASE = 'https://ebhrjstllsazywbxnbqt.supabase.co';
+const SUPABASE = 'https://xwfeuygejwtciffywnvh.supabase.co';
 
 /* Same list as chat.js, minus nothing: a key holder may call these hosts. */
 const ALLOWED = [

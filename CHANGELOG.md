@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-23
+
+### Fixed
+
+- **API functions follow the migrated Supabase project.** `src/apps/api/functions/{chat,vp,bundle}.js`
+  now point at the new project (`xwfeuygejwtciffywnvh`); the nine browser apps were switched in
+  their local `config.local.js` and redeployed. Public DB rows, auth users and 3,537 storage objects
+  were copied to the new project; the old `vixen` project remains untouched as rollback.
+  The VN bundle exporter now pages through every note, so a migrated account with more than 1,000 notes keeps children in exported zips.
+
 ## [0.17.1] - 2026-12-23
 
 ### Fixed

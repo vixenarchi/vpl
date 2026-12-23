@@ -206,12 +206,21 @@ export async function importBundle(intoId, notes) {
  * it. Binned notes are not exported: a bin is not part of the document. */
 export async function exportBundle(rootId = null) {
   const db = await client();
-  const { data, error } = await db
-    .from('vn_notes')
-    .select('id,title,body,parent_id,position')
-    .is('deleted_at', null)
-    .order('position', { ascending: true });
-  if (error) throw error;
+  /* A fresh migrated account can hold more notes than PostgREST's default page;
+   * the export must walk all pages or a child behind the first 1,000 is lost. */
+  const data = [];
+  for (let from = 0; ; from += 1000) {
+    const { data: page, error } = await db
+      .from('vn_notes')
+      .select('id,title,body,parent_id,position')
+      .is('deleted_at', null)
+      .order('position', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + 999);
+    if (error) throw error;
+    data.push(...(page || []));
+    if (!page || page.length < 1000) break;
+  }
 
   const children = new Map();
   for (const n of data) {
