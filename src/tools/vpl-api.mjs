@@ -238,7 +238,8 @@ async function main(argv) {
         if (local === 'swarmlab') return 'lab';
         return local.replace(/[^a-z0-9_-]/g, '') || 'team';
       })();
-      const allowedChannels = [...new Set(['team', ownChannel])];
+      const memberRows = await call('/rest/v1/chat_members?select=channel&member=eq.' + encodeURIComponent(me), { token: t });
+      const allowedChannels = [...new Set(['team', ownChannel, ...(memberRows || []).map((r) => r.channel)])];
       const inAllowed = (c) => allowedChannels.includes(c);
       const channelFilter = () => 'or=(' + allowedChannels.map((c) => 'channel.eq.' + encodeURIComponent(c)).join(',') + ')';
       if (sub === 'send') {

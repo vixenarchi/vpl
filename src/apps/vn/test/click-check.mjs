@@ -68,7 +68,7 @@ try {
   await page.fill('#pass', PASS);
   await page.click('#btn-login');
   await page.waitForSelector('#app:not([hidden])', { timeout: 25000 });
-  await page.waitForTimeout(2500);
+  await page.waitForSelector('#list-items button[data-id]', { timeout: 25000 }).catch(() => {});
 
   const hasRows = await page.locator('#list-items button[data-id]').count();
   if (!hasRows) {

@@ -8,6 +8,37 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-23
+
+### Added
+
+- **VEC-01 — chat vector search, scoped by the same channel boundary as chat.**
+  `chat_embeddings` (pgvector 0.8.2, 384-dim `granite-embedding` from local
+  Ollama), `chat_search_text` and `chat_text_search` RPCs, and a backfill path
+  in `shared/ops/chat-vector.mjs`. Embeddings are readable only in channels the
+  actor may read: the table policy uses `chat_can_read(channel)`, direct writes
+  are revoked (writes stay through `chat_embedding_upsert`), and `chat_search`
+  also applies the scope. Backfilled 2,193 messages; eva-agent sees only
+  `team`/`host` directly and `team` via RPC, lab sees only `lab`/`team`.
+- **VEC-01 — `searchChat` shell wrapper.** `src/packages/shell/find.js`
+  exports one read-only `searchChat(query, channel?, limit?)` returning
+  `{ channel, at, from, body, score }`; no model is downloaded in the browser
+  (uses the database text fallback until a server-side embed endpoint exists).
+- **CHAT-12 — membership is the agent boundary.** Agent reads and writes are
+  allowed where the agent is a `chat_member` (plus `#team` and its own
+  channel); `#friend` has no agent members. `vpl-api.mjs` allowed-channels and
+  `chat_send` follow the same rule.
+
+### Fixed
+
+- **VEC-01 RLS leak closed.** `chat_embeddings` had `using (true)`; direct
+  reads now return only readable channels and direct insert/update/delete is
+  revoked. `chat_search` gained the `chat_can_read(m.channel)` filter.
+- **VF-DL-01 — one documented private file-delivery path.** `src/docs/vf.md`
+  documents `GET /storage/v1/object/authenticated/vf-files/<node_id>/<file>`
+  with apikey + Bearer JWT; the bucket segment is required (without it the
+  answer is a false `Bucket not found`).
+
 ## [0.16.3] - 2026-12-22
 
 ### Fixed

@@ -290,5 +290,25 @@ const poll = setInterval(() => {
   if (addButton() || ++tries > 120) clearInterval(poll);
 }, 250);
 
-export { open as openFind, close as closeFind, toggle as toggleFind };
-window.__vplFind = { open, close, toggle };
+
+
+/* ── chat search wrapper (VEC-01) ────────────────────────────────────
+ * One read-only entry point for the dock: no embedding model is downloaded in
+ * the browser. Until a server-side embed endpoint exists this uses the
+ * database's text fallback; its rows are already scoped by chat_can_read.
+ * Returns [{ channel, at, from, body, score }]. */
+async function searchChat(query, channel = null, limit = 10) {
+  const q = String(query ?? '').trim();
+  if (!q) return [];
+  const db = await client();
+  const { data, error } = await db.rpc('chat_text_search', {
+    p_query: q, p_channel: channel, p_limit: limit,
+  });
+  if (error) throw error;
+  return (data || []).map((r) => ({
+    channel: r.channel, at: r.at, from: r.from_member, body: r.body, score: r.score,
+  }));
+}
+
+export { open as openFind, close as closeFind, toggle as toggleFind, searchChat };
+window.__vplFind = { open, close, toggle, searchChat };

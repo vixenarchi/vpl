@@ -210,3 +210,26 @@ The second must be `security definer`: asked as the caller it would run a
 subquery over `vf_nodes`, which an anonymous visitor may not select from, and
 it would answer "no" — a download failing with `Object not found`, which looks
 like a missing file rather than a missing permission.
+
+## One documented file-delivery path for agents
+
+A private `vf-files` object is delivered **only** by the authenticated storage
+endpoint, with the bucket name in the URL and the person's Supabase JWT:
+
+```bash
+GET {SUPABASE_URL}/storage/v1/object/authenticated/vf-files/{node_id}/{file_name}
+apikey: {anon}
+Authorization: Bearer {access_token}
+```
+
+Tested 2026-12-22 with `lab@vpl.local`:
+
+- `0.40.0` handoff -> `200`, `2,574,947` bytes
+- `0.39.2` handoff -> `200`, `2,566,013` bytes
+
+`/object/public/vf-files/...` is not the path for a private bucket and answers
+`Bucket not found`; `/object/sign/...` is for the browser's short-lived signed
+URLs. A path without the `vf-files` bucket segment is the same false
+`Bucket not found`. The storage RLS policy was not changed: `vf_files_read`
+still asks `vf_can_read(vf_path_node(name))`, and the share rows for
+`lab@vpl.local` and `swarmlab@vpl.local` are live.
