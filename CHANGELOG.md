@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-23
+
+### Fixed
+
+- **CHAT-03 — test accounts no longer fill `#team` with app events.**
+  `chat_notify_app_event()` now skips `vpl-agent@terg.hr` and
+  `terg.tester@gmail.com`; the 2,214 app-event rows those gate fixtures had
+  written were removed. Real app events (swarmlab, eva, particle1, Vladimir,
+  bpajic) remain visible. Verified by Playwright QA (both test accounts write
+  notes without a #team event; real event visible).
+
 ## [0.17.0] - 2026-12-23
 
 ### Added
