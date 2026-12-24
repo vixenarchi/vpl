@@ -37,7 +37,8 @@ const el = Object.fromEntries([
   'gate', 'gate-form', 'gate-msg', 'gate-theme', 'email', 'pass',
   'btn-login', 'btn-register', 'btn-google',
   'app', 'btn-projects', 'btn-new', 'who', 'btn-ai', 'btn-out',
-  'list', 'q', 'btn-bin', 'bin-count', 'trash-banner', 'trash-banner-note',
+  'list', 'q', 'btn-bin', 'bin-count', 'trash-banner', 'trash-banner-note', 'btn-refresh',
+  'shared-banner', 'shared-note', 'shared-items',
   'btn-bin-empty', 'list-items', 'list-empty',
   'main', 'view-none', 'view-dir',
   'dir-path', 'dir-count', 'btn-upload', 'file-input', 'btn-subdir',
@@ -189,6 +190,7 @@ async function enterApp() {
   if (seqAtBoot !== _loadSeq) return;
 
   paintList();
+  paintShared();
   /* Boot opens a folder only when nobody has opened one while this was in
    * flight: `openNode` may already have been called by the hash route, and
    * painting the first folder over it is how the app ends up showing one
@@ -440,6 +442,7 @@ async function leaveNode(n) {
     await db.binShare(n.id, true);
     await loadNodes();
     paintList();
+    paintShared();
     if (S.current && !S.nodes.some((x) => x.id === S.current.id)) {
       el.view.hidden = true;
       location.hash = '';
@@ -775,6 +778,63 @@ async function refreshCurrent() {
   el['dir-path'].textContent = pathOf(S, fresh.id);
 }
 window.addEventListener('focus', () => { refreshCurrent().catch(() => {}); });
+
+
+function paintShared() {
+  const me = S.me?.id || null;
+  const shared = S.nodes.filter((n) => n.user_id && me && n.user_id !== me);
+  const seen = new Set();
+  const rows = [];
+  for (const n of shared) {
+    if (seen.has(n.id)) continue;
+    seen.add(n.id);
+    const grant = S.shares.find((s) => s.node_id === n.id && s.email
+      && s.email.toLowerCase() === (S.me?.email || '').toLowerCase()) || null;
+    rows.push({ n, grant });
+  }
+  el['shared-banner'].hidden = rows.length === 0;
+  el['shared-items'].hidden = rows.length === 0;
+  el['shared-note'].textContent = rows.length ? `${rows.length} shared item${rows.length === 1 ? '' : 's'}` : 'nothing shared yet';
+  el['shared-items'].innerHTML = '';
+  for (const { n, grant } of rows) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.className = 'shared-item';
+    b.type = 'button';
+    b.dataset.id = n.id;
+    const t = document.createElement('span');
+    t.className = 'shared-title';
+    t.textContent = n.title?.trim() || n.file_name?.trim() || (n.kind === 'dir' ? 'untitled folder' : 'untitled file');
+    b.append(t);
+    const o = document.createElement('span');
+    o.className = 'shared-owner';
+    o.textContent = grant?.granted_by_email || grant?.email || 'someone';
+    b.append(o);
+    b.addEventListener('click', () => openNode(n.id));
+    li.append(b);
+    el['shared-items'].append(li);
+  }
+}
+async function refreshTree(force = false) {
+  if (force) {
+    el['btn-refresh'].disabled = true;
+    el['btn-refresh'].classList.add('spinning');
+    el['btn-refresh'].setAttribute('aria-busy', 'true');
+  }
+  try {
+    await loadNodes();
+    paintList();
+    paintShared();
+  } catch (err) {
+    if (force) toast(err.message || 'could not refresh');
+  } finally {
+    if (force) {
+      el['btn-refresh'].disabled = false;
+      el['btn-refresh'].classList.remove('spinning');
+      el['btn-refresh'].removeAttribute('aria-busy');
+    }
+  }
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCurrent().catch(() => {}); });
 
 /* ── uploading ────────────────────────────────────────────────────── */
@@ -784,6 +844,8 @@ document.getElementById('empty-upload')?.addEventListener('click', () => el['btn
 document.getElementById('empty-folder')?.addEventListener('click', () => newFolder(S.current?.id ?? null));
 el['btn-subdir'].addEventListener('click', () => newFolder(S.current?.id || null));
 el['btn-new'].addEventListener('click', () => newFolder(S.current?.id ?? null));
+
+el['btn-refresh'].addEventListener('click', () => { void refreshTree(true); });
 
 el['file-input'].addEventListener('change', async (e) => {
   const files = [...e.target.files];
@@ -985,6 +1047,7 @@ el['purge-go'].addEventListener('click', async () => {
     }
     await loadNodes();
     paintList();
+    paintShared();
     if (S.current) paintDirView();
   } catch (err) {
     toast(plainAuthError(err));

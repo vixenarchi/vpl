@@ -1263,5 +1263,17 @@ let aiAccount = null;
 /* The document on the desk is the context; the desk's own body field is where
  * an answer goes, through the same autosave as typing. */
 
+$('#btn-refresh').onclick = async () => {
+  const btn = $('#btn-refresh');
+  if (btn.dataset.busy === '1') return;
+  btn.dataset.busy = '1';
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  try { await loadProjects(); }
+  finally {
+    btn.dataset.busy = '';
+    btn.disabled = false; btn.removeAttribute('aria-busy');
+  }
+};
+
 /* the page is wired and started once every function above exists */
 start();

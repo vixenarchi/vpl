@@ -35,6 +35,12 @@
       <span class="brand-word">files</span>
     </a>
     <button id="btn-new" class="icon" type="button" title="new folder (Alt+N)" aria-label="new folder (Alt+N)">＋</button>
+    <button id="btn-refresh" class="icon" type="button" title="refresh the folders (force)" aria-label="refresh the folders">
+      <svg class="refresh-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.35 6.05" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
     <span class="grow"></span>
     <span id="who" class="who"></span>
     <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
@@ -53,6 +59,11 @@
                 title="the recycle bin of files"><span class="bin-mark" aria-hidden="true">🗑️</span><span class="bin-word">files</span><span id="bin-count"></span></button>
       </div>
 
+      <div id="shared-banner" class="shared-banner" hidden>
+        <span class="shared-banner-title">shared with me</span>
+        <span id="shared-note" class="shared-banner-note">nothing shared yet</span>
+      </div>
+      <ul id="shared-items" class="shared-items" hidden></ul>
       <div id="trash-banner" class="trash-banner" hidden>
         <span class="trash-banner-title">recycle bin</span>
         <span id="trash-banner-note" class="trash-banner-note">nothing in it</span>

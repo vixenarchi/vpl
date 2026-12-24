@@ -50,6 +50,12 @@ export function renderDesk(options = {}) {
       <span class="brand-word">${attr(word)}</span>
     </a>
     <button id="btn-new" class="icon" type="button" title="a new ${attr(thing)}" aria-label="a new ${attr(thing)}">＋</button>
+    <button id="btn-refresh" class="icon" type="button" title="refresh ${attr(rail)} (force)" aria-label="refresh ${attr(rail)}">
+      <svg class="refresh-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2.35 6.05" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
     <span class="grow"></span>
     <span id="who" class="who"></span>
     <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
@@ -387,6 +393,19 @@ export function deskScreen({
         if (first) { first.disabled = false; first.removeAttribute('aria-busy'); first.textContent = firstText; }
       }
     };
+
+    $('#btn-refresh').onclick = async () => {
+      const btn = $('#btn-refresh');
+      if (btn.dataset.busy === '1') return;
+      btn.dataset.busy = '1';
+      btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+      try { await hooks.loadProjects(); }
+      finally {
+        btn.dataset.busy = '';
+        btn.disabled = false; btn.removeAttribute('aria-busy');
+      }
+    };
+
 
     $('#btn-first').onclick = () => $('#btn-new').click();
 

@@ -190,6 +190,7 @@ function wireChrome() {
   $('#btn-ai').onclick = openAiDialog;
   $('#btn-projects').onclick = () => $('#projects').classList.toggle('open');
   $('#btn-new').onclick = newProject;
+  $('#btn-refresh').onclick = () => { void refreshProjects(true); };
   $('#btn-first').onclick = newProject;
   $('#proj-empty-new').onclick = newProject;
 
@@ -365,6 +366,27 @@ async function purgeProject(p) {
   if (!confirm(`delete “${p.title}” and everything in it, for good?`)) return;
   await db.deleteProject(p.id);
   await loadProjects();
+}
+
+
+async function refreshProjects(force = false) {
+  const btn = document.getElementById('btn-refresh');
+  if (force) {
+    btn.disabled = true;
+    btn.classList.add('spinning');
+    btn.setAttribute('aria-busy', 'true');
+  }
+  try {
+    await loadProjects();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    if (force) {
+      btn.disabled = false;
+      btn.classList.remove('spinning');
+      btn.removeAttribute('aria-busy');
+    }
+  }
 }
 
 async function newProject() {

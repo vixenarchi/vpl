@@ -1805,6 +1805,7 @@ function wireChrome() {
   };
 
   $('#btn-new').onclick = newProject;
+  $('#btn-refresh').onclick = () => { void refreshProjects(true); };
   $('#btn-first').onclick = newProject;
   $('#proj-list').addEventListener('click', (e) => {
     const leave = e.target.closest('button[data-leave-project]');
@@ -2033,6 +2034,27 @@ function wireChrome() {
     e.preventDefault();
     void moveRow(row.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
   });
+}
+
+
+async function refreshProjects(force = false) {
+  const btn = document.getElementById('btn-refresh');
+  if (force) {
+    btn.disabled = true;
+    btn.classList.add('spinning');
+    btn.setAttribute('aria-busy', 'true');
+  }
+  try {
+    await loadProjects();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    if (force) {
+      btn.disabled = false;
+      btn.classList.remove('spinning');
+      btn.removeAttribute('aria-busy');
+    }
+  }
 }
 
 async function newProject() {

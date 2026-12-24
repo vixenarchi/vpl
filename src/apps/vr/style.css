@@ -591,3 +591,8 @@ body.guest #projects { display: none; }
   outline: 2px solid var(--mark); outline-offset: 2px;
 }
 @media (max-width: 640px) { .launch { padding: 16px 8px; } .launch h2 { font-size: 1.00rem; } }
+
+/* ── refresh ─────────────────────────────────────────────────────── */
+#btn-refresh .refresh-icon { display: block; }
+#btn-refresh.spinning .refresh-icon { animation: vpl-spin 0.7s linear infinite; }
+@keyframes vpl-spin { to { transform: rotate(360deg); } }

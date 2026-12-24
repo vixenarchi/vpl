@@ -741,3 +741,8 @@ body.guest #projects { display: none; }
   .bubble { max-width: 100%; }
   .bin-foot { margin: 0.6rem 0.6rem 1rem; }
 }
+
+/* ── refresh ─────────────────────────────────────────────────────── */
+#btn-refresh .refresh-icon { display: block; }
+#btn-refresh.spinning .refresh-icon { animation: vpl-spin 0.7s linear infinite; }
+@keyframes vpl-spin { to { transform: rotate(360deg); } }

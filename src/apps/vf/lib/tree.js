@@ -119,7 +119,7 @@ function row(n, depth, hasKids, hidden, S, handlers, collapsed) {
   text.className = 'li-text';
   const t = document.createElement('span');
   t.className = 'li-title';
-  t.textContent = n.title?.trim() || 'untitled';
+  t.textContent = n.title?.trim() || n.file_name?.trim() || (n.kind === 'dir' ? 'untitled folder' : 'untitled file');
   text.append(t);
 
   const badge = badgeFor(n, S);

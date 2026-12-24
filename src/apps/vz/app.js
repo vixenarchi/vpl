@@ -359,6 +359,29 @@ $('#proj-list').addEventListener('click', async (e) => {
   await openProject(li.dataset.id);
 });
 
+
+async function refreshProjects(force = false) {
+  const btn = document.getElementById('btn-refresh');
+  if (force) {
+    btn.disabled = true;
+    btn.classList.add('spinning');
+    btn.setAttribute('aria-busy', 'true');
+  }
+  try {
+    await loadProjects();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    if (force) {
+      btn.disabled = false;
+      btn.classList.remove('spinning');
+      btn.removeAttribute('aria-busy');
+    }
+  }
+}
+
+$('#btn-refresh').onclick = () => { void refreshProjects(true); };
+
 $('#btn-new').onclick = async () => {
   const btn = $('#btn-new'), first = $('#btn-first');
   if (btn.dataset.busy === '1') return;

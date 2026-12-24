@@ -1124,3 +1124,28 @@ kbd {
   .note-actions, .dir-actions { flex-wrap: wrap; row-gap: 0.25rem; }
   .note-actions .ghost { min-height: 2.5rem; padding: 0.25rem 0.55rem; }
 }
+
+/* ── refresh ─────────────────────────────────────────────────────── */
+#btn-refresh .refresh-icon { display: block; }
+#btn-refresh.spinning .refresh-icon { animation: vf-spin 0.7s linear infinite; }
+@keyframes vf-spin { to { transform: rotate(360deg); } }
+
+/* ── shared with me ─────────────────────────────────────────────── */
+.shared-banner {
+  display: flex; align-items: baseline; gap: 0.4rem;
+  padding: 0.45rem 0.55rem; margin: 0 0.35rem 0.3rem;
+  border-radius: var(--radius); background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+.shared-banner-title { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.shared-banner-note { font-size: 0.75rem; color: var(--ink-2); }
+.shared-items { list-style: none; margin: 0 0.35rem 0.4rem; padding: 0; }
+.shared-items li { margin: 0 0 0.25rem; }
+.shared-item {
+  display: flex; align-items: baseline; gap: 0.35rem;
+  width: 100%; padding: 0.35rem 0.45rem; border-radius: var(--radius);
+  background: none; border: 0; color: var(--ink); cursor: pointer; text-align: left;
+}
+.shared-item:hover { background: var(--paper-3); }
+.shared-title { font-size: 0.9rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shared-owner { font-size: 0.72rem; color: var(--ink-3); margin-left: auto; }

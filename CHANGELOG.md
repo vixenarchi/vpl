@@ -8,6 +8,17 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
+### Added
+
+- **VF refresh and shared-with-me.** `vf` now has a refresh button in the bar and
+  a `shared with me` section in the rail; the bin rows now show file names and
+  folder names instead of a blank line.
+- **Refresh in all apps.** `vi`, `vr`, `vz`, `vd`, `vc`, `va` and `vf` carry the
+  same refresh control so the rail can be reloaded on demand, not only on
+  focus/visibility.
+
 ## [0.17.2] - 2026-12-23
 
 ### Fixed
