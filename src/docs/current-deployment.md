@@ -1,10 +1,33 @@
 # Current deployment — the nine applications
 
 What exists, where it runs, and who provides each piece. Written 30 November 2026,
-last checked against the live system on 18 December 2026: the Cloudflare API for
-every address, the Supabase project's own schema and migrations for every table,
-policy, function and bucket, and the gate for every claim about behaviour. The
-suite is at **0.3.1** (app code deployed at 0.3.0; 0.3.1 is docs only).
+last checked against the live system on 24 December 2026 (the cutover, below).
+The suite is at **0.20.0**.
+
+## 24 December 2026 — the cutover to the self-hosted Supabase
+
+Production now answers from **our own VM**, not from a Supabase cloud project:
+
+- **Backend**: `https://supa.terg.hr` — the self-hosted Supabase on the GCP VM
+  `vpl-supabase` (direct `http://136.92.29.210:8000`, envoy on 8000), reached
+  through the house cloudflared tunnel. The whole Postgres was restored there
+  earlier: 442 auth users (passwords work), all schemas, 3,563 storage objects.
+- **The cloud project** `xwfeuygejwtciffywnvh.supabase.co` is **rollback only** —
+  frozen, no apps point at it any more. The older `ebhrj…` project stays dead.
+- **The storage RLS lesson**: the data migration copied rows but not policies;
+  the first upload after cutover failed with `new row violates row-level
+  security policy`. The 27 `storage.objects` policies were replicated from the
+  cloud project and uploads pass again. Lesson recorded: **a migration that
+  copies data but not the rules is half a migration.**
+- **The anon key** the apps carry is the self-host one (in `stage2.env` as
+  `SELFHOST_ANON`); the API door (`api.terg.hr`) was cut over in code and holds
+  the self-host service key as a Pages secret.
+- **Cloudflare quirk**: the zone blocks POSTs whose User-Agent is not a browser
+  (error 1010 — hit `python-urllib` and `curl`; browsers and node fetch pass).
+  Our Playwright suite is unaffected. If a tool ever fails with 1010, that is
+  why.
+- **Google sign-in is not enabled** on the self-host auth (it was not enabled
+  on the cloud project either — parity kept).
 
 This page is about the **applications and the relay they talk to**. The inventory
 is [`where-things-run.md`](where-things-run.md).

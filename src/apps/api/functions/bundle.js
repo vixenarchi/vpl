@@ -16,7 +16,7 @@
 import { fromFiles, toFiles } from './_tree.js';
 import { refusal } from './_door.js';
 
-const SUPABASE = 'https://xwfeuygejwtciffywnvh.supabase.co';
+const SUPABASE = 'https://supa.terg.hr';
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
@@ -71,7 +71,7 @@ const findNode = (notes, ref) => {
   return live.find((n) => n.id === ref) || live.find((n) => n.title.toLowerCase() === String(ref).toLowerCase()) || null;
 };
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, env }) {
   const callerHeaders = caller(request);
   if (!callerHeaders.token || !callerHeaders.apikey)
     return json({ error: 'bundle runs as a person: send apikey and Authorization: Bearer <token>' }, 401);
@@ -105,7 +105,7 @@ export async function onRequestGet({ request }) {
   }
 }
 
-export async function onRequestPost({ request }) {
+export async function onRequestPost({ request, env }) {
   const early = refusal(request, { route: '/bundle', maxBytes: 4 * 1024 * 1024 });
   if (early) return early;
 

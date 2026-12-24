@@ -1,0 +1,32 @@
+import { chromium } from 'playwright';
+const anon = process.env.VPL_SUPABASE_ANON;
+const base = process.env.VPL_SUPABASE_URL;
+const GUEST = { email: process.env.VPL_GUEST_EMAIL, pass: process.env.VPL_GUEST_PASS };
+const OWNER = { email: process.env.VPL_EMAIL, pass: process.env.VPL_PASS };
+const login = async (email, password) => {
+  const r = await fetch(`${base}/auth/v1/token?grant_type=password`, { method:'POST', headers:{ apikey: anon, 'content-type':'application/json' }, body: JSON.stringify({ email, password }) });
+  const j = await r.json(); return { token: j.access_token, id: j.user.id };
+};
+const A = await login(OWNER.email, OWNER.pass);
+const title = 'cutover-probe-note-' + Date.now() % 100000;
+const made = await fetch(`${base}/rest/v1/vn_notes`, { method:'POST', headers:{ apikey: anon, authorization:`Bearer ${A.token}`, 'content-type':'application/json', prefer:'return=representation' }, body: JSON.stringify({ user_id: A.id, title, body:'probe', position: 1 }) });
+const note = (await made.json())[0];
+console.log('note made:', made.status, note?.id?.slice(0,8));
+const sh = await fetch(`${base}/rest/v1/vn_shares`, { method:'POST', headers:{ apikey: anon, authorization:`Bearer ${A.token}`, 'content-type':'application/json' }, body: JSON.stringify({ note_id: note.id, email: GUEST.email, role: 'view', pending: false }) });
+console.log('share:', sh.status);
+const br = await chromium.launch(); const pg = await br.newPage();
+const errs = [], reqs = [];
+pg.on('pageerror', e => errs.push('PAGEERROR: '+e.message.slice(0,150)));
+pg.on('console', m => { if (m.type()==='error') errs.push('CONSOLE: '+m.text().slice(0,150)); });
+pg.on('response', r => { if (r.url().includes('terg.hr')) reqs.push(r.status()+' '+r.url().slice(8,80)); });
+await pg.goto('https://vn.terg.hr/', { waitUntil: 'networkidle' });
+await pg.waitForTimeout(800);
+console.log('email visible:', await pg.locator('#email').isVisible().catch(()=>false));
+await pg.fill('#email', GUEST.email); await pg.fill('#pass', GUEST.pass); await pg.click('#btn-login');
+try { await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 }); console.log('APP VISIBLE for guest'); } catch { console.log('APP NOT VISIBLE'); await pg.screenshot({ path: '.freepi-shot-vn.png', fullPage: true }); console.log('login form still visible:', await pg.locator('#email').isVisible().catch(()=>'?')); console.log('form value:', await pg.locator('#email').inputValue().catch(()=>'?')); }
+await pg.waitForTimeout(2500);
+console.log('requests:'); reqs.slice(0,10).forEach(r=>console.log(' ', r));
+console.log('errors:'); errs.slice(0,6).forEach(e=>console.log(' ', e));
+await fetch(`${base}/rest/v1/vn_shares?note_id=eq.${note.id}`, { method:'DELETE', headers:{ apikey: anon, authorization:`Bearer ${A.token}` } });
+await fetch(`${base}/rest/v1/vn_notes?id=eq.${note.id}`, { method:'DELETE', headers:{ apikey: anon, authorization:`Bearer ${A.token}` } });
+await br.close();

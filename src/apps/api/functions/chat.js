@@ -126,8 +126,8 @@ async function ownIdToken(host, env) {
 /* The proxy is for the suite's signed-in pages. Origin alone is a header a
  * caller can type; the session token is the part a stranger cannot invent.
  * The public anon key only lets the door ask Supabase whose token it is. */
-const SUPABASE = 'https://xwfeuygejwtciffywnvh.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_6FVLAwzyXFv44nnlXBt0rg_27v_EfeI';
+const SUPABASE = 'https://supa.terg.hr';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDk0OTgzLCJleHAiOjE5NTU3NzQ5ODN9.BLJCQ2r0OoAoL5hZLh5b5gFZiY4UIx5ShP9mqmSCuA0';
 
 async function sessionOk(request, env) {
   const auth = request.headers.get('Authorization') || '';
