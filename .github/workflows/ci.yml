@@ -66,9 +66,9 @@ jobs:
         run: |
           missing=0
           for s in VPL_EMAIL VPL_PASS VPL_GUEST_EMAIL VPL_GUEST_PASS VPL_SUPABASE_URL VPL_SUPABASE_ANON; do
-            [ -n "$(eval "printf '%s' \"\${$s}\"")" ] || { echo "missing secret: $s"; missing=1; }
+            [ -n "$(eval "printf '%s' \"\${$s}\"")" ] || { echo "::error::missing secret: $s (Repo → Settings → Secrets and variables → Actions)"; missing=1; }
           done
-          [ "$missing" = 0 ] || { echo "::error::set the secrets above (Repo → Settings → Secrets and variables → Actions)"; exit 1; }
+          [ "$missing" = 0 ] || exit 1
           umask 077
           mkdir -p ~/.config/vpl
           {
