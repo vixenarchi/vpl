@@ -1,0 +1,155 @@
+# The gate and the deploy, run by GitHub on every push to master.
+#
+#   push to master → gate (./src/tools/test-all.sh) → deploy (9 Pages projects
+#   + services on the VM), only after the gate is green.
+#
+# Everything secret lives in GitHub Secrets (encrypted, never in code, never in
+# a workflow log). What each secret holds is listed in the two setup steps
+# below and in shared/ops/keys-and-calls-2412.md — names only there, values
+# only in the secrets store.
+#
+#   gate needs:  VPL_EMAIL, VPL_PASS, VPL_GUEST_EMAIL, VPL_GUEST_PASS
+#                (the suite's two test accounts), VPL_SUPABASE_URL,
+#                VPL_SUPABASE_ANON (the database the tests walk — RLS is the
+#                lock, the anon key is public by design, but it travels as a
+#                secret anyway)
+#   deploy needs: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+#   services:     VPL_SERVICES_HOST, VPL_SERVICES_USER, VPL_SERVICES_SSH_KEY,
+#                 VPL_SERVICES_DEPLOY_CMD — until these are set the job
+#                 reports itself as skipped-by-config and deploys nothing
+#
+# The tests talk to the database two ways: a browser (Playwright — its own
+# user-agent passes the zone's bot fight) and plain node REST (undici — its
+# user-agent is refused by the zone with error 1010). So the database URL the
+# secrets carry is the direct address of the server, not the zone hostname;
+# GET and POST both answer there without a browser user-agent.
+
+name: ci
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the version check reads the tags
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: tools (gitleaks for the history check, a chromium for the walks)
+        run: |
+          GITLEAKS_VER=8.24.3
+          curl -sfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: accounts (secrets → 600 files, values never echoed)
+        env:
+          VPL_EMAIL: ${{ secrets.VPL_EMAIL }}
+          VPL_PASS: ${{ secrets.VPL_PASS }}
+          VPL_GUEST_EMAIL: ${{ secrets.VPL_GUEST_EMAIL }}
+          VPL_GUEST_PASS: ${{ secrets.VPL_GUEST_PASS }}
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        run: |
+          missing=0
+          for s in VPL_EMAIL VPL_PASS VPL_GUEST_EMAIL VPL_GUEST_PASS VPL_SUPABASE_URL VPL_SUPABASE_ANON; do
+            [ -n "$(eval "printf '%s' \"\${$s}\"")" ] || { echo "missing secret: $s"; missing=1; }
+          done
+          [ "$missing" = 0 ] || { echo "::error::set the secrets above (Repo → Settings → Secrets and variables → Actions)"; exit 1; }
+          umask 077
+          mkdir -p ~/.config/vpl
+          {
+            printf 'VPL_EMAIL=%s\n'   "$VPL_EMAIL"
+            printf 'VPL_PASS=%s\n'    "$VPL_PASS"
+            printf 'VPL_GUEST_EMAIL=%s\n' "$VPL_GUEST_EMAIL"
+            printf 'VPL_GUEST_PASS=%s\n'  "$VPL_GUEST_PASS"
+            printf 'VPL_SUPABASE_URL=%s\n' "$VPL_SUPABASE_URL"
+            printf 'VPL_SUPABASE_ANON=%s\n' "$VPL_SUPABASE_ANON"
+          } > ~/.config/vpl/test.env
+          chmod 600 ~/.config/vpl/test.env
+
+      - name: config (each app carries its config.local.js — git-ignored, so built here)
+        env:
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        run: |
+          for app in src/apps/*/; do
+            a=$(basename "$app")
+            [ -f "src/apps/$a/config.example.js" ] || continue
+            sed -e "s|https://YOUR-PROJECT.supabase.co|$VPL_SUPABASE_URL|" \
+                -e "s|YOUR-ANON-KEY|$VPL_SUPABASE_ANON|" \
+                "src/apps/$a/config.example.js" > "src/apps/$a/config.local.js"
+          done
+          echo "config.local.js written for: $(ls src/apps/*/config.local.js | wc -l) apps"
+
+      - name: gate
+        env:
+          VPL_ALLOW_REMOTE: 1   # e2e walks the real database from a runner
+        run: ./src/tools/test-all.sh
+
+  deploy-static:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: config (same files the gate walked — the anon key ships to browsers)
+        env:
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        run: |
+          for app in src/apps/*/; do
+            a=$(basename "$app")
+            [ -f "src/apps/$a/config.example.js" ] || continue
+            sed -e "s|https://YOUR-PROJECT.supabase.co|$VPL_SUPABASE_URL|" \
+                -e "s|YOUR-ANON-KEY|$VPL_SUPABASE_ANON|" \
+                "src/apps/$a/config.example.js" > "src/apps/$a/config.local.js"
+          done
+
+      - name: deploy the nine (wrangler picks CLOUDFLARE_API_TOKEN up from the environment)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler whoami
+          for a in vn vi vr vz vd vc vp va vf; do ./src/deploy "$a"; done
+
+  deploy-services:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: services on the VM (docker compose; secrets only)
+        env:
+          VPL_SERVICES_HOST: ${{ secrets.VPL_SERVICES_HOST }}
+          VPL_SERVICES_USER: ${{ secrets.VPL_SERVICES_USER }}
+          VPL_SERVICES_SSH_KEY: ${{ secrets.VPL_SERVICES_SSH_KEY }}
+          VPL_SERVICES_DEPLOY_CMD: ${{ secrets.VPL_SERVICES_DEPLOY_CMD }}
+        run: |
+          if [ -z "$VPL_SERVICES_SSH_KEY" ] || [ -z "$VPL_SERVICES_DEPLOY_CMD" ]; then
+            echo "skipped by config: VPL_SERVICES_HOST/USER/SSH_KEY/DEPLOY_CMD not all set yet."
+            echo "Nothing deployed. The VM's services keep running as they are."
+            exit 0
+          fi
+          umask 077
+          install -m 600 /dev/null key
+          printf '%s\n' "$VPL_SERVICES_SSH_KEY" > key
+          ssh -i key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              "$VPL_SERVICES_USER@$VPL_SERVICES_HOST" "$VPL_SERVICES_DEPLOY_CMD"
