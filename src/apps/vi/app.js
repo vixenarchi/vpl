@@ -227,6 +227,7 @@ $('#note-form').addEventListener('submit', (e) => { e.preventDefault(); void add
 async function loadProjects() {
   try {
     S.projects = await db.listProjects({ bin: S.jobBin });
+    S.grants = await db.listMyGrants().catch(() => S.grants || []);
     S.funnelsBinned = S.jobBin
       ? S.projects.length
       : await db.listProjects({ bin: true }).then((r) => r.length).catch(() => S.funnelsBinned || 0);
@@ -315,6 +316,48 @@ function paintProjects() {
     ? 'nothing in the bin.'
     : 'no funnels yet. one project is one funnel.';
   $('#proj-empty-new').hidden = S.jobBin || S.projects.length > 0;
+  paintShared();
+}
+
+/* `shared with me` said once at the top of the rail, so the fact is visible
+ * without reading rows: a banner with the count, and under it one row per
+ * funnel somebody addressed to me — the row opens the funnel, the word on its
+ * right says whose grant it was. A funnel put in my bin keeps quiet here: the
+ * grant is mine to keep aside, not mine to be reminded of. */
+function paintShared() {
+  const banner = $('#shared-banner');
+  const list = $('#shared-items');
+  if (!banner || !list) return;
+  const me = S.session?.user?.id;
+  const byProject = new Map((S.grants || [])
+    .filter((g) => g.project_id && !g.pending && !g.binned_at)
+    .map((g) => [g.project_id, g]));
+  const rows = S.projects
+    .filter((p) => p.user_id && me && p.user_id !== me && byProject.has(p.id))
+    .map((p) => ({ p, grant: byProject.get(p.id) }));
+  banner.hidden = rows.length === 0;
+  list.hidden = rows.length === 0;
+  $('#shared-note').textContent = rows.length
+    ? `${rows.length} funnel${rows.length === 1 ? '' : 's'} left with you`
+    : 'nothing shared yet';
+  list.innerHTML = '';
+  for (const { p, grant } of rows) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.className = 'shared-item';
+    b.type = 'button';
+    const t = document.createElement('span');
+    t.className = 'shared-title';
+    t.textContent = p.title || 'untitled funnel';
+    b.append(t);
+    const o = document.createElement('span');
+    o.className = 'shared-owner';
+    o.textContent = grant?.granted_by_email || 'someone';
+    b.append(o);
+    b.addEventListener('click', () => openProject(p.id));
+    li.append(b);
+    list.append(li);
+  }
 }
 
 /* The rail's own bin: a switch with a count, a sentence inside the list, and an

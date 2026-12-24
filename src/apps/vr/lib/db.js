@@ -24,6 +24,24 @@ const T = 'id,project_id,term,meaning,created_at';
 export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vr', select: P, title: 'untitled spec' });
 
+/* ── shared with me: the grants addressed to my address ───────────── */
+/* The rail already marks a shared spec with the word `shared`; this is the
+ * same fact said once at the top, with who granted it. Only live grants are
+ * listed: one put in my bin is mine to keep quiet, one still pending is not
+ * mine at all. */
+export async function listMyGrants() {
+  const db = await client();
+  const s = await session();
+  const email = (s?.user?.email || '').toLowerCase();
+  if (!email) return [];
+  return pages(
+    () => db.from('vr_shares')
+      .select('id,project_id,owner_id,email,role,pending,binned_at,granted_by_email')
+      .eq('email', email),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
+}
+
 /* A shared document can become yours. Reading is allowed by the share, writing
  * is allowed because the copy is inserted under your own id — the original's
  * owner keeps their document, and you get one where the names, the strengths

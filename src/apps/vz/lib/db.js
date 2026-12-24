@@ -19,6 +19,24 @@ const K = 'id,project_id,key,value,deleted_at,created_at,updated_at';
 export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vz', select: P });
 
+/* ── shared with me: the grants addressed to my address ───────────── */
+/* The rail already marks a shared dictionary with the word `shared`; this is
+ * the same fact said once at the top, with who granted it. Only live grants
+ * are listed: one put in my bin is mine to keep quiet, one still pending is
+ * not mine at all. */
+export async function listMyGrants() {
+  const db = await client();
+  const s = await session();
+  const email = (s?.user?.email || '').toLowerCase();
+  if (!email) return [];
+  return pages(
+    () => db.from('vz_shares')
+      .select('id,project_id,owner_id,email,role,pending,binned_at,granted_by_email')
+      .eq('email', email),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
+}
+
 /* Publishing is a promise, not a share: the project answers at /p/<code> and
  * anybody may read it. The code is made once, so a URL that was handed out
  * keeps working when the switch is turned off and on again. */

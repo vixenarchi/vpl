@@ -21,6 +21,24 @@ const I = 'id,project_id,text,stage,color,reason,exploration,explored_at,positio
 export const { listProjects, binProject, restoreProject, createProject, updateProject, deleteProject, binShare } =
   projectsKit({ prefix: 'vi', select: P, title: 'untitled funnel' });
 
+/* ── shared with me: the grants addressed to my address ───────────── */
+/* The rail already marks a shared funnel with the word `shared`; this is the
+ * same fact said once at the top, with who granted it — the banner a person
+ * can see without reading rows. The address covers only live grants: one put
+ * in my bin is mine to keep quiet, and one still pending is not mine at all. */
+export async function listMyGrants() {
+  const db = await client();
+  const s = await session();
+  const email = (s?.user?.email || '').toLowerCase();
+  if (!email) return [];
+  return pages(
+    () => db.from('vi_shares')
+      .select('id,project_id,owner_id,email,role,pending,binned_at,granted_by_email')
+      .eq('email', email),
+    [['created_at', { ascending: true }], ['id', { ascending: true }]],
+  );
+}
+
 /* ── ideas: one row is one sticky note ────────────────────────────── */
 /* A note that was deleted is not gone: it is in the bin, with its words, and it
  * only leaves when somebody says "for good". `bin: true` reads that drawer. */

@@ -218,6 +218,11 @@ function scrollBinIntoView() {
 
 async function loadProjects() {
   S.projects = await db.listProjects({ bin: S.jobBin });
+  /* the grants addressed to my address feed the rail's `shared with me` banner;
+   * an app whose database surface has no such reader simply skips it */
+  S.grants = db.listMyGrants
+    ? await db.listMyGrants().catch(() => S.grants || [])
+    : (S.grants || []);
   /* the count on the switch is how a person knows there is a way back, so it is
    * read whether the bin is open or not — one small query, and only when shut */
   S.jobsBinned = S.jobBin

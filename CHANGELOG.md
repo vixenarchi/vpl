@@ -8,6 +8,20 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
+### Added
+
+- **Shared with me, said once, in every app.** The six project apps (`vi`,
+  `vr`, `vz`, `vd`, `vc`, `va`) now hang the same sign `vf` hangs: a
+  `shared with me` banner at the top of the rail with the count, and under it
+  one row per thing somebody addressed to this address — the row opens the
+  thing, the word on its right says whose grant it was. A grant put in the
+  bin keeps quiet there; a pending one is not listed.
+- The desk apps read the grants through their own database surface
+  (`listMyGrants`), so the banner costs one small query per rail repaint and
+  no new privileges: the database had already decided what is shared.
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

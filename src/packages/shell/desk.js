@@ -76,6 +76,12 @@ export function renderDesk(options = {}) {
         <span class="bin-banner-title">recycle bin · ${attr(rail)}</span>
         <span id="job-bin-note" class="bin-banner-note">nothing in it</span>
       </div>
+      <!-- a grant addressed to me is mine: say so once, above the list -->
+      <div id="shared-banner" class="shared-banner" hidden>
+        <span class="shared-banner-title">shared with me</span>
+        <span id="shared-note" class="shared-banner-note">nothing shared yet</span>
+      </div>
+      <ul id="shared-items" class="shared-items" hidden></ul>
       <ul id="proj-list" class="proj-list"></ul>
       <p id="proj-none" class="proj-none muted">${attr(options.emptyLine)}</p>
     </nav>
@@ -286,6 +292,49 @@ export function deskScreen({
     }
     $('#proj-none').hidden = S.projects.length > 0;
     $('#proj-none').textContent = S.jobBin ? 'nothing in the bin.' : emptyLine;
+    paintShared();
+  }
+
+  /* `shared with me` said once at the top of the rail: a banner with the count,
+   * and under it one row per job somebody addressed to me — the row opens the
+   * job, the word on its right says whose grant it was. A job put in my bin
+   * keeps quiet here: the grant is mine to keep aside, not mine to be reminded
+   * of. The rail's own rows carry the word `shared`; the banner says it once,
+   * where a person looks first. */
+  function paintShared() {
+    const banner = $('#shared-banner');
+    const items = $('#shared-items');
+    if (!banner || !items) return;
+    const me = S.session?.user?.id;
+    const byProject = new Map((S.grants || [])
+      .filter((g) => g.project_id && !g.pending && !g.binned_at)
+      .map((g) => [g.project_id, g]));
+    const rows = S.projects
+      .filter((p) => p.user_id && me && p.user_id !== me && byProject.has(p.id))
+      .map((p) => ({ p, grant: byProject.get(p.id) }));
+    banner.hidden = rows.length === 0;
+    items.hidden = rows.length === 0;
+    $('#shared-note').textContent = rows.length
+      ? `${rows.length} ${thing}${rows.length === 1 ? '' : 's'} left with you`
+      : 'nothing shared yet';
+    items.innerHTML = '';
+    for (const { p, grant } of rows) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'shared-item';
+      b.type = 'button';
+      const t = document.createElement('span');
+      t.className = 'shared-title';
+      t.textContent = p.title || `untitled ${thing}`;
+      b.append(t);
+      const o = document.createElement('span');
+      o.className = 'shared-owner';
+      o.textContent = grant?.granted_by_email || 'someone';
+      b.append(o);
+      b.addEventListener('click', () => openJob(p.id));
+      li.append(b);
+      items.append(li);
+    }
   }
 
   function wireRail() {

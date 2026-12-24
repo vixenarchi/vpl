@@ -172,6 +172,22 @@ for (const app of list) {
     if (shape.kill) console.log(`   (the row reads: ${shape.text})`);
   }
 
+  /* 3b. the banner says it once at the top of the rail (the six project apps;
+   * vn's badge on the row is its own older, sufficient sign) */
+  if (kind === 'project') {
+    const banner = await until(async () => {
+      const b = pg.locator('#shared-banner');
+      return (await b.isVisible().catch(() => false)) ? b : false;
+    }, 8000);
+    ok(banner, `${app.id}: the shared-with-me banner shows`);
+    if (banner) {
+      const item = pg.locator('#shared-items .shared-item', { hasText: title });
+      ok((await item.count()) > 0, `${app.id}: the banner lists the shared ${kind}`);
+      const note = (await pg.locator('#shared-note').textContent().catch(() => '')) || '';
+      ok(/\d/.test(note), `${app.id}: and the banner counts them`, note.trim());
+    }
+  }
+
   /* 4. it opens */
   const opened = await openIt(pg, kind, title);
   ok(opened, `${app.id}: and the guest can read what was shared`);
