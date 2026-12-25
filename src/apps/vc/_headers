@@ -10,7 +10,8 @@
 #   style-src         'unsafe-inline' is for the five `style="--x:9%"` attributes
 #                     in vi's funnel drawing; without it the drawing collapses.
 #   font-src          vi's three Google faces.
-#   connect-src       Supabase REST/auth/storage, the suite's own door, jsdelivr.
+#   connect-src       Supabase REST/auth/storage (cloud *.supabase.co and the
+#                     self-hosted project supa.terg.hr), the suite's own door, jsdelivr.
 #   worker-src        the pdf.js worker, a module loaded from the CDN.
 #   frame/object/base the app never frames, never embeds, never rebases a url.
 #
