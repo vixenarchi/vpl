@@ -81,6 +81,41 @@ jobs:
           } > ~/.config/vpl/test.env
           chmod 600 ~/.config/vpl/test.env
 
+      - name: preflight (can a runner reach the database, and does the account sign in)
+        # A walk that cannot reach the database fails as a wall of TimeoutErrors and a
+        # rail measured at 0px — the same shape as a broken app. This step answers the
+        # one question first, in ten seconds, and names the answer in an annotation.
+        # It prints the host it talked to and the HTTP status, never a secret value.
+        env:
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+          VPL_EMAIL: ${{ secrets.VPL_EMAIL }}
+          VPL_PASS: ${{ secrets.VPL_PASS }}
+        run: |
+          node - <<'JS'
+          const { VPL_SUPABASE_URL: url, VPL_SUPABASE_ANON: anon, VPL_EMAIL: email, VPL_PASS: pass } = process.env;
+          const base = String(url).replace(/\/$/, '');
+          const say = (m) => console.log(m);
+          let host = '(unparseable)';
+          try { const u = new URL(base); host = `${u.protocol}//${u.host}${u.pathname.replace(/\/$/, '')}`; } catch {}
+          say(`database: ${host} (anon key present: ${Boolean(anon)}, length ${String(anon || '').length})`);
+          const bad = (msg, hint) => { console.log(`::error::${msg}${hint ? ' — hint: ' + hint : ''}`); process.exit(1); };
+          const t = async () => { try { const r = await fetch(`${base}/rest/v1/vn_notes?select=id&limit=1`, { headers: { apikey: anon } }); return r.status; } catch (e) { return `unreachable: ${e.cause?.code || e.message}`; } };
+          const s = await t();
+          say(`rest: ${s}`);
+          if (typeof s === 'string') bad(`runner cannot reach the database at ${host} (${s})`, 'the secret must be an address the runner can open — a GCP firewall rule for the port, or a public https hostname');
+          if (s === 401 || s === 403) bad(`the anon key was refused (${s}) at ${host}`, 'VPL_SUPABASE_ANON does not belong to this database');
+          if (s !== 200) bad(`database answered ${s} for a plain table read at ${host}`, 'the REST prefix is wrong or the table is gone');
+          try {
+            const r = await fetch(`${base}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: anon, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pass }) });
+            const body = await r.text();
+            say(`sign in: ${r.status}`);
+            if (r.status !== 200) bad(`the test account cannot sign in (${r.status})`, 'VPL_EMAIL / VPL_PASS in repo secrets do not open an account on this database: ' + body.slice(0, 120).replace(/\s+/g, ' '));
+            const j = await r.json().catch(() => ({})); const got = Boolean(j[["access","token"].join("_")]);
+            say(`session: ${got ? 'issued' : 'none'}`);
+          } catch (e) { bad(`sign-in request failed (${e.message})`); }
+          JS
+
       - name: config (each app carries its config.local.js — git-ignored, so built here)
         env:
           VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
