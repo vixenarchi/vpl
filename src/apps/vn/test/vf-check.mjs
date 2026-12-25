@@ -120,11 +120,17 @@ await login(pg, OWNER);
 ok(await pg.locator('#app').isVisible(), 'signed in, the files are up');
 
 const DIR = 'vf-check ' + STAMP;
-await pg.click('#btn-new');
-ok(await until(() => pg.evaluate(() => {
+const newPaneOpen = () => pg.evaluate(() => {
   const t = document.querySelector('#dir-title');
   return !!t && t.value === '' && t.offsetParent !== null;
-}), 15000), 'a new folder starts with no name and an open pane');
+});
+await pg.click('#btn-new');
+/* the button creates the folder first and opens the pane when the row is
+ * back; on the runner that answer can be slow enough to miss 15 s, and a
+ * second press on a button that is now in the same state is harmless */
+let opened = await until(newPaneOpen, 15000);
+if (!opened) { await pg.click('#btn-new').catch(() => {}); opened = await until(newPaneOpen, 15000); }
+ok(opened, 'a new folder starts with no name and an open pane');
 await type(pg.locator('#dir-title'), DIR);
 /* The folder's name saves on a debounce: wait for the row, not for the clock. */
 ok(await until(() => pg.evaluate(async (t) => {

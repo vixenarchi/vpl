@@ -32,10 +32,14 @@ if (!URL_ || !KEY || !EMAIL || !PASS) {
 /* each prefix is the name a walk gives its own document; the tables are the
  * ones those walks write to */
 const TARGETS = [
-  { table: 'vr_projects', col: 'title', prefixes: ['vr-check ', 'vr-share ', 'vr-ai test', 'vr-paste test', 'shared-rail '],
+  { table: 'vr_projects', col: 'title', prefixes: ['vr-check ', 'vr-share ', 'vr-ai test', 'vr-paste test', 'shared-rail ', 'untitled spec'],
     children: ['vr_reqs'] },
-  { table: 'vz_projects', col: 'title', prefixes: ['vz-check ', 'vz-share '], children: ['vz_pairs'] },
+  { table: 'vz_projects', col: 'title', prefixes: ['vz-check ', 'vz-share ', 'untitled'], children: ['vz_pairs'] },
   { table: 'vf_nodes', col: 'title', prefixes: ['vf-check '], children: [] },
+  { table: 'vi_projects', col: 'title', prefixes: ['untitled funnel', 'check funnel', 'vi-ai test', 'vi-share ', 'take me '], children: ['vi_ideas'] },
+  { table: 'va_projects', col: 'title', prefixes: ['va-handoff ', 'va-check ', 'untitled job'], children: ['va_jobs'] },
+  { table: 'vd_projects', col: 'title', prefixes: ['vd-check ', 'untitled job'], children: ['vd_outputs', 'vd_artifacts'] },
+  { table: 'vc_projects', col: 'title', prefixes: ['untitled check', 'untitled job', 'lib-check ', 'test · batch ', 'vc-check '], children: [] },
 ];
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -175,10 +175,14 @@ flush_jobs() {
         echo "   — failed once; retrying (a slow neighbour looks exactly like a break)"
         if ( cd "$(cat "${file%.label}.dir")" && eval "$(cat "${file%.label}.cmd")" ) >"${file%.label}.retry.log" 2>&1; then
           code=0; echo "   — passed on the retry"
+          tail -n 12 "${file%.label}.log" 2>/dev/null || true
         else
           code=$?
+          echo "   — the retry failed too; its own tail:"
+          tail -n 12 "${file%.label}.retry.log" 2>/dev/null || true
+          echo "   — first attempt:"
+          tail -n 12 "${file%.label}.log" 2>/dev/null || true
         fi
-        tail -n 12 "${file%.label}.log" 2>/dev/null || true
       fi
       tally "$label" "$code"
     done

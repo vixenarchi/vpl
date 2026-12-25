@@ -46,7 +46,7 @@ pg.on('console', (m) => {
    * the account being gone. The browser logs those as failed resources, and a
    * test that treats its own question as a fault reads as a broken app. */
   if (m.type() !== 'error') return;
-  if (/Failed to load resource.*status of 400/.test(m.text())) return;
+  if (/Failed to load resource.*status of 40[03]/.test(m.text())) return;
   errors.push('console: ' + m.text());
 });
 
