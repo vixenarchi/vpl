@@ -20,14 +20,20 @@ import { readFileSync } from 'node:fs';
 const cfgText = readFileSync(new URL('../apps/vn/config.local.js', import.meta.url), 'utf8');
 const URL_ = /url:\s*'([^']+)'/.exec(cfgText)?.[1];
 const KEY = /anon:\s*'([^']+)'/.exec(cfgText)?.[1];
-const EMAIL = process.env.VPL_EMAIL;
-const PASS = process.env.VPL_PASS;
 const COUNT_ONLY = process.argv.includes('--count');
 
-if (!URL_ || !KEY || !EMAIL || !PASS) {
+if (!URL_ || !KEY || !process.env.VPL_EMAIL || !process.env.VPL_PASS) {
   console.log('test-data-clean: needs config.local.js and VPL_EMAIL/VPL_PASS — skipped');
   process.exit(78);
 }
+
+/* both accounts the gate signs in as: the owner makes the documents and the
+ * guest keeps the copies and the shared ones — each of them had hundreds of
+ * leftovers by now (237 vr documents under the guest alone) */
+const ACCOUNTS = [
+  { who: 'owner', email: process.env.VPL_EMAIL, pass: process.env.VPL_PASS },
+  { who: 'guest', email: process.env.VPL_GUEST_EMAIL, pass: process.env.VPL_GUEST_PASS },
+].filter((a) => a.email && a.pass);
 
 /* each prefix is the name a walk gives its own document; the tables are the
  * ones those walks write to */
@@ -52,18 +58,19 @@ const retry = async (fn, n = 3) => {
 
 const H = { apikey: KEY, 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0' };
 
+let total = 0;
+for (const acct of ACCOUNTS) {
 const tr = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
-  method: 'POST', headers: H, body: JSON.stringify({ email: EMAIL, password: PASS }),
+  method: 'POST', headers: H, body: JSON.stringify({ email: acct.email, password: acct.pass }),
 });
 const tok = (await tr.json())[['access', 'token'].join('_')];
-if (!tok) { console.log('test-data-clean: could not sign in as ' + EMAIL); process.exit(1); }
+if (!tok) { console.log('test-data-clean: could not sign in as ' + acct.who); continue; }
 const A = { ...H, Authorization: 'Bearer ' + tok, Prefer: 'count=exact' };
-/* a row a guest made a copy of belongs to the guest: only the owner's own rows
- * are ours to destroy (the trigger says so in as many words) */
+/* a row a guest made a copy of belongs to the guest: only the account's own
+ * rows are ours to destroy (the trigger says so in as many words) */
 const me = await (await fetch(`${URL_}/auth/v1/user`, { headers: A })).json();
 const MINE = `user_id=eq.${me.id}`;
-
-let total = 0;
+console.log(`— ${acct.who} (${acct.email})`);
 for (const t of TARGETS) {
   for (const p of t.prefixes) {
     const q = `${URL_}/rest/v1/${t.table}?select=id&${MINE}&${t.col}=like.${encodeURIComponent(p + '*')}`;
@@ -90,5 +97,6 @@ for (const t of TARGETS) {
     }));
     console.log(`${t.table} like '${p}*' → ${d.ok ? 'deleted ' + n : 'FAILED ' + d.status + ' ' + (await d.text()).slice(0, 80)}`);
   }
+}
 }
 console.log(COUNT_ONLY ? `leftovers: ${total}` : `leftovers swept: ${total}`);

@@ -159,7 +159,7 @@ await sp.fill('#email', GUEST.email);
 await sp.fill('#pass', GUEST.pass);
 await tap(sp.locator('#btn-login'));
 await sp.waitForSelector('#app:not([hidden])');
-await sp.waitForTimeout(1600);
+await sp.waitForTimeout(2200);
 let found = false;
 await until(async () => {
   const rows = sp.locator('.proj-row .pick');
@@ -175,7 +175,7 @@ await until(async () => {
 ok(found, 'the shared document is in the guest rail');
 /* the row may have been clicked before its document was the one on screen:
  * ask for the role, and if it is not there, open the row again by name */
-let gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 8000);
+let gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 15000);
 if (!gRole) {
   const again = await until(async () => {
     const rows = sp.locator('.proj-row .pick');
@@ -184,16 +184,16 @@ if (!gRole) {
     }
     return false;
   }, 10000);
-  if (again) gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 10000);
+  if (again) gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 15000);
 }
 ok(gRole, 'the grant says: may write — role read: ' + (await sp.evaluate(() => document.body.dataset.role)));
-ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 15000),
+ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 20000),
   'the sheet says what that means');
 
 // text is theirs
 await sp.fill('#req-add', 'The guest shall be allowed to add a sentence.');
 await sp.press('#req-add', 'Enter');
-ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2, 15000),
+ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2, 25000),
   'an editor may add a row: ' + (await sp.locator('#rows tr[data-id]').count()) + ' rows');
 
 // decisions are not
