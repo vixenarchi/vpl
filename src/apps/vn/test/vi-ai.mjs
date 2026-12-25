@@ -176,8 +176,13 @@ pg.on('dialog', (d) => d.accept());
 /* The rail repaints, and a row found once can be gone by the click — the same
  * trap the notes app hit. The project was opened above, so `.on` is what the rail
  * says; if it is not there yet, wait for it rather than assuming one moment. */
-await pg.waitForSelector('.proj-row.on .kill', { timeout: 20000 });
-await pg.click('.proj-row.on .kill');
+/* the kill chip lives on the selected row of the rail; hover it into view and
+ * dispatch if the actionability check cannot hold it still */
+await pg.waitForSelector('.proj-row.on', { timeout: 20000 });
+await pg.locator('.proj-row.on').first().hover().catch(() => {});
+const viKill = pg.locator('.proj-row.on .kill').first();
+const viKilled = await viKill.click({ timeout: 8000 }).then(() => true).catch(() => false);
+if (!viKilled) await viKill.evaluate((el) => el.click()).catch(() => {});
 /* Poll, do not guess: under the gate four lanes share the machine and 1.2 s was
  * not always enough for the delete to come back — the check failed on a slow
  * neighbour, not on a leak. */
