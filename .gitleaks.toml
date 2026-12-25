@@ -22,5 +22,11 @@ useDefault = true
 description = "the anon key is public by design: RLS is the lock, not the key"
 regexTarget = "secret"
 regexes = [
+  # the self-hosted project supa.terg.hr carries its own anon key, and it is
+  # public for the same reason: the browser sends it on every request and RLS
+  # is the lock. It was committed once (the api proxy, 0.17.0) and reverted
+  # from the code; a key in the history is a key in the history, so it is
+  # allowlisted by its literal value, like the other one.
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9[.]eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDk0OTgzLCJleHAiOjE5NTU3NzQ5ODN9[.]BLJCQ2r0OoAoL5hZLh5b5gFZiY4UIx5ShP9mqmSCuA0''',
   '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImViaHJqc3RsbHNhenl3YnhuYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NTA0MDIsImV4cCI6MjExMDEyNjQwMn0.AskLuLd0E6bTWibu3VW_Jz04thLSjyWnj9DlCz-BSdY''',
 ]
