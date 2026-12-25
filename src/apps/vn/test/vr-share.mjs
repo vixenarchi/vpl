@@ -173,8 +173,20 @@ await until(async () => {
   return false;
 }, 20000);
 ok(found, 'the shared document is in the guest rail');
-ok(await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 15000),
-  'the grant says: may write');
+/* the row may have been clicked before its document was the one on screen:
+ * ask for the role, and if it is not there, open the row again by name */
+let gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 8000);
+if (!gRole) {
+  const again = await until(async () => {
+    const rows = sp.locator('.proj-row .pick');
+    for (let i = 0; i < await rows.count(); i++) {
+      if ((await rows.nth(i).textContent() || '').includes(TITLE)) { await tap(rows.nth(i)); return true; }
+    }
+    return false;
+  }, 10000);
+  if (again) gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 10000);
+}
+ok(gRole, 'the grant says: may write — role read: ' + (await sp.evaluate(() => document.body.dataset.role)));
 ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 15000),
   'the sheet says what that means');
 

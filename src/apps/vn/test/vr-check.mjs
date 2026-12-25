@@ -292,15 +292,34 @@ ok((await pp.evaluate(() => document.documentElement.scrollWidth - document.docu
 // drawer is already open from the check above — pressing the button again closes
 // it, and a click on a row inside a closed drawer waits thirty seconds.
 const phoneProj = pp.locator('.proj-row', { hasText: 'vr-check dog house' }).first();
+/* the row is there, but the click actionability dance keeps losing the race
+ * with the phone layout's repaint: fall back to dispatching the click, the
+ * handler is delegated either way */
+const tapRow = async (loc, ms = 6000) => {
+  try { await loc.click({ timeout: ms }); return true; }
+  catch { return await loc.evaluate((el) => { el.click(); return true; }).catch(() => false); }
+};
 if ((await pp.evaluate(() => document.body.dataset.rail)) !== 'open') {
   await pp.click('#btn-projects');
   await until(async () => (await pp.evaluate(() => document.body.dataset.rail)) === 'open', 8000);
 }
-await until(async () => (await phoneProj.count()) > 0, 15000);
-await phoneProj.locator('.pick').click();
-/* a project opens into a sheet of rows, and the rows arrive on their own round
- * trip: a pause long enough for a quiet machine is not long enough for a loaded
- * one, and the click after it lands on a row that is not there yet */
+const phoneProjSeen = await until(async () => (await phoneProj.count()) > 0, 15000);
+ok(phoneProjSeen, 'the phone rail shows the document this walk made');
+const openPhoneDoc = async () => {
+  await tapRow(phoneProj.locator('.pick'), 8000);
+  return until(async () => (await pp.locator('#rows tr[data-id]').count()) > 0, 15000);
+};
+let phoneRows = await openPhoneDoc();
+if (!phoneRows) {
+  /* the row was there but the sheet came up empty: reload once and open it
+   * again by name before believing the phone has no rows */
+  await pp.reload({ waitUntil: 'networkidle' });
+  await pp.waitForTimeout(1500);
+  if ((await pp.evaluate(() => document.body.dataset.rail)) !== 'open') await pp.click('#btn-projects').catch(() => {});
+  await pp.waitForTimeout(400);
+  phoneRows = await openPhoneDoc();
+}
+ok(phoneRows, 'the phone sheet has the rows of this document');
 await pp.waitForSelector('#rows tr[data-id]', { timeout: 25000 }).catch(() => {});
 await pp.waitForFunction(() => getComputedStyle(document.querySelector('#sheet')).display === 'block',
   null, { timeout: 25000 }).catch(() => {});
@@ -309,13 +328,6 @@ ok((await pp.evaluate(() => getComputedStyle(document.querySelector('#sheet')).d
 ok(await pp.locator('#sheet tbody tr[data-id] .c-status').first().isVisible(),
   'and the status is not pushed off the screen');
 const phoneRow = pp.locator('#rows tr[data-id]').first();
-/* the row is there, but the click actionability dance keeps losing the race
- * with the phone layout's repaint: fall back to dispatching the click, the
- * handler is delegated either way */
-const tapRow = async (loc, ms = 6000) => {
-  try { await loc.click({ timeout: ms }); return true; }
-  catch { return await loc.evaluate((el) => { el.click(); return true; }).catch(() => false); }
-};
 await tapRow(phoneRow.locator('.req-open'), 15000);
 /* the sheet repaints under the finger: the row that was clicked may be gone by
  * the time the browser reports it. Ask again, and ask for the detail — never
