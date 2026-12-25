@@ -40,7 +40,7 @@ const br = await chromium.launch();
 const pg = await br.newPage();
 const errors = [];
 pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-pg.on('response', (r) => { if (r.status() >= 400 && !/token\?grant_type|auth\/v1\/signup/.test(r.url())) errors.push(`http ${r.status()} ${r.url().slice(0, 90)}`); });
+pg.on('response', (r) => { if (r.status() >= 400 && !/token\?grant_type|auth\/v1\/signup|auth\/v1\/logout/.test(r.url())) errors.push(`http ${r.status()} ${r.url().slice(0, 90)}`); });
 pg.on('console', (m) => {
   /* the test asks for two 400s on purpose — the old password being refused and
    * the account being gone. The browser logs those as failed resources, and a

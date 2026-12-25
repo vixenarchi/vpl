@@ -284,7 +284,16 @@ if (await pg.locator('#bin-list .pair').count() === 0) {
   await pg.click('#btn-bin-back');
   await pg.waitForTimeout(300);
 }
-await pg.locator('.proj-row.on .kill').click();
+/* by name, until it is gone: a slow repaint used to leave the row on screen
+ * and the check reported a forgotten project that was already deleted */
+for (let k = 0; k < 4; k++) {
+  const row = pg.locator('#proj-list .proj-row', { hasText: 'vz-check ' + STAMP }).first();
+  if (!(await row.count())) break;
+  await row.hover().catch(() => {});
+  const kill = row.locator('.kill');
+  if (await kill.count()) await kill.click().catch(() => {});
+  await pg.waitForTimeout(800);
+}
 ok(await until(async () => !(await pg.textContent('#proj-list')).includes('vz-check ' + STAMP)),
   'the check leaves no project behind');
 

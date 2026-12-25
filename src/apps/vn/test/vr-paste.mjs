@@ -95,7 +95,7 @@ await pg.click('#paste-do');
 /* the rows come back from the database; a fixed 1.4 s read four of them under
  * the gate's load and reported a lost row */
 let pasted = 0;
-for (let i = 0; i < 60; i++) {
+for (let i = 0; i < 120; i++) {
   pasted = await pg.locator('#rows tr[data-id]').count();
   if (pasted === 5) break;
   await pg.waitForTimeout(250);
@@ -111,10 +111,14 @@ const rows = await pg.locator('#rows tr[data-id]').evaluateAll((trs) => trs.map(
   theme: (tr.querySelector('.c-theme select')?.selectedOptions[0]?.textContent
     || tr.querySelector('.c-theme').textContent).trim(),
 })));
+if (rows.length < 5) {
+  ok(false, 'five rows came back with their cells', `${rows.length} rows read`);
+} else {
 ok(rows[1].text.includes('two winters') && rows[1].strength === '■must', 'the bare sentence becomes a must');
 ok(rows[2].strength === '■must' && rows[2].theme === 'the visit', 'a short cell becomes the theme, the sentence stays the sentence');
 ok(rows[3].strength === '◆optional', 'optional is read from the cell');
 ok(rows[4].strength === '◇wish' && rows[4].text.includes('name plate'), 'wish is read too');
+}
 
 // the header row did not become a requirement
 ok(!(await pg.textContent('#rows')).includes('Vrsta zahtjeva'), 'a spreadsheet header is not a requirement');
