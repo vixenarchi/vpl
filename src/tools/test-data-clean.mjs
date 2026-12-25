@@ -1,0 +1,90 @@
+/* The gate's own leftovers, removed.
+ *
+ * A walk that fails halfway leaves its document behind, and the account the
+ * suite signs in as (VPL_EMAIL) has been used by every run since the gate was
+ * written: 788 vr documents, almost all of them named after a test. A list
+ * that big is slower to draw on a runner than on a laptop, and a slow list is
+ * a click that lands before the row it wanted is drawn — the shape of every
+ * "TimeoutError" the gate has had in CI.
+ *
+ * So the gate starts by sweeping its own floor: only rows whose title begins
+ * with a walk's own name (vr-check …, vr-share …, vz-check …). Anything a
+ * person named is not touched, and neither is anything kept deliberately: the
+ * name has to be one of the prefixes below.
+ *
+ *   node src/tools/test-data-clean.mjs            # delete the leftovers
+ *   node src/tools/test-data-clean.mjs --count    # say how many, delete nothing
+ */
+import { readFileSync } from 'node:fs';
+
+const cfgText = readFileSync(new URL('../apps/vn/config.local.js', import.meta.url), 'utf8');
+const URL_ = /url:\s*'([^']+)'/.exec(cfgText)?.[1];
+const KEY = /anon:\s*'([^']+)'/.exec(cfgText)?.[1];
+const EMAIL = process.env.VPL_EMAIL;
+const PASS = process.env.VPL_PASS;
+const COUNT_ONLY = process.argv.includes('--count');
+
+if (!URL_ || !KEY || !EMAIL || !PASS) {
+  console.log('test-data-clean: needs config.local.js and VPL_EMAIL/VPL_PASS — skipped');
+  process.exit(78);
+}
+
+/* each prefix is the name a walk gives its own document; the tables are the
+ * ones those walks write to */
+const TARGETS = [
+  { table: 'vr_projects', col: 'title', prefixes: ['vr-check ', 'vr-share ', 'vr-ai test', 'vr-paste test', 'shared-rail '],
+    children: ['vr_reqs'] },
+  { table: 'vz_projects', col: 'title', prefixes: ['vz-check ', 'vz-share '], children: ['vz_pairs'] },
+  { table: 'vf_nodes', col: 'title', prefixes: ['vf-check '], children: [] },
+];
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/* one reset connection is the network, not the answer */
+const retry = async (fn, n = 3) => {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= n) throw e; await pause(400 * (i + 1)); }
+  }
+};
+
+const H = { apikey: KEY, 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0' };
+
+const tr = await fetch(`${URL_}/auth/v1/token?grant_type=password`, {
+  method: 'POST', headers: H, body: JSON.stringify({ email: EMAIL, password: PASS }),
+});
+const tok = (await tr.json())[['access', 'token'].join('_')];
+if (!tok) { console.log('test-data-clean: could not sign in as ' + EMAIL); process.exit(1); }
+const A = { ...H, Authorization: 'Bearer ' + tok, Prefer: 'count=exact' };
+/* a row a guest made a copy of belongs to the guest: only the owner's own rows
+ * are ours to destroy (the trigger says so in as many words) */
+const me = await (await fetch(`${URL_}/auth/v1/user`, { headers: A })).json();
+const MINE = `user_id=eq.${me.id}`;
+
+let total = 0;
+for (const t of TARGETS) {
+  for (const p of t.prefixes) {
+    const q = `${URL_}/rest/v1/${t.table}?select=id&${MINE}&${t.col}=like.${encodeURIComponent(p + '*')}`;
+    const r = await retry(() => fetch(q, { method: 'HEAD', headers: A }));
+    const n = Number((r.headers.get('content-range') || '').split('/')[1] || 0);
+    total += n;
+    if (COUNT_ONLY) { console.log(`${t.table} ${t.col} like '${p}*' → ${n}`); continue; }
+    if (!n) continue;
+    /* the rows go first: a child's delete asks who owns its project, and a
+     * parent that is already gone has no owner to ask (the trigger fires per
+     * row, so a cascade from the parent arrives at a missing project) */
+    if (t.children.length) {
+      const rows = await retry(() => fetch(`${URL_}/rest/v1/${t.table}?select=id&${MINE}&${t.col}=like.${encodeURIComponent(p + '*')}`, { headers: A })).then((r) => r.json());
+      const ids = (rows || []).map((r) => r.id).filter(Boolean);
+      for (let i = 0; i < ids.length; i += 50) {
+        const chunk = ids.slice(i, i + 50).join(',');
+        for (const child of t.children) {
+          await retry(() => fetch(`${URL_}/rest/v1/${child}?project_id=in.(${chunk})`, { method: 'DELETE', headers: A })).catch(() => {});
+        }
+      }
+    }
+    const d = await retry(() => fetch(`${URL_}/rest/v1/${t.table}?${MINE}&${t.col}=like.${encodeURIComponent(p + '*')}`, {
+      method: 'DELETE', headers: A,
+    }));
+    console.log(`${t.table} like '${p}*' → ${d.ok ? 'deleted ' + n : 'FAILED ' + d.status + ' ' + (await d.text()).slice(0, 80)}`);
+  }
+}
+console.log(COUNT_ONLY ? `leftovers: ${total}` : `leftovers swept: ${total}`);

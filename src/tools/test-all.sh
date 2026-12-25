@@ -185,6 +185,14 @@ flush_jobs() {
   done
 }
 
+# ── sweep the gate's own leftovers first ─────────────────────────────
+# Every run used to leave a document behind when a walk failed halfway, and the
+# suite's account has been used by every run since the gate existed: 788 vr
+# documents, almost all named after a test. A list that big draws slowly on a
+# runner, and a slow list is a click that lands before its row does. Only rows
+# whose title begins with a walk's own name are removed (src/tools/test-data-clean.mjs).
+node src/tools/test-data-clean.mjs 2>&1 | tail -1 || true
+
 # ── 0. the shell each app carries is the shell in this repo ─────────
 # Eight apps hold a *copy* of src/packages/shell. Edit the shell, forget to stage,
 # and every suite below judges the old look and passes. That silence is what this
