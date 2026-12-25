@@ -180,8 +180,11 @@ flush_jobs() {
           code=$?
           echo "   — the retry failed too; its own tail:"
           tail -n 12 "${file%.label}.retry.log" 2>/dev/null || true
+          echo "   — every FAIL line of the retry:"
+          grep -E '^ *FAIL' "${file%.label}.retry.log" 2>/dev/null | head -n 20 || true
           echo "   — first attempt:"
           tail -n 12 "${file%.label}.log" 2>/dev/null || true
+          grep -E '^ *FAIL' "${file%.label}.log" 2>/dev/null | head -n 20 || true
         fi
       fi
       tally "$label" "$code"

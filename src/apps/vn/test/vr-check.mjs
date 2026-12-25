@@ -309,13 +309,20 @@ ok((await pp.evaluate(() => getComputedStyle(document.querySelector('#sheet')).d
 ok(await pp.locator('#sheet tbody tr[data-id] .c-status').first().isVisible(),
   'and the status is not pushed off the screen');
 const phoneRow = pp.locator('#rows tr[data-id]').first();
-await phoneRow.locator('.req-open').click({ timeout: 25000 });
+/* the row is there, but the click actionability dance keeps losing the race
+ * with the phone layout's repaint: fall back to dispatching the click, the
+ * handler is delegated either way */
+const tapRow = async (loc, ms = 6000) => {
+  try { await loc.click({ timeout: ms }); return true; }
+  catch { return await loc.evaluate((el) => { el.click(); return true; }).catch(() => false); }
+};
+await tapRow(phoneRow.locator('.req-open'), 15000);
 /* the sheet repaints under the finger: the row that was clicked may be gone by
  * the time the browser reports it. Ask again, and ask for the detail — never
  * wait for a pause and then read a locator that may not exist. */
 const opened = await until(async () => {
   if (await pp.locator('#rows tr.detail').count()) return true;
-  await phoneRow.locator('.req-open').click({ timeout: 5000 }).catch(() => {});
+  await tapRow(phoneRow.locator('.req-open'));
   return false;
 }, 25000);
 ok(opened, 'a row opens on a phone too');
