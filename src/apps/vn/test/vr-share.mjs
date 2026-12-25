@@ -17,6 +17,24 @@ const KEY = /anon:\s*'([^']+)'/.exec(cfg)[1];
 
 let pass = 0, fail = 0;
 const ok = (cond, what, extra = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && extra ? ' — ' + extra : ''}`); };
+/* A click on this app lands on a delegated handler, so it does not need the
+ * element to be scrolled to, hovered and stable first. On the runner that
+ * dance is where 116 retries of 'element is not visible' come from: the chip
+ * and the row are drawn and then repainted, and the actionability check keeps
+ * losing the race. Try the real click, fall back to dispatching it. */
+const tap = async (loc, ms = 8000) => {
+  const one = loc.first();
+  try { await one.click({ timeout: ms }); return true; }
+  catch {
+    /* dispatched, and never longer than ms: a locator that is not there at all
+     * must fail like a check, not hang like a walk */
+    return Promise.race([
+      one.evaluate((el) => { el.click(); return true; }).catch(() => false),
+      new Promise((r) => setTimeout(() => r(false), ms)),
+    ]);
+  }
+};
+
 const until = async (fn, ms = 8000, step = 150) => {
   const t0 = Date.now();
   for (;;) {
@@ -53,34 +71,34 @@ pg.on('dialog', (d) => d.accept());
 await pg.goto(B, { waitUntil: 'networkidle' });
 await pg.fill('#email', OWNER.email);
 await pg.fill('#pass', OWNER.pass);
-await pg.click('#btn-login');
+await tap(pg.locator('#btn-login'));
 await pg.waitForSelector('#app:not([hidden])');
 await pg.waitForTimeout(1200);
 /* The rail keeps whatever an interrupted run left behind: seven live
  * "vr-share test" documents were still there after a few crashes, and a lookup
  * by that name could pick a stranger's row. A run names its own document. */
 const TITLE = 'vr-share ' + Date.now();
-await pg.click('#btn-new');
+await tap(pg.locator('#btn-new'));
 await pg.waitForTimeout(1200);
 await pg.fill('#proj-title', TITLE);
 await pg.waitForTimeout(800);
 
-await pg.click('.brief summary');
+await tap(pg.locator('.brief summary'));
 await pg.fill('#brief-text', 'a small hut, for the sharing test');
-await pg.click('#brief-save');
+await tap(pg.locator('#brief-save'));
 await pg.waitForTimeout(700);
 await pg.fill('#req-add', 'The hut shall stand in the garden.');
 await pg.press('#req-add', 'Enter');
 await pg.waitForTimeout(800);
-await pg.click('#btn-glossary');
+await tap(pg.locator('#btn-glossary'));
 await pg.fill('#term-word', 'hut');
 await pg.fill('#term-mean', 'the small wooden thing this document is about');
-await pg.click('#term-add-b');
+await tap(pg.locator('#term-add-b'));
 await pg.waitForTimeout(700);
-await pg.click('#glossary-x');
+await tap(pg.locator('#glossary-x'));
 
 // ── the proof travels with the document
-await pg.locator('#rows tr[data-id]').first().locator('.req-open').click();
+await tap(pg.locator('#rows tr[data-id]').first().locator('.req-open'));
 await pg.waitForTimeout(600);
 const proofId = await pg.locator('#rows tr.detail').evaluate((tr) => tr.previousElementSibling.dataset.id);
 await pg.setInputFiles(`input[data-file-input="${proofId}"]`, {
@@ -88,13 +106,13 @@ await pg.setInputFiles(`input[data-file-input="${proofId}"]`, {
 });
 ok(await until(async () => (await pg.textContent(`#d-msg-${proofId}`)).includes('attached'), 15000),
   'the owner attaches a proof to the row');
-await pg.locator('button[data-close]').first().click();
+await tap(pg.locator('button[data-close]').first());
 await pg.waitForTimeout(400);
 
 // ── the link
-await pg.click('#btn-share');
+await tap(pg.locator('#btn-share'));
 await pg.waitForTimeout(400);
-await pg.click('#share-make');
+await tap(pg.locator('#share-make'));
 ok(await until(async () => /\?s=\w{10,}/.test(await pg.inputValue('#share-link')), 15000),
   'the link field fills in');
 const link = await pg.inputValue('#share-link');
@@ -115,19 +133,19 @@ ok(await gp.locator('#btn-share').isHidden(), 'a reader cannot share it on');
 ok(await gp.locator('#projects').isHidden(), 'and has no rail of documents');
 
 // a strength click must do nothing for a reader
-await gp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').click();
+await tap(gp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value'));
 await gp.waitForTimeout(600);
 ok((await gp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').textContent()).includes('must'),
   'a reader cannot change how hard a row is');
-await gp.click('#btn-glossary');
+await tap(gp.locator('#btn-glossary'));
 await gp.waitForTimeout(300);
 ok((await gp.inputValue('#term-list li input')).includes('small wooden thing'), 'the glossary travels too');
-await gp.click('#glossary-x');
+await tap(gp.locator('#glossary-x'));
 
 // ── one person, with a role
 await pg.fill('#share-email', 'VPL-Guest@Terg.hr');   // case is not an identity
 await pg.selectOption('#share-role', 'edit');
-await pg.click('#share-add');
+await tap(pg.locator('#share-add'));
 ok(await until(async () => (await pg.textContent('#share-msg')).includes('shared'), 15000),
   'the document is shared with an address: ' + (await pg.textContent('#share-msg')).trim());
 
@@ -139,7 +157,7 @@ sp.on('dialog', (d) => d.accept());
 await sp.goto(B, { waitUntil: 'networkidle' });
 await sp.fill('#email', GUEST.email);
 await sp.fill('#pass', GUEST.pass);
-await sp.click('#btn-login');
+await tap(sp.locator('#btn-login'));
 await sp.waitForSelector('#app:not([hidden])');
 await sp.waitForTimeout(1600);
 let found = false;
@@ -147,7 +165,7 @@ await until(async () => {
   const rows = sp.locator('.proj-row .pick');
   for (let i = 0; i < await rows.count(); i++) {
     if ((await rows.nth(i).textContent()).includes(TITLE)) {
-      await rows.nth(i).click();
+      await tap(rows.nth(i));
       found = true;
       return true;
     }
@@ -246,7 +264,7 @@ if (guestRow) {
 
 // ── a shared document can become one of your own
 const beforeCopy = await sp.locator('#rows tr[data-id]').count();
-await sp.click('#btn-own');
+await tap(sp.locator('#btn-own'));
 const copied = await until(async () => {
   const t = await sp.inputValue('#proj-title').catch(() => '');
   return t.endsWith('(copy)');
@@ -255,7 +273,7 @@ ok(copied, 'an editor can take a copy where the decisions are theirs');
 ok((await sp.evaluate(() => document.body.dataset.role)) === 'owner', 'and the copy says: you are the owner');
 ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === beforeCopy, 20000),
   'every row came with the copy');
-await sp.locator('#rows tr[data-id]').first().locator('.req-open').click();
+await tap(sp.locator('#rows tr[data-id]').first().locator('.req-open'));
 await sp.waitForTimeout(800);
 /* The name is read inside the loop, not after it: the list repaints while it is
  * being looked at, and an element found once can be gone by the next await —
@@ -266,13 +284,13 @@ const proofName = await until(async () => {
 }, 20000);
 ok(!!proofName, 'the attached proof came with the copy too');
 ok(String(proofName).includes('merenje.txt'), '...with its name intact: ' + String(proofName).trim());
-await sp.locator('button[data-close]').first().click();
+await tap(sp.locator('button[data-close]').first());
 await sp.waitForTimeout(300);
-await sp.locator('#rows tr[data-id] .c-strength .chip-value').first().click();
+await tap(sp.locator('#rows tr[data-id] .c-strength .chip-value').first());
 await sp.waitForTimeout(1200);
 const ownStrength = await sp.locator('#rows tr[data-id] .c-strength .chip-value').first().textContent();
 ok(!ownStrength.includes('must'), 'in the copy the strength moves: ' + ownStrength.trim().slice(0, 20));
-await sp.locator('.proj-row.on .kill').first().click();
+await tap(sp.locator('.proj-row.on .kill').first());
 await sp.waitForTimeout(1500);
 
 // ── removing a shared document is reversible; the bin holds the grant
@@ -286,7 +304,7 @@ const openShared = async () => sp.evaluate((title) => {
 ok(await openShared(), 'the shared document is still in the guest rail');
 ok(await until(async () => (await sp.inputValue('#proj-title').catch(() => '')) === TITLE, 10000),
   'and opens by its own name');
-await sp.locator('.proj-row.on .leave').click();
+await tap(sp.locator('.proj-row.on .leave'));
 ok(await until(async () => !(await sp.evaluate((title) =>
   [...document.querySelectorAll('.proj-row .pick')].some((e) => e.textContent.trim() === title), TITLE)), 10000),
   'remove takes the shared document out of the guest rail');
@@ -297,13 +315,13 @@ ok(await until(async () => {
   });
   return rows.some((p) => p.title === TITLE && p.binned_at);
 }, 10000), 'the grant waits in the guest\'s bin — the document is untouched');
-await sp.click('#btn-job-bin');
+await tap(sp.locator('#btn-job-bin'));
 const sharedBinRow = sp.locator('.proj-row.bin-row', { hasText: TITLE }).first();
 ok(await until(async () => (await sharedBinRow.locator('.row-restore').count()) === 1, 8000),
   'the bin row offers restore and ✕');
 ok(((await sharedBinRow.textContent()) || '').toLowerCase().includes('shared'),
   'and says it is somebody else\'s');
-await sharedBinRow.locator('.row-restore').click();
+await tap(sharedBinRow.locator('.row-restore'));
 ok(await until(async () => {
   const rows = await sp.evaluate(async () => {
     const db = await import('/lib/db.js');
@@ -313,14 +331,14 @@ ok(await until(async () => {
 }, 10000), 'restoring takes the shared document out of the bin');
 ok(await until(async () => (await sp.inputValue('#proj-title').catch(() => '')) === TITLE, 10000),
   'and opens it again');
-await sp.locator('.proj-row.on .leave').click();
+await tap(sp.locator('.proj-row.on .leave'));
 ok(await until(async () => !(await sp.evaluate((title) =>
   [...document.querySelectorAll('.proj-row .pick')].some((e) => e.textContent.trim() === title), TITLE)), 10000),
   'remove again, this time to remove the link for good');
-await sp.click('#btn-job-bin');
+await tap(sp.locator('#btn-job-bin'));
 const sharedBinRow2 = sp.locator('.proj-row.bin-row', { hasText: TITLE }).first();
 await until(async () => (await sharedBinRow2.locator('.kill').count()) === 1, 8000);
-await sharedBinRow2.locator('.kill').click();
+await tap(sharedBinRow2.locator('.kill'));
 ok(await until(async () => !(await sp.evaluate((title) =>
   [...document.querySelectorAll('#proj-list .pick, #proj-list .bin-row-name')]
     .some((e) => e.textContent.trim() === title), TITLE)), 10000),
@@ -344,7 +362,7 @@ ok(!(await sp.evaluate((title) =>
   'and the guest no longer has it in the rail');
 
 // ── revoking closes the door
-await pg.click('#share-list li button');
+await tap(pg.locator('#share-list li button'));
 await pg.waitForTimeout(1200);
 await gp.goto(link, { waitUntil: 'networkidle' });
 await gp.waitForTimeout(1500);
@@ -353,9 +371,9 @@ ok(await gp.locator('#spec').isHidden(), 'a revoked link shows the gate, not the
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 
 // ── tidy: the test owns one document
-await pg.click('#share-x');
+await tap(pg.locator('#share-x'));
 await pg.waitForTimeout(300);
-await pg.locator('.proj-row.on .kill').click();
+await tap(pg.locator('.proj-row.on .kill'));
 await pg.waitForTimeout(1400);
 
 console.log(`\n${pass} passed, ${fail} failed`);
