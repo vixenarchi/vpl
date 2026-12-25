@@ -16,7 +16,7 @@ const URL_ = /url:\s*'([^']+)'/.exec(cfg)[1];
 const KEY = /anon:\s*'([^']+)'/.exec(cfg)[1];
 
 let pass = 0, fail = 0;
-const ok = (cond, what) => { cond ? pass++ : fail++; console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${what}`); };
+const ok = (cond, what, extra = '') => { cond ? pass++ : fail++; console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${what}${!cond && extra ? ' — ' + extra : ''}`); };
 const until = async (fn, ms = 8000, step = 150) => {
   const t0 = Date.now();
   for (;;) {
@@ -167,12 +167,17 @@ ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2
   'an editor may add a row: ' + (await sp.locator('#rows tr[data-id]').count()) + ' rows');
 
 // decisions are not
-/* the row may still be arriving: a chip that is not on screen is not a refusal */
-await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').waitFor({ state: 'visible', timeout: 20000 });
-await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').click();
+/* The click is on the chip's own handler (a document-level listener), so it is
+ * dispatched rather than aimed: a click that Playwright must scroll to and
+ * hover is a click that times out on a slow runner for reasons that have
+ * nothing to do with the guard being tested. What is asserted is the outcome:
+ * the chip still says must. */
+const gchip = sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value');
+const gbefore = (await gchip.count()) ? (await gchip.textContent()).trim() : '(no chip in the row)';
+if (await gchip.count()) await gchip.first().evaluate((el) => el.click());
 await sp.waitForTimeout(700);
-ok((await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').textContent()).includes('must'),
-  'an editor cannot change the strength on screen');
+const gafter = (await gchip.count()) ? (await gchip.textContent()).trim() : '(no chip in the row)';
+ok(gafter.includes('must'), 'an editor cannot change the strength on screen', `${gbefore} → ${gafter}`);
 
 // ── and the database says the same thing, in its own words
 /* The shared document, by name — not "the first row the guest can see". A guest
