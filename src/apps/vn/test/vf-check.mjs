@@ -59,10 +59,26 @@ const watch = (page, label) => {
   page.on('dialog', (d) => d.accept());
 };
 
+/* A field that is drawn under a dialog (or below a list that is still
+ * repainting) is not a field that is gone. type() waits for it to be on screen
+ * and, if it never is, says which field and for how long — the runner's failure
+ * used to be 120 lines of 'element is not visible' with no name in them. */
+const type = async (loc, value, ms = 30000) => {
+  const t0 = Date.now();
+  for (;;) {
+    if (await loc.isVisible().catch(() => false)) { await loc.fill(value); return; }
+    if (Date.now() - t0 > ms) {
+      const name = await loc.evaluate((e) => e.id || e.name || e.tagName).catch(() => '(gone)');
+      throw new Error(`type: #${name} stayed hidden for ${ms} ms`);
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+};
+
 async function login(pg, who) {
   await pg.goto(B, { waitUntil: 'networkidle' });
-  await pg.fill('#email', who.email);
-  await pg.fill('#pass', who.pass);
+  await type(pg.locator('#email'), who.email);
+  await type(pg.locator('#pass'), who.pass);
   await pg.click('#btn-login');
   await pg.waitForSelector('#app:not([hidden])', { timeout: 25000 });
 }
@@ -84,8 +100,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'vf-check-'));
     try { sentEmail = JSON.parse(r.postData() || '{}').email || ''; } catch { /* ignore */ }
   });
   await g.goto(B, { waitUntil: 'networkidle' });
-  await g.fill('#email', 'SomeName');
-  await g.fill('#pass', 'not-the-password');
+  await type(g.locator('#email'), 'SomeName');
+  await type(g.locator('#pass'), 'not-the-password');
   await g.click('#btn-login');
   ok(await until(async () => (await g.textContent('#gate-msg')).trim() !== 'signing in…' && (await g.textContent('#gate-msg')).trim() !== '', 12000),
     'a bare username is sent and answered');
@@ -109,7 +125,7 @@ ok(await until(() => pg.evaluate(() => {
   const t = document.querySelector('#dir-title');
   return !!t && t.value === '' && t.offsetParent !== null;
 }), 15000), 'a new folder starts with no name and an open pane');
-await pg.fill('#dir-title', DIR);
+await type(pg.locator('#dir-title'), DIR);
 /* The folder's name saves on a debounce: wait for the row, not for the clock. */
 ok(await until(() => pg.evaluate(async (t) => {
   const db = await import('/lib/db.js');
@@ -383,7 +399,7 @@ await pg.evaluate(async ({ dir, sub }) => {
 
 await pg.click('#btn-share');
 await pg.waitForSelector('#share[open]');
-await pg.fill('#share-email', GUEST.email);
+await type(pg.locator('#share-email'), GUEST.email);
 await pg.selectOption('#share-role', 'edit');
 await pg.click('#share-add button[type=submit]');
 ok(await until(async () => {
@@ -414,7 +430,7 @@ ok(await gp.locator('#btn-upload').isVisible(), 'a colleague with edit rights ma
 /* The rail shows folders only, so a search that looked at the rail would say
  * "nothing matches" to the one question people ask it. It looks at files too,
  * and a file it finds says which folder to open. */
-await pg.fill('#q', '' + STAMP);
+await type(pg.locator('#q'), '' + STAMP);
 ok(await until(async () => (await pg.$$eval('#list-items .tree-hit', (n) => n.length)) > 0, 15000),
   'searching finds a file, not only folders');
 const found = await pg.$$eval('#list-items .tree-hit .li-title', (ns) => ns.map((n) => n.textContent));
@@ -424,10 +440,10 @@ ok(places.length > 0 && places.some((p) => p.includes(DIR)),
   'and it says which folder it lives in', JSON.stringify(places));
 
 /* A search for something nobody has says so, rather than showing everything. */
-await pg.fill('#q', 'nema-ovoga-' + STAMP);
+await type(pg.locator('#q'), 'nema-ovoga-' + STAMP);
 ok(await until(async () => (await pg.textContent('#list-empty') || '').includes('nothing'), 10000),
   'a search with no hits says nothing matches');
-await pg.fill('#q', '');
+await type(pg.locator('#q'), '');
 await pg.waitForTimeout(400);
 
 /* ── 5c. what the dock is told about the tree ──────────────── */

@@ -288,8 +288,13 @@ await tap(sp.locator('button[data-close]').first());
 await sp.waitForTimeout(300);
 await tap(sp.locator('#rows tr[data-id] .c-strength .chip-value').first());
 await sp.waitForTimeout(1200);
-const ownStrength = await sp.locator('#rows tr[data-id] .c-strength .chip-value').first().textContent();
-ok(!ownStrength.includes('must'), 'in the copy the strength moves: ' + ownStrength.trim().slice(0, 20));
+/* read inside the wait: the row repaints after the click, and an element found
+ * once can be gone by the next await (same lesson as the proof's name above) */
+const ownStrength = await until(async () => {
+  const el = sp.locator('#rows tr[data-id] .c-strength .chip-value').first();
+  return (await el.count()) ? (await el.textContent().catch(() => '')) : '';
+}, 20000);
+ok(!!ownStrength && !ownStrength.includes('must'), 'in the copy the strength moves: ' + String(ownStrength).trim().slice(0, 20));
 await tap(sp.locator('.proj-row.on .kill').first());
 await sp.waitForTimeout(1500);
 
