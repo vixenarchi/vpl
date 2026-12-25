@@ -118,6 +118,9 @@ console.log('\nvn · admin\n');
 /* ── 3. the owner ─────────────────────────────────────────────────────── */
 {
   const { ctx, pg } = await chair(ADMIN);
+  /* the page repaints after it learns who is signed in: give the second
+   * render its round trip before reading the buttons off the screen */
+  for (let i = 0; i < 30 && (await controls(pg)) === 0; i++) await pg.waitForTimeout(200);
   check(await controls(pg) > 0, 'an owner sees the controls');
   const ownRowDisabled = await pg.locator(`#members .row[data-member="${ADMIN.email.toLowerCase()}"] [data-rm]`).isDisabled().catch(() => null);
   check(ownRowDisabled === true, 'the owner cannot remove their own row');

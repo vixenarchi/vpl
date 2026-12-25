@@ -235,6 +235,8 @@ run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE
 # HTML with og: tags, text/markdown to whoever asks, and a real 404 — the Pages
 # Function from src/apps/vn/functions/s/, against a faked rpc and no network
 run "vn · share link" node src/apps/vn/test/share-link.mjs
+# the team list has an owner and a link: read by link (anon), write by an owner only
+run "vn · admin" env APP_URL="http://127.0.0.1:${PORT[vn]}" node src/apps/vn/test/admin-check.mjs
 # ── 3. each app's own suite ─────────────────────────────────────────
 cd src/apps/vn/test
 lane vn
