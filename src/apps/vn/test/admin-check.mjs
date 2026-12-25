@@ -20,6 +20,14 @@ import { OWNER, GUEST } from './_account.mjs';
 const BASE = (process.env.APP_URL || `http://127.0.0.1:${process.env.PORT || 8102}`).replace(/\/$/, '');
 const TMP = `admin-check-${Date.now()}@example.invalid`;
 
+/* The owner chair is the suite's account unless the project keeps a separate
+ * one: VPL_ADMIN_EMAIL / VPL_ADMIN_PASS, falling back to VPL_EMAIL / VPL_PASS.
+ * An owner is a person in team_members with role 'owner' — the same role the
+ * policy reads — not a flag in this file. */
+const ADMIN = (process.env.VPL_ADMIN_EMAIL && process.env.VPL_ADMIN_PASS)
+  ? { email: process.env.VPL_ADMIN_EMAIL, pass: process.env.VPL_ADMIN_PASS }
+  : OWNER;
+
 let pass = 0, fail = 0;
 const check = (ok, label, extra = '') => {
   if (ok) { pass++; console.log(`  ok   ${label}`); return; }
@@ -109,9 +117,9 @@ console.log('\nvn · admin\n');
 
 /* ── 3. the owner ─────────────────────────────────────────────────────── */
 {
-  const { ctx, pg } = await chair(OWNER);
+  const { ctx, pg } = await chair(ADMIN);
   check(await controls(pg) > 0, 'an owner sees the controls');
-  const ownRowDisabled = await pg.locator(`#members .row[data-member="${OWNER.email.toLowerCase()}"] [data-rm]`).isDisabled().catch(() => null);
+  const ownRowDisabled = await pg.locator(`#members .row[data-member="${ADMIN.email.toLowerCase()}"] [data-rm]`).isDisabled().catch(() => null);
   check(ownRowDisabled === true, 'the owner cannot remove their own row');
 
   await pg.fill('#f-email', TMP);

@@ -50,6 +50,7 @@ function paint() {
   } else {
     $('#viewer').textContent = `signed in as an owner (${me.email}).`;
   }
+  $('#add-wrap').hidden = !can;
   $('#f-go').disabled = !can;
   for (const f of [$('#f-email'), $('#f-name'), $('#f-role'), $('#f-about')]) f.disabled = !can;
   if (!can) return;
