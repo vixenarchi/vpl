@@ -80,6 +80,19 @@ jobs:
             printf 'VPL_SUPABASE_ANON=%s\n' "$VPL_SUPABASE_ANON"
           } > ~/.config/vpl/test.env
           chmod 600 ~/.config/vpl/test.env
+          # the agent's own account, for the two walks that hand work to an agent
+          # (va-handoff and va-workshop run the worker with it). Optional: without
+          # it those walks cannot run, and the gate says so instead of guessing.
+          if [ -n "${{ secrets.VPL_AGENT_EMAIL }}" ] && [ -n "${{ secrets.VPL_AGENT_PASS }}" ]; then
+            {
+              printf 'VPL_AGENT_EMAIL=%s\n' "${{ secrets.VPL_AGENT_EMAIL }}"
+              printf 'VPL_AGENT_PASS=%s\n'  "${{ secrets.VPL_AGENT_PASS }}"
+            } > ~/.config/vpl/agent.env
+            chmod 600 ~/.config/vpl/agent.env
+            echo "agent account: written (VPL_AGENT_EMAIL/PASS)"
+          else
+            echo "agent account: VPL_AGENT_EMAIL / VPL_AGENT_PASS not set — the hand-off walks will not find an agent"
+          fi
 
       - name: preflight (can a runner reach the database, and does the account sign in)
         # A walk that cannot reach the database fails as a wall of TimeoutErrors and a
@@ -130,6 +143,7 @@ jobs:
       - name: gate
         env:
           VPL_ALLOW_REMOTE: 1   # e2e walks the real database from a runner
+          VPL_JOBS: 2           # two cores: four browsers at once is how a 30s action times out
         run: ./src/tools/test-all.sh
 
   deploy-static:
