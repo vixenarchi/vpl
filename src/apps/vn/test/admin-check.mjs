@@ -54,6 +54,19 @@ async function chair(creds) {
   return { ctx, pg };
 }
 
+/* the page repaints after it learns who signed in; a text read straight after
+ * the click can still be the previous render on a slow runner */
+const until = async (fn, ms = 15000) => {
+  const t0 = Date.now();
+  for (;;) {
+    let v = false;
+    try { v = await fn(); } catch { v = false; }
+    if (v) return v;
+    if (Date.now() - t0 > ms) return false;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+};
+
 const rowCount = (pg) => pg.locator('#members .row').count();
 const controls = (pg) => pg.locator('#members [data-role]').count();
 
@@ -65,8 +78,9 @@ console.log('\nvn · admin\n');
   const n = await rowCount(pg);
   check(n > 0, 'the list is readable by whoever has the link', `${n} rows`);
   check(await controls(pg) === 0, 'a viewer is offered no buttons');
+  const anonNote = await until(async () => /link/i.test(await pg.locator('#viewer').innerText()), 15000);
   const note = await pg.locator('#viewer').innerText();
-  check(/link/i.test(note), 'the page says why it is read-only', note.slice(0, 80));
+  check(anonNote, 'the page says why it is read-only', note.slice(0, 80));
   const anonInsert = await pg.evaluate(async () => {
     const cfg = window.__VPL_CONFIG__ || {};
     try {
@@ -88,8 +102,9 @@ console.log('\nvn · admin\n');
   const n = await rowCount(pg);
   check(n > 0, 'a guest reads the list', `${n} rows`);
   check(await controls(pg) === 0, 'a guest is offered no controls');
+  const guestNote = await until(async () => /read-only/i.test(await pg.locator('#viewer').innerText()), 15000);
   const note = await pg.locator('#viewer').innerText();
-  check(/read-only/i.test(note), 'the page tells a guest it is read-only', note.slice(0, 80));
+  check(guestNote, 'the page tells a guest it is read-only', note.slice(0, 80));
 
   /* the policy, asked straight from node with the guest's own token: an update
    * of the owner's row changes nothing — a policy says no by touching no rows */

@@ -25,6 +25,12 @@ trap cleanup EXIT
 # and so does anything else a test needs, in ~/.config/vpl/test.env
 [ -f "$HOME/.config/vpl/test.env" ] && set -a && . "$HOME/.config/vpl/test.env" && set +a
 
+# A slower machine is not a broken app: VPL_ACTION_TIMEOUT raises Playwright's
+# 30 s action ceiling for every walk (see src/apps/vn/test/_timeout.mjs).
+if [ -n "${VPL_ACTION_TIMEOUT:-}" ]; then
+  export NODE_OPTIONS="${NODE_OPTIONS:-} --import file://$root/src/apps/vn/test/_timeout.mjs"
+fi
+
 if [ "$PROD" != "1" ]; then
   for app in vn vi vr vz vd vc vp va vf; do
     if ! curl -sf -o /dev/null "http://127.0.0.1:${PORT[$app]}/"; then

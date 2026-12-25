@@ -47,7 +47,9 @@ await pg.route('**/rest/v1/vr_projects?*', async (route) => {
   try {
     const resp = await route.fetch();
     await new Promise((r) => setTimeout(r, 700));
-    await route.fulfill({ response: resp });
+    // the page may have moved on while the answer was held: a route already
+    // handled by a navigation is not a failure of the thing under test
+    await route.fulfill({ response: resp }).catch(() => {});
   } finally {
     releaseCreate();
   }
@@ -57,7 +59,7 @@ await pg.route('**/rest/v1/vr_reqs?*', async (route) => {
   try {
     const resp = await route.fetch();
     await new Promise((r) => setTimeout(r, 3500));
-    await route.fulfill({ response: resp });
+    await route.fulfill({ response: resp }).catch(() => {});
   } finally {
     releaseHeld();
   }

@@ -144,6 +144,7 @@ jobs:
         env:
           VPL_ALLOW_REMOTE: 1   # e2e walks the real database from a runner
           VPL_JOBS: 2           # two cores: four browsers at once is how a 30s action times out
+          VPL_ACTION_TIMEOUT: 60000   # a slow runner is not a broken app (src/apps/vn/test/_timeout.mjs)
         run: ./src/tools/test-all.sh
 
   deploy-static:

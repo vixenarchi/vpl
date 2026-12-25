@@ -167,6 +167,8 @@ ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2
   'an editor may add a row: ' + (await sp.locator('#rows tr[data-id]').count()) + ' rows');
 
 // decisions are not
+/* the row may still be arriving: a chip that is not on screen is not a refusal */
+await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').waitFor({ state: 'visible', timeout: 20000 });
 await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').click();
 await sp.waitForTimeout(700);
 ok((await sp.locator('#rows tr[data-id]').first().locator('.c-strength .chip-value').textContent()).includes('must'),

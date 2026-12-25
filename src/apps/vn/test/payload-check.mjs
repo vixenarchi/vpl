@@ -65,7 +65,13 @@ try {
     process.exit(78);
   }
 
-  const rows = await page.$$eval('#list-items button[data-id]', (bs) => bs.length);
+  /* the list is drawn after the answer lands; on a slow runner 3.5 s is a
+   * guess, and an empty screen here would read as "this account has no notes" */
+  let rows = 0;
+  for (let i = 0; i < 100 && !rows; i++) {
+    rows = await page.$$eval('#list-items button[data-id]', (bs) => bs.length).catch(() => 0);
+    if (!rows) await page.waitForTimeout(200);
+  }
   if (!rows) {
     console.log('  skip: the test account has no notes');
     process.exit(78);
