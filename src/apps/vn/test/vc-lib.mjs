@@ -16,6 +16,7 @@
  *   VC_URL=https://vc.terg.hr node vc-lib.mjs
  */
 import { chromium } from 'playwright';
+import { shot } from './_shots.mjs';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stable } from './_wait.mjs';
@@ -285,7 +286,7 @@ ok((await pg.textContent('#lib-chars')).includes(String((await pg.inputValue('#l
 ok(await until(async () => !(await pg.locator('#lib-file-line').isHidden())), 'the original is kept, and named');
 ok((await pg.textContent('#lib-file-line')).includes('.pdf'),
   'the line says which file: ' + (await pg.textContent('#lib-file-line')).slice(0, 60));
-await pg.locator('#lib-dialog').screenshot({ path: '/home/vergovic/vixen/src/.shots/lib-pdf.png' }).catch(() => {});
+await pg.locator('#lib-dialog').screenshot({ path: shot('lib-pdf.png') }).catch(() => {});
 await pg.click('#lib-save');
 ok(await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: 'PDF — ' + STAMP }).count()) === 1),
   'a standard from a pdf is kept like any other');

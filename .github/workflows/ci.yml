@@ -120,14 +120,11 @@ jobs:
         env:
           VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
           VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        # the example carries the shape, src/tools/config.sh carries the doors too
+        # (proxy, search, door) — a gate that builds the file without them walks a
+        # page nobody has: "no door configured" and vp-check blames the app
         run: |
-          for app in src/apps/*/; do
-            a=$(basename "$app")
-            [ -f "src/apps/$a/config.example.js" ] || continue
-            sed -e "s|https://YOUR-PROJECT.supabase.co|$VPL_SUPABASE_URL|" \
-                -e "s|YOUR-ANON-KEY|$VPL_SUPABASE_ANON|" \
-                "src/apps/$a/config.example.js" > "src/apps/$a/config.local.js"
-          done
+          ./src/tools/config.sh
           echo "config.local.js written for: $(ls src/apps/*/config.local.js | wc -l) apps"
 
       - name: gate
@@ -149,14 +146,7 @@ jobs:
         env:
           VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
           VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
-        run: |
-          for app in src/apps/*/; do
-            a=$(basename "$app")
-            [ -f "src/apps/$a/config.example.js" ] || continue
-            sed -e "s|https://YOUR-PROJECT.supabase.co|$VPL_SUPABASE_URL|" \
-                -e "s|YOUR-ANON-KEY|$VPL_SUPABASE_ANON|" \
-                "src/apps/$a/config.example.js" > "src/apps/$a/config.local.js"
-          done
+        run: ./src/tools/config.sh
 
       - name: deploy the nine (wrangler picks CLOUDFLARE_API_TOKEN up from the environment)
         env:

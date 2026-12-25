@@ -10,12 +10,13 @@
  *   VPL_PROD=1 node vc-batch.mjs
  */
 import { chromium } from 'playwright';
+import { SHOTS } from './_shots.mjs';
 import { join } from 'node:path';
 import { OWNER } from './_account.mjs';
 
 const PROD = process.env.VPL_PROD === '1';
 const BASE = process.env.VC_URL || (PROD ? 'https://vc.terg.hr' : 'http://127.0.0.1:8105');
-const OUT = '/home/vergovic/vixen/.shots';
+const OUT = SHOTS;
 let ok = 0, bad = 0;
 const chk = (name, cond, got = '') => {
   if (cond) { ok += 1; console.log('  ✓ ' + name); }

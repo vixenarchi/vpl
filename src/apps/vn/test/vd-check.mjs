@@ -5,6 +5,7 @@
  *   VD_URL=https://vd.terg.hr node vd-check.mjs
  */
 import { chromium } from 'playwright';
+import { shot } from './_shots.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -260,12 +261,12 @@ await pg.setViewportSize({ width: 390, height: 844 });
 await pg.waitForTimeout(500);
 const wide = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 ok(wide === 0, 'a phone does not scroll sideways (' + wide + ' px)');
-await pg.screenshot({ path: '/home/vergovic/vixen/src/.shots/vd-phone.png', fullPage: false });
+await pg.screenshot({ path: shot('vd-phone.png'), fullPage: false });
 const cols = await pg.evaluate(() => getComputedStyle(document.querySelector('.work')).gridTemplateColumns);
 ok(!/\d+px \d+px/.test(cols), 'inputs and output sit one under the other');
 await pg.setViewportSize({ width: 1400, height: 950 });
 await pg.waitForTimeout(400);
-await pg.screenshot({ path: '/home/vergovic/vixen/src/.shots/vd-desktop.png', fullPage: false });
+await pg.screenshot({ path: shot('vd-desktop.png'), fullPage: false });
 
 /* ── tidy: the owner's job goes, and so does the guest's ────────── */
 await pg.click('#proj-list .proj-row.on .kill');
