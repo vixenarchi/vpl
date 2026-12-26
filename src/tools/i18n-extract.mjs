@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+/* i18n-extract — pull every label the suite shows, into one catalogue.
+ *
+ * A label is a piece of text a person reads: the text between two tags in an
+ * app's HTML, or the words the app itself puts in a button. The key is the
+ * English text itself, verbatim, so a translator sees the sentence and the code
+ * needs no invented identifiers.
+ *
+ *   node src/tools/i18n-extract.mjs            # writes src/packages/shell/lang/en.json
+ *   node src/tools/i18n-extract.mjs --check    # exit 1 if the catalogue is stale
+ *
+ * What is skipped: anything inside <script>, <style>, <code>, <pre>; text that
+ * looks like a number, a path, a URL, or a single punctuation mark.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = path.join(ROOT, 'src/packages/shell/lang/en.json');
+const APPS = path.join(ROOT, 'src/apps');
+
+const SKIP = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE']);
+const NOISE = /^(https?:|\/|[0-9]+(\.\d+)?|[-–—•·…+*×✓✕]+|[a-z0-9-]+\.[a-z]{2,})$/i;
+
+function labelsFromHtml(file) {
+  let s = fs.readFileSync(file, 'utf8');
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  // drop the bodies of elements whose text is not a label
+  s = s.replace(/<(script|style|code|pre)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  const out = [];
+  for (const m of s.matchAll(/>([^<>]+)</g)) {
+    const t = m[1].replace(/\s+/g, ' ').trim();
+    if (t.length < 2 || t.length > 160) continue;
+    if (NOISE.test(t)) continue;
+    if (!/[a-zA-Zåäöčćđšžüß]/.test(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+function walk(dir, ext) {
+  const r = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name === 'node_modules' || e.name === 'test' || e.name === 'vendor') continue;
+      r.push(...walk(p, ext));
+    } else if (e.name.endsWith(ext)) r.push(p);
+  }
+  return r;
+}
+
+const files = walk(APPS, '.html');
+const set = new Set();
+for (const f of files) for (const t of labelsFromHtml(f)) set.add(t);
+
+const labels = [...set].sort((a, b) => a.localeCompare(b, 'en'));
+const doc = {};
+for (const l of labels) doc[l] = l;
+
+const json = JSON.stringify(doc, null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (cur !== json) { console.error('i18n: en.json is stale — run node src/tools/i18n-extract.mjs'); process.exit(1); }
+  console.log(`i18n: en.json is current — ${labels.length} labels`);
+  process.exit(0);
+}
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, json);
+console.log(`i18n: ${labels.length} labels from ${files.length} html files -> ${path.relative(ROOT, OUT)}`);

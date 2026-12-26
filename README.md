@@ -117,6 +117,7 @@ Every rule that has cost somebody a bug is in **[`src/docs/rules.md`](src/docs/r
 | [`src/docs/api.md`](src/docs/api.md) | the way an agent works without a browser: `src/tools/vpl-api.mjs` and the five MCP tools |
 | [`src/docs/chat.md`](src/docs/chat.md) | chat/team bus: tables, RPCs, CLI, remote-agent connection (e.g. particle1) |
 | [`src/docs/rules.md`](src/docs/rules.md) | every rule that cost somebody a bug, with the test that proves it |
+| [`src/docs/i18n.md`](src/docs/i18n.md) | languages: the label catalogue (en/hr/de), the runtime, the setting |
 | [`src/docs/evolution_history/`](src/docs/evolution_history/README.md) | the working papers: the journal, the day-one specification, the drift list |
 
 An agent can pick this up as it stands: `src/skills/vpl-notes` (a note, its body, a share) and `src/skills/vpl-apps` (a project, its rows, a share) are two skills with working scripts, and `src/tools/vpl-mcp.mjs` is the same surface over MCP.

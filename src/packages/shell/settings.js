@@ -23,6 +23,12 @@ import {
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi, proxyFetch,
 } from './ai.js';
+import { LANGUAGES, currentLang, setLang, initI18n } from './i18n.js';
+
+/* The language is a setting like the theme: chosen once, remembered per person.
+ * settings.js is the one module every app imports, so the boot call lives here
+ * and a new app gets it by importing the dialog it already imports. */
+if (typeof document !== 'undefined') initI18n();
 
 export const THEMES = [
   { id: 'light', label: 'paper', note: 'the default' },
@@ -143,6 +149,12 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
           </button>`).join('')}
       </div>
       <p class="set-note">a theme is a palette; it changes colour, never a button's meaning.</p>
+      <div class="set-row">
+        <label for="set-lang">language</label>
+        <select id="set-lang">
+          ${LANGUAGES.map((l) => `<option value="${esc(l.id)}">${esc(l.label)}</option>`).join('')}
+        </select>
+      </div>
     </section>
 
     ${account ? `
@@ -273,7 +285,15 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       b.setAttribute('aria-pressed', String(on));
       b.classList.toggle('on', on);
     });
+    const lang = dialog.querySelector('#set-lang');
+    if (lang) lang.value = currentLang();
   }
+
+  dialog.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'set-lang') {
+      setLang(e.target.value).then(() => say('language: ' + e.target.value, 'ok'));
+    }
+  });
 
   function say(text, state = '') {
     note = text;

@@ -8,6 +8,18 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+### Added
+
+- **The suite can speak other languages.** Every visible label was pulled into
+  one catalogue (`src/packages/shell/lang/en.json` — 408 labels, the key is the
+  English sentence itself) by `src/tools/i18n-extract.mjs`, and two languages
+  were written over it: hrvatski (`hr.json`) and Deutsch (`de.json`).
+  `src/packages/shell/i18n.js` swaps the labels when the language is not
+  English; the choice is a `language` select in the theme tab of the settings
+  dialog, remembered per person in `localStorage['vpl.lang']` — the same place
+  the theme lives. The language files travel with the shell: `stage.sh` copies
+  `vendor/lang/` into every app. See [`src/docs/i18n.md`](src/docs/i18n.md).
+
 ## [0.20.0] - 2026-12-26
 
 ### Added

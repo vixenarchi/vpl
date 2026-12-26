@@ -171,16 +171,35 @@ public by design, because the lock is row level security. The migrations are
 pushed from `src/supabase` (`supabase db push`), and the filename is the date, so
 the order is the history.
 
+### The same thing on a GitHub runner
+
+`.github/workflows/ci.yml` does what the three lines above do, on every push to
+`master`: the gate (`src/tools/test-all.sh`), and only after it is green the
+nine Pages deploys (`deploy-static`) and the services step (`deploy-services`,
+skipped-by-config until the VM secrets are set). The gate needs six secrets —
+`VPL_EMAIL`, `VPL_PASS`, `VPL_GUEST_EMAIL`, `VPL_GUEST_PASS`,
+`VPL_SUPABASE_URL`, `VPL_SUPABASE_ANON`; the deploys need
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. A missing secret is named in
+an annotation before the gate starts, not discovered in a log nobody reads.
+
+The runner is two cores, so the gate runs **one lane** (`VPL_JOBS: 1`, 120 min):
+a lane that finishes faster than the machine can keep up is not a faster gate.
+`./src/deploy` accepts either a `wrangler login` or a `CLOUDFLARE_API_TOKEN` in
+the environment as the sign-in.
+
 ## What is checked
 
-`./src/tools/test-all.sh` — **89 groups in 38 lanes** across the nine apps:
-every app walked like a person, the shared shell in all nine, sharing and
-authorisation with two roles and a stranger, the reversible shared bin in every
-app shape, the relay's door and limits, the password change, secrets over every
-commit, and the public addresses. `VPL_JOBS=8` runs eight lanes at a time; the
-last local run was **93 passed, 0 failed, 0 skipped** (stage, version, syntax and
-secrets plus the 89 groups). A group that exits `78` counts as skipped, and a
-skip is not a pass.
+`./src/tools/test-all.sh` — **97 groups** across the nine apps: every app
+walked like a person, the shared shell in all nine, sharing and authorisation
+with two roles and a stranger, the reversible shared bin in every app shape, the
+relay's door and limits, the password change, the admin page's three chairs
+(link, guest, owner), the router stats page (`no data`, never `zero cost`),
+secrets over every commit, and the public addresses. `VPL_JOBS` sets how many
+lanes run at a time (`8` on a laptop, `1` on the two-core runner); the last runs
+were **97 passed, 0 failed, 0 skipped**. A group that exits `78` counts as
+skipped, and a skip is not a pass. `src/tools/test-data-clean.mjs` sweeps the
+test accounts' own leftover rows before the first group — both accounts, every
+app.
 
 Also `./src/tools/stage.sh --check` (is every app carrying the current shell?) and
 `./src/tools/secrets-check.sh` (gitleaks over every commit, every file).

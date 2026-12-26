@@ -33,7 +33,7 @@ check_one() {                 # check_one <app>; prints nothing, exits non-zero
     name=$(basename "$f")
     # only what the shell owns is judged; an app may keep its own files in there
     case "$name" in
-      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js|db.js|ui.js|jobdesk.js|desk.js|gate.js|rail.js|switcher.js|find.js|agentic.js|forward.js) ;;
+      *.css|ai.js|engine.js|settings.js|who.js|dock.js|notices.js|words.js|db.js|ui.js|jobdesk.js|desk.js|gate.js|rail.js|switcher.js|find.js|agentic.js|forward.js|i18n.js) ;;
       *) continue ;;
     esac
     if [ ! -f "$dst/$name" ]; then
@@ -82,3 +82,10 @@ for f in "$SRC"/*; do
   [ -f "$f" ] || continue
   cp "$f" "$DST/"
 done
+
+# the language files travel with the shell: an app that is published alone must
+# still be able to say its labels in the language the person chose
+if [ -d "$SRC/lang" ]; then
+  mkdir -p "$DST/lang"
+  cp "$SRC"/lang/*.json "$DST/lang/"
+fi
