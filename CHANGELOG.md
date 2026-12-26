@@ -8,6 +8,53 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-26
+
+### Added
+
+- **The group has an admin page.** `vn/admin` shows the team in one place —
+  `team_members` with name, role and about — and the three things a group does:
+  add a member, change a role, remove. The door is the link (anyone who has it
+  reads the list); the hand is the owner's (only a signed-in owner writes). The
+  rule lives in the database: `is_team_owner()` is SECURITY DEFINER (a policy on
+  `team_members` must not read `team_members` through RLS), `team_members_read_link`
+  lets anon and authenticated read, the three owner policies let only an owner
+  write. An owner cannot remove their own row from this page — a group with no
+  owner is a lockout.
+- **The router's ledger, on a page.** `vn/stats.html` reads `vrouter_calls`
+  through the member policy and shows usage per client and provider. A client
+  with no rows is `no data`, never `zero cost` (VR-001); a period filter is
+  there and rows from before v1.2 carry a mark (VR-002).
+- **A gate that runs on every push.** `.github/workflows/ci.yml`: `test-all.sh`
+  (the same 97 checks) on a GitHub runner, then the nine Pages deploys and the
+  services step — the deploys run only after the gate is green, and each missing
+  secret names itself in an annotation instead of failing a log nobody reads.
+- `src/tools/config.sh` builds every app's `config.local.js` from the same
+  values the deployment carries (url, anon, proxy, search, door); the gate walks
+  with the config the deploy would ship.
+- `src/tools/test-data-clean.mjs` sweeps the test accounts' own leftovers (the
+  rows a walk created in an earlier run) before the walk starts — for both the
+  owner and the guest account, in every app.
+
+### Fixed
+
+- **A browser could not sign in on the self-hosted project.** The CSP
+  `connect-src` in all nine `_headers` (and `src/serve.py`) listed
+  `https://*.supabase.co` but not `https://supa.terg.hr`: the page loaded and the
+  sign-in was refused, so every walk measured an empty page. The deployed header
+  already had it (patched by hand on 24.12); now the repo says so too.
+- **The storage policies lost `AS RESTRICTIVE`** when they were replicated from
+  xwfe during the self-host cutover. `va_files_job_task` and its two siblings
+  were permissive, so a shared editor could write a job's `task.md` — 200 where
+  the walk expected 403. Recreated from the migration (20261217000000).
+- The gate's walks wait for what they measure: the viewer text, the strength
+  chip, the rows, the removed row, the guest's own page (poll instead of the one
+  read that happened before the repaint). The gate runs one lane on the
+  two-core runner and retries a failed group once, printing every FAIL line of
+  both attempts.
+- `.gitleaks.toml` allows the self-hosted anon key by its literal value (it is
+  public by design — the browser sends it on every request; RLS is the lock).
+
 ## [0.19.0] - 2026-12-24
 
 ### Added
