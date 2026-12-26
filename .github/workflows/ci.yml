@@ -38,7 +38,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -143,7 +143,7 @@ jobs:
       - name: gate
         env:
           VPL_ALLOW_REMOTE: 1   # e2e walks the real database from a runner
-          VPL_JOBS: 2           # two cores: four browsers at once is how a 30s action times out
+          VPL_JOBS: 1           # one group at a time: the runner is shared, and every failure since has been a race with a neighbour
           VPL_ACTION_TIMEOUT: 60000   # a slow runner is not a broken app (src/apps/vn/test/_timeout.mjs)
         run: ./src/tools/test-all.sh
 
