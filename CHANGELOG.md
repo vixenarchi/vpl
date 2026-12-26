@@ -8,6 +8,8 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-26
+
 ### Added
 
 - **The suite can speak other languages.** Every visible label was pulled into
