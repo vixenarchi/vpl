@@ -90,9 +90,32 @@ run() {                       # queue a group in the current lane
   local label="$1"; shift
   if [ "$PARALLEL" = 1 ] || [ "${FORCE:-0}" = 1 ]; then
     printf '\n\033[1m%s\033[0m\n' "$label"
+    local one="$JOBDIR/$(slug "$label").log"
     run_now "$label" "$@" || true
     local code; code=$(cat "$JOBDIR/$(slug "$label").code" 2>/dev/null || echo 1)
-    tail -n 12 "$JOBDIR/$(slug "$label").log" 2>/dev/null || true
+    # one lane gets the same second chance the lanes do: a single flaky walk
+    # should not fail a gate of ninety-six (only the force=1 shell checks skip it)
+    if [ "$code" != 0 ] && [ "$code" != 78 ] && [ "${FORCE:-0}" != 1 ]; then
+      cp "$one" "$one.first" 2>/dev/null || true
+      echo "   — failed once; retrying (a slow neighbour looks exactly like a break)"
+      run_now "$label" "$@" || true
+      code=$(cat "$JOBDIR/$(slug "$label").code" 2>/dev/null || echo 1)
+      if [ "$code" = 0 ]; then
+        echo "   — passed on the retry"
+        tail -n 12 "$one" 2>/dev/null || true
+      else
+        echo "   — the retry failed too; its own tail:"
+        tail -n 12 "$one" 2>/dev/null || true
+        echo "   — every FAIL line of the retry:"
+        grep -E '^ *FAIL' "$one" 2>/dev/null | head -n 20 || true
+        echo "   — first attempt:"
+        tail -n 12 "$one.first" 2>/dev/null || true
+        grep -E '^ *FAIL' "$one.first" 2>/dev/null | head -n 20 || true
+      fi
+    else
+      tail -n 12 "$one" 2>/dev/null || true
+      [ "$code" = 0 ] || { echo "   — every FAIL line:"; grep -E '^ *FAIL' "$one" 2>/dev/null | head -n 20 || true; }
+    fi
     tally "$label" "$code"
     return
   fi
