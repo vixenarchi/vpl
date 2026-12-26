@@ -409,5 +409,17 @@
   "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "piši običnim tekstom ili markdownom, spusti bilješku na drugu da je ugnijezdiš i podijeli jednu poveznicu bez računa.",
   "create account": "stvori račun",
   "e-mail or username": "e-pošta ili korisničko ime",
-  "one account for the whole suite": "jedan račun za cijeli paket"
+  "one account for the whole suite": "jedan račun za cijeli paket",
+  "that address already has an account — sign in instead": "ta adresa već ima račun — umjesto toga se prijavi",
+  "that does not look like an address": "to ne izgleda kao adresa",
+  "wrong address or password": "kriva adresa ili lozinka",
+  "could not sign in": "prijava nije uspjela",
+  "a published {thing} — anyone with the link reads it": "objavljeni {thing} — svatko s linkom ga čita",
+  "shared with you — you may write into it": "podijeljeno s tobom — možeš pisati u to",
+  "shared with you — read only": "podijeljeno s tobom — samo čitanje",
+  "you are reading a shared {thing}": "čitaš podijeljeni {thing}",
+  "the name, sharing and the bin stay with the owner": "ime, dijeljenje i koš ostaju vlasniku",
+  "a copy can become yours; it never writes back": "kopija može postati tvoja; nikad ne piše natrag",
+  "nothing you do here is saved; copy takes it as text": "ništa što ovdje napraviš nije spremljeno; kopija to uzima kao tekst",
+  "nothing you do here is saved": "ništa što ovdje napraviš nije spremljeno"
 }

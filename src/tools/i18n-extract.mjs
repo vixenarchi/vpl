@@ -60,6 +60,13 @@ const shellHtml = [path.join(ROOT, 'src/packages/shell/gate.js')];
 const set = new Set();
 for (const f of [...files, ...shellHtml]) for (const t of labelsFromHtml(f)) set.add(t);
 
+// sentences a code path produces (words.js) are not in any HTML: they are listed
+// in lang/code.json so the catalogue and the translators see them too
+const codeFile = path.join(ROOT, 'src/packages/shell/lang/code.json');
+if (fs.existsSync(codeFile)) {
+  for (const k of Object.keys(JSON.parse(fs.readFileSync(codeFile, 'utf8')))) set.add(k);
+}
+
 const labels = [...set].sort((a, b) => a.localeCompare(b, 'en'));
 const doc = {};
 for (const l of labels) doc[l] = l;

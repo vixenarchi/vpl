@@ -17,6 +17,8 @@
 /* A gate takes a name; the account row wants an address. A bare name is an
  * account at @vpl.local, and that mapping is the same in every app — vf was the
  * one that passed the raw name to the server and refused the suite's own login. */
+import { t } from './i18n.js';
+
 export function toAuthEmail(v) {
   const t = String(v ?? '').trim();
   return t.includes('@')
@@ -36,10 +38,10 @@ export function plainAuthError(err) {
     || (typeof err === 'string' ? err : '') || '');
   const code = String(err?.error_code || '');
   const both = m + ' ' + code;
-  if (/already registered|user_already_exists/i.test(both)) return 'that address already has an account — sign in instead';
-  if (/invalid format|validate email|email_address_invalid/i.test(both)) return 'that does not look like an address';
-  if (/invalid login credentials|invalid_credentials/i.test(both)) return 'wrong address or password';
-  return m || 'could not sign in';
+  if (/already registered|user_already_exists/i.test(both)) return t('that address already has an account — sign in instead');
+  if (/invalid format|validate email|email_address_invalid/i.test(both)) return t('that does not look like an address');
+  if (/invalid login credentials|invalid_credentials/i.test(both)) return t('wrong address or password');
+  return m || t('could not sign in');
 }
 
 /* The gate's one static line, in case an app draws its own gate. */
@@ -60,16 +62,16 @@ export const ONE_ACCOUNT = 'one account for the whole suite';
  */
 export function guestLine({ thing = 'document', publicLink = false, role = 'view', signedIn = false, canCopy = true } = {}) {
   let lead;
-  if (publicLink) lead = `a published ${thing} — anyone with the link reads it`;
-  else if (role === 'edit' && signedIn) lead = 'shared with you — you may write into it';
-  else if (signedIn) lead = 'shared with you — read only';
-  else lead = `you are reading a shared ${thing}`;
+  if (publicLink) lead = t('a published {thing} — anyone with the link reads it').replaceAll('{thing}', thing);
+  else if (role === 'edit' && signedIn) lead = t('shared with you — you may write into it');
+  else if (signedIn) lead = t('shared with you — read only');
+  else lead = t('you are reading a shared {thing}').replaceAll('{thing}', thing);
 
   let what;
-  if (role === 'edit' && signedIn) what = 'the name, sharing and the bin stay with the owner';
-  else if (canCopy && signedIn) what = 'a copy can become yours; it never writes back';
-  else if (canCopy) what = 'nothing you do here is saved; copy takes it as text';
-  else what = 'nothing you do here is saved';
+  if (role === 'edit' && signedIn) what = t('the name, sharing and the bin stay with the owner');
+  else if (canCopy && signedIn) what = t('a copy can become yours; it never writes back');
+  else if (canCopy) what = t('nothing you do here is saved; copy takes it as text');
+  else what = t('nothing you do here is saved');
 
   /* one dash is a sentence; two in a row is a stutter */
   return lead.includes('—') ? `${lead}. ${what}.` : `${lead} — ${what}.`;

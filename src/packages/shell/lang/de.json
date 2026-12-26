@@ -409,5 +409,17 @@
   "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "in reinem text oder markdown schreiben, eine notiz auf eine andere legen, um sie zu verschachteln, und einen link ohne konto teilen.",
   "create account": "Konto anlegen",
   "e-mail or username": "E-Mail oder Benutzername",
-  "one account for the whole suite": "ein Konto für die ganze Suite"
+  "one account for the whole suite": "ein Konto für die ganze Suite",
+  "that address already has an account — sign in instead": "diese Adresse hat schon ein Konto — melde dich stattdessen an",
+  "that does not look like an address": "das sieht nicht wie eine Adresse aus",
+  "wrong address or password": "falsche Adresse oder Passwort",
+  "could not sign in": "Anmeldung fehlgeschlagen",
+  "a published {thing} — anyone with the link reads it": "ein veröffentlichter {thing} — jeder mit dem Link liest ihn",
+  "shared with you — you may write into it": "mit dir geteilt — du darfst hineinschreiben",
+  "shared with you — read only": "mit dir geteilt — nur lesen",
+  "you are reading a shared {thing}": "du liest ein geteiltes {thing}",
+  "the name, sharing and the bin stay with the owner": "Name, Teilen und Papierkorb bleiben beim Eigentümer",
+  "a copy can become yours; it never writes back": "eine Kopie kann deine werden; sie schreibt nie zurück",
+  "nothing you do here is saved; copy takes it as text": "nichts, was du hier tust, wird gespeichert; Kopie nimmt es als Text",
+  "nothing you do here is saved": "nichts, was du hier tust, wird gespeichert"
 }
