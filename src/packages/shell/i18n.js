@@ -95,3 +95,9 @@ export async function initI18n() {
   await loadLang();
   return applyI18n();
 }
+
+/* When this file is loaded as its own module (the apps' index.html does that,
+ * as a script with src — an inline one is refused by the CSP), the language is
+ * applied before the app paints. Imported from settings.js it is already
+ * initialised, and a second call is harmless. */
+if (typeof document !== 'undefined') initI18n();
