@@ -23,7 +23,7 @@ import {
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi, proxyFetch,
 } from './ai.js';
-import { LANGUAGES, currentLang, setLang, initI18n } from './i18n.js';
+import { LANGUAGES, currentLang, setLang, initI18n, saveLangToProfile } from './i18n.js';
 
 /* The language is a setting like the theme: chosen once, remembered per person.
  * settings.js is the one module every app imports, so the boot call lives here
@@ -291,7 +291,9 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
 
   dialog.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'set-lang') {
-      setLang(e.target.value).then(() => say('language: ' + e.target.value, 'ok'));
+      setLang(e.target.value)
+        .then(() => saveLangToProfile(e.target.value))
+        .then(() => say('language: ' + e.target.value, 'ok'));
     }
   });
 

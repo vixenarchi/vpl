@@ -6,10 +6,11 @@
  * Nothing is renamed: the sentence a person reads is the sentence that is
  * looked up, so a translator sees what she is translating.
  *
- * The choice is kept in localStorage under `vpl.lang` — per browser, per
- * person, the same place the theme lives. When a person signs in from a
- * second browser the theme is theirs again; a language row in the profile
- * table is the next step (the settings dialog already has the tab).
+ * The choice is kept in localStorage under `vpl.lang` (the browser's memory,
+ * the same place the theme lives) and, when the person is signed in, in
+ * `public.user_settings` — one row per account, RLS `auth.uid() = user_id`.
+ * The row is the truth: a second browser starts in the language the first one
+ * chose. A person who never chose has no row and reads English.
  *
  * English is the default and needs no file: `dict` stays empty and every
  * lookup returns the text it was given.
@@ -90,10 +91,73 @@ export async function setLang(id) {
   return applyI18n();
 }
 
-/** At boot: load the remembered language and repaint what is already there. */
+/* ── the person's own language, in the database ─────────────────────────── */
+
+function _cfg() { return (typeof window !== 'undefined' && window.__VPL_CONFIG__) || {}; }
+
+function _token() {
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (!k.startsWith('sb-') || !k.endsWith('-auth-token')) continue;
+      const s = JSON.parse(localStorage.getItem(k) || 'null');
+      const tk = s?.access_token || s?.currentSession?.access_token;
+      if (tk) return tk;
+    }
+  } catch { /* private mode */ }
+  return null;
+}
+
+function _uid(tok) {
+  try {
+    const p = tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(p)).sub || '';
+  } catch { return ''; }
+}
+
+/** The language this account saved in the database, or null if none / signed out. */
+export async function langFromProfile() {
+  const { url, anon } = _cfg();
+  const tok = _token();
+  if (!url || !anon || !tok) return null;
+  try {
+    const r = await fetch(`${url}/rest/v1/user_settings?select=lang&limit=1`, {
+      headers: { apikey: anon, Authorization: 'Bearer ' + tok },
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const l = rows && rows[0] && rows[0].lang;
+    return LANGUAGES.some((x) => x.id === l) ? l : null;
+  } catch { return null; }
+}
+
+/** Save this account's language (upsert). Does nothing when signed out. */
+export async function saveLangToProfile(id) {
+  const { url, anon } = _cfg();
+  const tok = _token();
+  const uid = tok ? _uid(tok) : '';
+  if (!url || !anon || !tok || !uid || !LANGUAGES.some((x) => x.id === id)) return false;
+  try {
+    const r = await fetch(`${url}/rest/v1/user_settings`, {
+      method: 'POST',
+      headers: {
+        apikey: anon, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({ user_id: uid, lang: id, updated_at: new Date().toISOString() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+/** At boot: load the remembered language, repaint, then let the account's own
+ *  row win when there is a session. */
 export async function initI18n() {
   await loadLang();
-  return applyI18n();
+  const n = applyI18n();
+  langFromProfile().then((l) => {
+    if (l && l !== cur) setLang(l);
+  }).catch(() => {});
+  return n;
 }
 
 /* When this file is loaded as its own module (the apps' index.html does that,

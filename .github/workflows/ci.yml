@@ -52,7 +52,10 @@ jobs:
           GITLEAKS_VER=8.24.3
           curl -sfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
           gitleaks version
-          npm install --no-save playwright
+          # pinned: a newer playwright brings a newer chromium, whose font metrics
+          # made the phone notice one line wider and failed `chrome (all nine)` in
+          # the runner only (local chromium-1254 = playwright 1.65.1)
+          npm install --no-save playwright@1.65.1
           npx playwright install --with-deps chromium
 
       - name: accounts (secrets → 600 files, values never echoed)
