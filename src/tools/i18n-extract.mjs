@@ -33,6 +33,8 @@ function labelsFromHtml(file) {
     const t = m[1].replace(/\s+/g, ' ').trim();
     if (t.length < 2 || t.length > 160) continue;
     if (NOISE.test(t)) continue;
+    if (/[{}]|=>|\$\{/.test(t)) continue;   // code from a template literal, not a label
+    if (/String\(|\.replace\(/.test(t)) continue;   // still code from the template
     if (!/[a-zA-Zåäöčćđšžüß]/.test(t)) continue;
     out.push(t);
   }
@@ -52,8 +54,11 @@ function walk(dir, ext) {
 }
 
 const files = walk(APPS, '.html');
+// gate.js draws the sign-in form from a template literal, not from an app's
+// HTML — the gate is the same thirty lines in every app, so its labels live here
+const shellHtml = [path.join(ROOT, 'src/packages/shell/gate.js')];
 const set = new Set();
-for (const f of files) for (const t of labelsFromHtml(f)) set.add(t);
+for (const f of [...files, ...shellHtml]) for (const t of labelsFromHtml(f)) set.add(t);
 
 const labels = [...set].sort((a, b) => a.localeCompare(b, 'en'));
 const doc = {};

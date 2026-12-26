@@ -406,5 +406,8 @@
   "write": "schreiben",
   "write · view": "schreiben · ansehen",
   "write a note": "eine notiz schreiben",
-  "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "in reinem text oder markdown schreiben, eine notiz auf eine andere legen, um sie zu verschachteln, und einen link ohne konto teilen."
+  "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "in reinem text oder markdown schreiben, eine notiz auf eine andere legen, um sie zu verschachteln, und einen link ohne konto teilen.",
+  "create account": "Konto anlegen",
+  "e-mail or username": "E-Mail oder Benutzername",
+  "one account for the whole suite": "ein Konto für die ganze Suite"
 }

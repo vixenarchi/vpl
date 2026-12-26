@@ -406,5 +406,8 @@
   "write": "piši",
   "write · view": "piši · pregled",
   "write a note": "napiši bilješku",
-  "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "piši običnim tekstom ili markdownom, spusti bilješku na drugu da je ugnijezdiš i podijeli jednu poveznicu bez računa."
+  "write in plain text or markdown, drop a note on another to nest it, and share one link without an account.": "piši običnim tekstom ili markdownom, spusti bilješku na drugu da je ugnijezdiš i podijeli jednu poveznicu bez računa.",
+  "create account": "stvori račun",
+  "e-mail or username": "e-pošta ili korisničko ime",
+  "one account for the whole suite": "jedan račun za cijeli paket"
 }
