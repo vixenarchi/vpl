@@ -349,7 +349,14 @@ if (notices) {
   /* a phone's bar has no room for a sentence, so it goes to the top of the
    * work column — and there it must not be cut */
   await pg.setViewportSize({ width: 390, height: 780 });
-  await pg.waitForTimeout(700);
+  /* the notice moves from the bar to the top of the work column when the layout
+   * settles; a fixed wait raced that repaint on the slow runner (the bar notice
+   * was still the first visible one) — poll for the column copy instead */
+  await pg.waitForFunction(() => {
+    const all = [...document.querySelectorAll('.notice')].filter((x) => x.getClientRects().length);
+    return all.some((n) => !n.closest('.bar') && n.classList.contains('col'));
+  }, null, { timeout: 15000 }).catch(() => {});
+  await pg.waitForTimeout(150);
   const phone = await pg.evaluate(() => {
     const n = [...document.querySelectorAll('.notice')].find((x) => x.getClientRects().length);
     if (!n) return { none: true };
