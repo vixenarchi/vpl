@@ -77,7 +77,7 @@ fi
 # `wrangler whoami` exits 0 even when it is not logged in, so read the answer
 # rather than the exit code.
 WHO=$(npx --yes wrangler whoami 2>&1 || true)
-if ! grep -q "associated with the email" <<<"$WHO"; then
+if ! grep -qE "associated with the email|logged in with an User API Token" <<<"$WHO"; then
   cat >&2 <<'EOF'
 
 not signed in to Cloudflare. Run once:
