@@ -55,7 +55,7 @@ jobs:
           # pinned: a newer playwright brings a newer chromium, whose font metrics
           # made the phone notice one line wider and failed `chrome (all nine)` in
           # the runner only (local chromium-1254 = playwright 1.65.1)
-          npm install --no-save playwright@1.65.1
+          npm install --no-save playwright@1.65.0
           npx playwright install --with-deps chromium
 
       - name: accounts (secrets → 600 files, values never echoed)
