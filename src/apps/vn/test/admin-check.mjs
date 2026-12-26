@@ -162,8 +162,19 @@ console.log('\nvn · admin\n');
   check(role === 'agent', 'a role change is saved', role);
 
   await pg.locator(`#members .row[data-member="${TMP}"] [data-rm]`).click();
-  await pg.waitForTimeout(900);
-  check(await pg.locator(`#members .row[data-member="${TMP}"]`).count() === 0, 'an owner removes a member');
+  /* the row goes when the delete has come back and the list has repainted:
+   * ask until it is gone rather than reading once after a pause */
+  const gone = await until(async () => (await pg.locator(`#members .row[data-member="${TMP}"]`).count()) === 0, 20000);
+  check(gone, 'an owner removes a member');
+  if (!gone) {
+    /* do not leave the temp row behind for the next run */
+    await pg.evaluate(async (email) => {
+      const cfg = window.__VPL_CONFIG__ || {};
+      const tok = await import('/vendor/db.js');
+      const db = await tok.client();
+      await db.from('team_members').delete().eq('member', email);
+    }, TMP).catch(() => {});
+  }
   await ctx.close();
 }
 

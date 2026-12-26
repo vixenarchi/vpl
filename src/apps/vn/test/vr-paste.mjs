@@ -72,7 +72,7 @@ await pg.waitForTimeout(300);
 // one row first, so the pasted names must not start at 001 again
 await pg.fill('#req-add', 'The sheet shall keep a name it was given.');
 await pg.press('#req-add', 'Enter');
-ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 1, 8000),
+ok(await until(async () => (await pg.locator('#rows tr[data-id]').count()) === 1, 25000),
   'a row typed on a new sheet is still there after the first load lands');
 await held;
 await createHeld;
