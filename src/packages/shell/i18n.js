@@ -164,4 +164,20 @@ export async function initI18n() {
  * as a script with src — an inline one is refused by the CSP), the language is
  * applied before the app paints. Imported from settings.js it is already
  * initialised, and a second call is harmless. */
-if (typeof document !== 'undefined') initI18n();
+if (typeof document !== 'undefined') {
+  initI18n();
+  /* The gate, dialogs and anything a screen paints after boot arrive as new
+   * text nodes — the boot pass never saw them, so a Croatian screen showed
+   * "LOZINKA" beside "E-MAIL OR USERNAME". Watch for additions and repaint
+   * (debounced; a pass with nothing to translate changes nothing). */
+  if (typeof MutationObserver !== 'undefined') {
+    let t = null;
+    new MutationObserver(() => {
+      if (t || !Object.keys(dict).length) return;
+      t = setTimeout(() => { t = null; applyI18n(); }, 60);
+    }).observe(document.documentElement, {
+      childList: true, subtree: true,
+      attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'],
+    });
+  }
+}

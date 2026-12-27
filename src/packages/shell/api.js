@@ -21,6 +21,19 @@
  * app code already expects.
  */
 
+/* GoTrue refuses an auth call with `{code, error_code, msg}` — there is no
+ * `message` field, and every caller that reads `.message` (friendly() in vn,
+ * the gate, the toast) showed "[object Object]" instead of the sentence.
+ * One shape for every refusal: `message` is always a string; the rest of the
+ * body is kept so words.js can still read error_code. */
+function authError(j, fallback) {
+  if (j && typeof j === 'object') {
+    const m = j.message || j.msg || j.error_description || j.error || fallback;
+    return { ...j, message: String(m) };
+  }
+  return { message: typeof j === 'string' && j ? j : fallback };
+}
+
 /* ── where the tokens live ───────────────────────────────────────── */
 
 function makeAuth(url, key, opts) {
@@ -234,7 +247,7 @@ function makeAuth(url, key, opts) {
       if (!t) return { data: { user: null }, error: null };
       const r = await fetch(url + '/auth/v1/user', { headers: { apikey: key, authorization: 'Bearer ' + t } });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return { data: { user: null }, error: j || { message: 'not signed in' } };
+      if (!r.ok) return { data: { user: null }, error: authError(j, 'not signed in') };
       if (session) { session = { ...session, user: j }; write(session); }
       return { data: { user: j }, error: null };
     },
@@ -251,7 +264,7 @@ function makeAuth(url, key, opts) {
         body: JSON.stringify({ email, password }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return { data: { session: null }, error: j || { message: 'could not sign in' } };
+      if (!r.ok) return { data: { session: null }, error: authError(j, 'could not sign in') };
       return { data: { session: start(j), user: session?.user || null }, error: null };
     },
 
@@ -262,7 +275,7 @@ function makeAuth(url, key, opts) {
         body: JSON.stringify({ email, password, data: options?.data, redirect_to: options?.emailRedirectTo }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) return { data: { session: null, user: null }, error: j || { message: 'could not sign up' } };
+      if (!r.ok) return { data: { session: null, user: null }, error: authError(j, 'could not sign up') };
       /* With confirmation on, signup answers a user and no session. */
       if (j?.access_token) return { data: { session: start(j), user: j.user || null }, error: null };
       return { data: { session: null, user: j?.user || j || null }, error: null };
