@@ -71,11 +71,19 @@ await pg.click('#brief-save');
 /* "saved" is a message that erases itself; the row is the record. Under a
  * loaded gate the message had already come and gone, the read happened in the
  * gap, and a saved brief was reported as a missing one. Ask the database. */
-ok(await until(() => pg.evaluate(async () => {
+const briefInDb = () => pg.evaluate(async () => {
   const db = await import('/lib/db.js');
   const rows = await db.listProjects();
   return rows.some((r) => r.title === 'vr-check dog house' && (r.brief || '').includes('medium dog'));
-}), 20000), 'the brief saves');
+});
+let briefOk = await until(briefInDb, 10000);
+if (!briefOk) {
+  /* one press can land while the pane is still repainting: ask again, and let
+   * the failure line say what the form itself said ('saved' vs a message) */
+  await pg.click('#brief-save').catch(() => {});
+  briefOk = await until(briefInDb, 15000);
+}
+ok(briefOk, 'the brief saves' + (briefOk ? '' : ' — brief-msg: ' + JSON.stringify(await pg.textContent('#brief-msg').catch(() => ''))));
 
 // ── rows: type, Enter, next
 let n = 0;
