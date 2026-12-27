@@ -41,6 +41,24 @@ function labelsFromHtml(file) {
   return out;
 }
 
+
+/* Attributes a person also reads: the placeholder, the hover title, the
+ * aria-label. They are not text nodes, so the run above never saw them. */
+function labelsFromAttrs(file) {
+  let s = fs.readFileSync(file, 'utf8');
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  const out = [];
+  for (const m of s.matchAll(/(?:placeholder|title|aria-label)\s*=\s*"([^"]+)"/g)) {
+    const t = m[1].replace(/\s+/g, ' ').trim();
+    if (t.length < 2 || t.length > 160) continue;
+    if (NOISE.test(t)) continue;
+    if (/[{}]|=>|\$\{/.test(t)) continue;
+    if (!/[a-zA-Zåäöčćđšžüß]/.test(t)) continue;
+    out.push(t);
+  }
+  return out;
+}
+
 function walk(dir, ext) {
   const r = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -59,6 +77,7 @@ const files = walk(APPS, '.html');
 const shellHtml = [path.join(ROOT, 'src/packages/shell/gate.js')];
 const set = new Set();
 for (const f of [...files, ...shellHtml]) for (const t of labelsFromHtml(f)) set.add(t);
+for (const f of [...files, ...shellHtml]) for (const t of labelsFromAttrs(f)) set.add(t);
 
 // sentences a code path produces (words.js) are not in any HTML: they are listed
 // in lang/code.json so the catalogue and the translators see them too
