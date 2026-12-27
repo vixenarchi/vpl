@@ -1,0 +1,70 @@
+# A one-group walk, for debugging: the chrome of all nine apps only, on a
+# fresh runner, in a couple of minutes instead of the hour the full gate takes.
+#
+#   GitHub → Actions → chrome-debug → Run workflow
+#
+# It runs the same steps the gate does for that group (accounts, config, the
+# servers on their ports, ./src/tools/test-chrome.sh) and nothing else.
+
+name: chrome-debug
+
+on:
+  workflow_dispatch:
+
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: tools
+        run: |
+          npm install --no-save playwright@1.65.0
+          npx playwright install --with-deps chromium
+
+      - name: accounts (secrets → 600 files, values never echoed)
+        env:
+          VPL_EMAIL: ${{ secrets.VPL_EMAIL }}
+          VPL_PASS: ${{ secrets.VPL_PASS }}
+          VPL_GUEST_EMAIL: ${{ secrets.VPL_GUEST_EMAIL }}
+          VPL_GUEST_PASS: ${{ secrets.VPL_GUEST_PASS }}
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        run: |
+          umask 077
+          mkdir -p ~/.config/vpl
+          {
+            printf 'VPL_EMAIL=%s\n'   "$VPL_EMAIL"
+            printf 'VPL_PASS=%s\n'    "$VPL_PASS"
+            printf 'VPL_GUEST_EMAIL=%s\n' "$VPL_GUEST_EMAIL"
+            printf 'VPL_GUEST_PASS=%s\n'  "$VPL_GUEST_PASS"
+            printf 'VPL_SUPABASE_URL=%s\n' "$VPL_SUPABASE_URL"
+            printf 'VPL_SUPABASE_ANON=%s\n' "$VPL_SUPABASE_ANON"
+          } > ~/.config/vpl/test.env
+          chmod 600 ~/.config/vpl/test.env
+
+      - name: config (the same file the deployment carries)
+        env:
+          VPL_SUPABASE_URL: ${{ secrets.VPL_SUPABASE_URL }}
+          VPL_SUPABASE_ANON: ${{ secrets.VPL_SUPABASE_ANON }}
+        run: ./src/tools/config.sh
+
+      - name: chrome (all nine)
+        env:
+          VPL_ACTION_TIMEOUT: 60000
+        run: |
+          set -a; . ~/.config/vpl/test.env; set +a
+          declare -A PORT=( [vn]=8102 [vi]=8100 [vr]=8101 [vz]=8103 [vd]=8104 [vc]=8105 [vp]=8106 [va]=8107 [vf]=8109 )
+          for app in vn vi vr vz vd vc vp va vf; do
+            PORT="${PORT[$app]}" OAUTH_PORT=0 ./src/serve "$app" >"/tmp/dbg-$app.log" 2>&1 &
+            for _ in $(seq 1 60); do
+              curl -sf -o /dev/null "http://127.0.0.1:${PORT[$app]}/" && break
+              sleep 0.5
+            done
+          done
+          ./src/tools/test-chrome.sh

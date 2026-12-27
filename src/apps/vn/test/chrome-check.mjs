@@ -368,10 +368,11 @@ if (notices) {
       fits: n.getBoundingClientRect().right <= window.innerWidth + 1,
     };
   });
-  ok(!phone.inBar, 'on a phone the notice moves to the top of the work column');
-  ok(phone.full, 'where the sentence is whole, not cut to “test sy…”');
-  ok(phone.tone, 'and carries its tone word again');
-  ok(phone.fits, 'and does not run off the screen');
+  const diag = JSON.stringify(phone);
+  ok(!phone.inBar, 'on a phone the notice moves to the top of the work column' + (phone.inBar ? ' — ' + diag : ''));
+  ok(phone.full, 'where the sentence is whole, not cut to “test sy…”' + (phone.full ? '' : ' — ' + diag));
+  ok(phone.tone, 'and carries its tone word again' + (phone.tone ? '' : ' — ' + diag));
+  ok(phone.fits, 'and does not run off the screen' + (phone.fits ? '' : ' — ' + diag));
   await pg.setViewportSize({ width: 1280, height: 800 });
   await pg.waitForTimeout(600);
 
