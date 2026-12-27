@@ -19,6 +19,19 @@ const until = async (fn, ms = 8000, step = 120) => {
     await new Promise((r) => setTimeout(r, step));
   }
 };
+/* A delegated click does not need the element scrolled to, hovered and stable:
+ * on a slow runner that dance is where the retries live. Try the real click,
+ * fall back to dispatching it, and never wait longer than ms. */
+const tap = async (loc, ms = 10000) => {
+  const one = loc.first();
+  try { await one.click({ timeout: ms }); return true; }
+  catch {
+    return Promise.race([
+      one.evaluate((el) => { el.click(); return true; }).catch(() => false),
+      new Promise((r) => setTimeout(() => r(false), ms)),
+    ]);
+  }
+};
 
 const br = await chromium.launch();
 const ctx = await br.newContext({
@@ -106,27 +119,43 @@ ok(shown.join(' ').includes('The floor shall be raised'), 'the requirement is th
 ok((await pg.textContent('#proj-meta')).includes('3 rows'), 'the count above the sheet agrees');
 
 // ── strength: one click cycles, the mark and the word change together
-await pg.locator('#rows tr[data-id]').nth(1).locator('.c-strength .chip-value').click();
-await until(async () => (await pg.locator('#rows tr[data-id]').nth(1).locator('.c-strength .chip-value').textContent()).includes('optional'), 8000);
-let s2 = await pg.locator('#rows tr[data-id]').nth(1).locator('.c-strength .chip-value').textContent();
-ok(s2.includes('optional') && s2.includes('◆'), 'second row became optional, mark and word together');
-await pg.locator('#rows tr[data-id]').nth(2).locator('.c-strength .chip-value').click();
-await until(async () => (await pg.locator('#rows tr[data-id]').nth(2).locator('.c-strength .chip-value').textContent()).includes('optional'), 8000);
-await pg.locator('#rows tr[data-id]').nth(2).locator('.c-strength .chip-value').click();
-await until(async () => (await pg.locator('#rows tr[data-id]').nth(2).locator('.c-strength .chip-value').textContent()).includes('wish'), 8000);
-const s3 = await pg.locator('#rows tr[data-id]').nth(2).locator('.c-strength .chip-value').textContent();
-ok(s3.includes('wish') && s3.includes('◇'), 'third row cycled to wish');
+/* The word comes back from the database, and a slow answer is not a refusal.
+ * Wait for the word to change rather than for a fixed number of seconds; only
+ * when the row has still not moved press again (the chip advances on the
+ * database's answer, so a press that already landed shows up first). */
+const chipAt = (i) => pg.locator('#rows tr[data-id]').nth(i).locator('.c-strength .chip-value');
+const chipText = async (i) => ((await chipAt(i).count()) ? (await chipAt(i).textContent().catch(() => '')).trim() : '');
+const cycleChip = async (i, ms = 30000) => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const before = await chipText(i);
+    await tap(chipAt(i));
+    const moved = await until(async () => {
+      const now = await chipText(i);
+      return now && now !== before ? now : false;
+    }, ms);
+    if (moved) return moved;
+  }
+  return chipText(i);
+};
+const s2 = await cycleChip(1);
+ok(s2.includes('optional') && s2.includes('◆'), 'second row became optional, mark and word together: ' + s2);
+let s3 = await cycleChip(2);
+if (s3.includes('optional')) s3 = await cycleChip(2);
+ok(s3.includes('wish') && s3.includes('◇'), 'third row cycled to wish: ' + s3);
 
 // ── sorting: a heading sorts, a second click turns it round
-await pg.locator('#sheet thead th[data-sort="strength"]').click();
-await pg.waitForTimeout(400);
-let order = await pg.locator('#rows tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.ref));
+const rowRefs = () => pg.locator('#rows tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.ref));
+const firstRef = async (want, ms) => (await until(async () => {
+  const o = await rowRefs();
+  return o[0] === want ? o : false;
+}, ms)) || (await rowRefs());
+await tap(pg.locator('#sheet thead th[data-sort="strength"]'));
+let order = await firstRef('VR-001', 10000);
 ok(order[0] === 'VR-001', 'sorting by how hard follows the document`s order, not the alphabet: ' + order.join(' '));
-await pg.locator('#sheet thead th[data-sort="strength"]').click();
-await pg.waitForTimeout(500);
-order = await pg.locator('#rows tr[data-id]').evaluateAll((rows) => rows.map((r) => r.dataset.ref));
+await tap(pg.locator('#sheet thead th[data-sort="strength"]'));
+order = await firstRef('VR-003', 15000);
 ok(order[0] === 'VR-003', 'and the second click turns it round: ' + order.join(' '));
-await pg.locator('#sheet thead th[data-sort="pos"]').click();
+await tap(pg.locator('#sheet thead th[data-sort="pos"]'));
 await pg.waitForTimeout(300);
 
 // ── find

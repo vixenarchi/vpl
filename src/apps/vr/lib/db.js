@@ -130,26 +130,37 @@ export async function copyToMe(src, rows = [], terms = [], themes = [], vocab = 
 
   /* the proof comes with the document: sign the source file, download it, put
    * it in the copy's own folder. A blocked download must not lose the copy, so
-   * this is best-effort and quiet. */
+   * this is best-effort and quiet: a copy without its proof is still a copy.
+   * A slow signature or a download that drops on a busy connection is tried
+   * again (three goes), because a proof that is missing for no reason is a
+   * lost proof as far as the person holding the copy is concerned. */
   const byRef = new Map(made.map((m) => [m.ref, m.id]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const r of rows) {
     if (!r.file_path) continue;
     const to = byRef.get(r.ref);
     if (!to) continue;
-    try {
-      const url = await signFile(r.file_path);
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const blob = await res.blob();
-      if (blob.size > MAX_FILE) continue;
-      const path = `${p.id}/${to}/${Date.now()}-${safeName(r.file_name)}`;
-      const up = await db.storage.from(BUCKET)
-        .upload(path, blob, { contentType: r.file_mime || blob.type || 'application/octet-stream' });
-      if (up.error) continue;
-      await db.from('vr_reqs').update({
-        file_path: path, file_name: r.file_name, file_size: blob.size, file_mime: r.file_mime || blob.type,
-      }).eq('id', to);
-    } catch { /* a copy without its proof is still a copy */ }
+    for (let go = 0; go < 3; go++) {
+      try {
+        const url = await signFile(r.file_path);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('download answered ' + res.status);
+        const blob = await res.blob();
+        if (blob.size > MAX_FILE) break;              // too big is a no, not a retry
+        const path = `${p.id}/${to}/${Date.now()}-${safeName(r.file_name)}`;
+        const up = await db.storage.from(BUCKET)
+          .upload(path, blob, { contentType: r.file_mime || blob.type || 'application/octet-stream' });
+        if (up.error) throw up.error;
+        const { error: e4 } = await db.from('vr_reqs').update({
+          file_path: path, file_name: r.file_name, file_size: blob.size, file_mime: r.file_mime || blob.type,
+        }).eq('id', to);
+        if (e4) throw e4;
+        break;
+      } catch (e) {
+        if (go === 2) console.warn('copy: proof did not come with it —', r.file_name, e?.message || e);
+        else await sleep(500 * (go + 1));
+      }
+    }
   }
   if (terms.length) {
     const { error: e3 } = await db.from('vr_terms').insert(terms.map((t) => ({

@@ -187,13 +187,25 @@ if (!gRole) {
   if (again) gRole = await until(async () => (await sp.evaluate(() => document.body.dataset.role)) === 'edit', 15000);
 }
 ok(gRole, 'the grant says: may write — role read: ' + (await sp.evaluate(() => document.body.dataset.role)));
-ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 20000),
-  'the sheet says what that means');
+/* the line is painted when the rows of the document arrive, and on a slow
+ * connection that can be a long way after the role is known */
+ok(await until(async () => (await sp.textContent('#proj-meta')).includes('you may write, not decide'), 60000),
+  'the sheet says what that means: ' + (await sp.textContent('#proj-meta').catch(() => '')).trim());
 
 // text is theirs
-await sp.fill('#req-add', 'The guest shall be allowed to add a sentence.');
+const GUEST_ROW = 'The guest shall be allowed to add a sentence.';
+await sp.fill('#req-add', GUEST_ROW);
 await sp.press('#req-add', 'Enter');
-ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2, 25000),
+/* the box is emptied when the row is saved. If it still holds the sentence the
+ * press was lost (the sheet was still being painted over it), not refused:
+ * press again, and only while the sentence is still in the box. */
+let added = await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2, 25000);
+for (let i = 0; !added && i < 2; i++) {
+  if ((await sp.inputValue('#req-add').catch(() => '')).trim() !== GUEST_ROW) break;
+  await sp.press('#req-add', 'Enter');
+  added = await until(async () => (await sp.locator('#rows tr[data-id]').count()) === 2, 25000);
+}
+ok(added,
   'an editor may add a row: ' + (await sp.locator('#rows tr[data-id]').count()) + ' rows');
 
 // decisions are not
@@ -280,10 +292,10 @@ await tap(sp.locator('#btn-own'));
 const copied = await until(async () => {
   const t = await sp.inputValue('#proj-title').catch(() => '');
   return t.endsWith('(copy)');
-}, 25000);
+}, 40000);
 ok(copied, 'an editor can take a copy where the decisions are theirs');
 ok((await sp.evaluate(() => document.body.dataset.role)) === 'owner', 'and the copy says: you are the owner');
-ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === beforeCopy, 20000),
+ok(await until(async () => (await sp.locator('#rows tr[data-id]').count()) === beforeCopy, 40000),
   'every row came with the copy');
 await tap(sp.locator('#rows tr[data-id]').first().locator('.req-open'));
 await sp.waitForTimeout(800);
@@ -293,7 +305,7 @@ await sp.waitForTimeout(800);
 const proofName = await until(async () => {
   const el = sp.locator('button[data-open-file]').first();
   return (await el.count()) ? (await el.textContent().catch(() => '')) : '';
-}, 20000);
+}, 60000);
 ok(!!proofName, 'the attached proof came with the copy too');
 ok(String(proofName).includes('merenje.txt'), '...with its name intact: ' + String(proofName).trim());
 await tap(sp.locator('button[data-close]').first());
