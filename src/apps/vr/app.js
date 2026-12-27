@@ -2246,7 +2246,10 @@ async function mountShell() {
     context: dockContext,
     onUse: useFromDock,
   });
-  notices.mountNotice({ app: 'vr', column: '#spec' });
+  /* two hosts: the sheet when a document is open, the welcome screen when none
+   * is — on a phone the notice lives in one of them, and '#spec' alone is
+   * hidden until the first document (the notice had no rects at all) */
+  notices.mountNotice({ app: 'vr', column: ['#spec', '#welcome'] });
 }
 
 /* The rail is a place where words pile up, so its width is the person's
