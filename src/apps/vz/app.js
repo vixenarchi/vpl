@@ -760,12 +760,17 @@ $('#q').addEventListener('input', () => {
 });
 
 /* ── show or hide every value (a reading comfort, not a lock) ─────── */
+/* Values plainly, or folded — and the choice belongs to the sheet, not to the
+ * row you happen to open. The hide has to repaint the sheet after the setting
+ * lands: painting before it read the old hide_values, and nothing painted
+ * after, so "hide values" left every value on screen until a row was opened. */
 $('#btn-values').onclick = async () => {
   S.showAll = !S.showAll;
+  if (S.role === 'owner' && !S.guest) S.project.hide_values = !S.showAll;
   renderSheet();
   if (S.role === 'owner' && !S.guest) {
     const p = await db.setHideValues(S.project, !S.showAll).catch(() => null);
-    if (p) { Object.assign(S.project, p); renderMeta(); }
+    if (p) { Object.assign(S.project, p); renderMeta(); renderSheet(); }
   }
 };
 
