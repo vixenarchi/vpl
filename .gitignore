@@ -26,3 +26,4 @@ src/apps/*/test/*.png
 # noise in a repository whose front page is the README
 .shots/
 src/.shots/
+deploy/.env

@@ -1,0 +1,93 @@
+# vpl · self-host — the small stack: Postgres 16, gotrue (auth), postgrest (REST)
+# and nginx with the nine apps, all same-origin behind one port.
+#
+#   cp deploy/.env.example deploy/.env      # fill in (make-keys.sh prints the keys)
+#   docker compose -f deploy/selfhost/docker-compose.yml --env-file deploy/.env up -d --build
+#   open http://localhost:8080             # vn (default); vi.localhost, vr.localhost, …
+#
+# The database starts empty: db-init makes the four roles the RLS policies speak
+# to and the two auth helpers they call; gotrue makes auth.users; migrate applies
+# the suite's own migrations; rest is PostgREST; web is nginx with the apps.
+name: vpl
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD:?set AUTHENTICATOR_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  auth:
+    image: supabase/gotrue:v2.200.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      PORT: 9999
+      API_EXTERNAL_URL: ${SITE_URL:?set SITE_URL}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres?sslmode=disable&search_path=auth
+      GOTRUE_SITE_URL: ${SITE_URL}
+      GOTRUE_URI_ALLOW_LIST: ${SITE_URL}/*
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_LOG_LEVEL: warn
+    restart: unless-stopped
+
+  migrate:
+    image: pgvector/pgvector:pg17
+    depends_on:
+      - auth
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - ../db/vpl_schema.sql:/schema.sql:ro
+      - ./migrate.sh:/migrate.sh:ro
+    entrypoint: ["/bin/sh", "/migrate.sh"]
+    restart: "no"
+
+  rest:
+    image: postgrest/postgrest:v18.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMA: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      PGRST_LOG_LEVEL: warn
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/web.Dockerfile
+    environment:
+      SITE_URL: ${SITE_URL:?set SITE_URL}
+      ANON_KEY: ${ANON_KEY:?set ANON_KEY}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  db-data:
