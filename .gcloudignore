@@ -1,0 +1,7 @@
+.git/
+.gitignore
+node_modules/
+**/node_modules/
+deploy/.env
+**/config.local.js
+*.tar.gz

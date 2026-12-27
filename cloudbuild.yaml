@@ -1,0 +1,31 @@
+# vpl · Cloud Build — on a push to master, build the web image and deploy it to
+# Cloud Run (static apps, pointing at the live database at https://supa.terg.hr).
+#
+# Created from the repository root by a trigger on master (see deploy/README.md).
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'deploy/cloudrun/Dockerfile',
+           '-t', 'europe-west3-docker.pkg.dev/$PROJECT_ID/vpl/web:$SHORT_SHA', '.']
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ['push', 'europe-west3-docker.pkg.dev/$PROJECT_ID/vpl/web:$SHORT_SHA']
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - vpl-site
+      - --image=europe-west3-docker.pkg.dev/$PROJECT_ID/vpl/web:$SHORT_SHA
+      - --region=europe-west3
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --memory=256Mi
+      - --set-env-vars=VPL_SUPABASE_URL=https://supa.terg.hr,VPL_SUPABASE_ANON=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDk0OTgzLCJleHAiOjE5NTU3NzQ5ODN9.BLJCQ2r0OoAoL5hZLh5b5gFZiY4UIx5ShP9mqmSCuA0,SITE_URL=https://vpl-site,VPL_APP=vn
+
+images:
+  - europe-west3-docker.pkg.dev/$PROJECT_ID/vpl/web:$SHORT_SHA

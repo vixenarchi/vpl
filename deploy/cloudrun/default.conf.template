@@ -1,0 +1,9 @@
+# vpl on Cloud Run — static apps pointing at an existing API (VPL_SUPABASE_URL).
+# One service serves one app: VPL_APP picks the folder (vn by default), PORT is
+# the port Cloud Run tells the container to listen on.
+# (nginx's entrypoint runs envsubst over /etc/nginx/templates → /etc/nginx/conf.d)
+server {
+  listen ${PORT};
+  root /srv/vpl/apps/${VPL_APP};
+  location / { try_files $uri $uri/ /index.html; }
+}
