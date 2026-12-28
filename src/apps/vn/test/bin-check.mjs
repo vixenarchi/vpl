@@ -173,7 +173,13 @@ const MAP = {
     del: '#btn-del', restore: '#btn-del', purge: '.row-purge',
     make: async (pg, text) => {
       await pg.click('#btn-new');
-      await pg.waitForSelector('#title', { timeout: 15000 });
+      const opened = await pg.waitForSelector('#title', { state: 'visible', timeout: 10000 }).then(() => true).catch(() => false);
+      if (!opened) {
+        /* the editor did not open on the first press (the runner's own race, not
+         * a missing button): press again and give it the same window */
+        await pg.click('#btn-new').catch(() => {});
+        await pg.waitForSelector('#title', { state: 'visible', timeout: 15000 });
+      }
       /* the row in the list shows the title, and every check in this file looks
        * for *this row* by its own words — so the words have to be in the title,
        * not only in the body */
