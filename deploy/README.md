@@ -156,3 +156,49 @@ deploy/
     db-init/01-roles.sql        roles + auth.uid()/auth.jwt() + extensions
     db-init/02-authenticator.sh the authenticator password + grants
 ```
+
+## E · the always-free US e2-micro (pilots)
+
+Google's always-free VM (`e2-micro`, 1 GB, 30 GB disk) exists only in
+`us-central1`, `us-west1`, `us-east1`. We ran the selfhost stack on one
+(28.12.2026) to see how it behaves:
+
+```bash
+# 1. the VM (zone us-central1-a is the always-free one)
+gcloud compute instances create vpl-supa-mini --zone=us-central1-a \
+  --machine-type=e2-micro --image-family=ubuntu-2404-lts-amd64 \
+  --image-project=ubuntu-os-cloud --boot-disk-size=30GB --boot-disk-type=pd-standard \
+  --tags=http-server
+gcloud compute firewall-rules create allow-8080-mini --allow tcp:8080 \
+  --source-ranges 0.0.0.0/0 --target-tags http-server
+
+# 2. docker + repo + env (the same .env as B; SITE_URL is the public IP:8080)
+gcloud compute ssh vpl-supa-mini --zone=us-central1-a
+sudo apt-get install -y docker.io docker-compose-v2 git
+git clone https://github.com/vixenarchi/vpl.git ~/vpl
+cd ~/vpl && cp deploy/.env.example deploy/.env     # edit SITE_URL, keys (make-keys.sh)
+
+# 3. up
+sudo docker compose -f deploy/selfhost/docker-compose.yml --env-file deploy/.env up -d --build
+
+# 4. PostgREST reads the schema once at start; after the first migrate it has to be restarted
+sudo docker restart vpl-rest-1
+curl -s http://<ip>:8080/auth/v1/settings          # gotrue
+curl -s -X POST http://<ip>:8080/auth/v1/signup -H 'content-type: application/json' -d '{"email":"a@b.hr","password":"..."}'
+```
+
+What we measured: the four services fit in ~510 MB of the 953 MB RAM; the first
+pull+build is slow on a 2-core burstable CPU (several minutes); once up, the
+login + REST round trip works exactly like the production Supabase. Not
+included in this stack: storage (`/storage/v1`), realtime, studio.
+SonarQube is a separate machine (1.9 GB by itself).
+
+## Moving data between a Supabase and a selfhost stack
+
+Both sides are Postgres, so a move is a dump and a restore:
+`pg_dump -U postgres -d postgres --no-owner | gzip` on the source, then
+`gunzip | psql -U postgres -d postgres` on the target (the schema dump is not
+idempotent — restore it to an empty database, or use `deploy/db/vpl_schema.sql`
+for a fresh one). The storage objects are the folder behind the storage
+container (`volumes/storage`), copied as a tar. After a restore, restart the
+PostgREST container so it reads the new schema.
