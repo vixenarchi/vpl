@@ -41,17 +41,23 @@ const SUITE = [
  * production while you are looking at localhost. */
 const PORTS = { vn: 8102, vi: 8100, vr: 8101, vz: 8103, vd: 8104, vc: 8105, vp: 8106, va: 8107, vf: 8109 };
 
+/* The desktop PoC (deploy/desktop) serves the same nine on 54322..54330 —
+ * its pages are on localhost too, so the port has to answer "which app". */
+const POC_PORTS = { vn: 54322, vi: 54323, vr: 54324, vz: 54325, vd: 54326, vc: 54327, vp: 54328, va: 54329, vf: 54330 };
+
 const LOCAL = typeof location !== 'undefined'
   && (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
 
-function urlOf(app) { return LOCAL ? `${location.protocol}//${location.hostname}:${PORTS[app.id]}/` : app.url; }
+const onPoc = () => LOCAL && Object.values(POC_PORTS).includes(Number(location.port));
+function urlOf(app) { return LOCAL ? `${location.protocol}//${location.hostname}:${(onPoc() ? POC_PORTS : PORTS)[app.id]}/` : app.url; }
 
 /* Which app is this page? The port answers on a dev server, the first label of
  * the hostname in production ("vn.terg.hr"), and the title ("vn · notes") as a
  * last word — vd and va are served from a port too while their own app.js runs. */
 function here() {
   const known = SUITE.map((a) => a.id);
-  const port = LOCAL ? Object.keys(PORTS).find((k) => PORTS[k] === Number(location.port)) : '';
+  const port = LOCAL ? Object.keys(PORTS).find((k) => PORTS[k] === Number(location.port))
+    || Object.keys(POC_PORTS).find((k) => POC_PORTS[k] === Number(location.port)) : '';
   if (port) return port;
   const label = String(location.hostname || '').split('.')[0];
   if (known.includes(label)) return label;

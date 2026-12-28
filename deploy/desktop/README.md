@@ -19,3 +19,12 @@ Prvi put (izgrađeno 27.12.2026):
 
 Otvoreno: pravi login (lozinka), storage na disk, pakiranje (skripta/Electron/Tauri),
 ostalih 8 appova, i18n lang fajlovi u vendor/lang.
+
+## Pokretanje
+
+    ./start.sh          # prvi put: npm install + load.mjs (shema) + server + browser
+
+    # ručno:
+    npm install
+    node load.mjs       # ako nema data/
+    node server.mjs     # 9 portova 54322..54330
