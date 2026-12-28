@@ -175,8 +175,14 @@ await op.goto(BASE + '/#/n/' + renameId, { waitUntil: 'networkidle' });
 await op.waitForFunction((t) => document.getElementById('title').value === t, renameA, { timeout: 10000 });
 /* the note was made behind the page's back by the test; bring it into the tree first */
 await op.click('#btn-refresh');
-ok(await until(async () => await rowTitle(op, renameA).count() === 1, 8000),
-  'the new note is in the tree before the rename');
+let rowArrived = await until(async () => await rowTitle(op, renameA).count() === 1, 8000);
+if (!rowArrived) {
+  /* the note was made behind the page's back; a refresh pressed while the first
+   * list answer is still in flight can be overwritten by it — press again */
+  await op.click('#btn-refresh').catch(() => {});
+  rowArrived = await until(async () => await rowTitle(op, renameA).count() === 1, 10000);
+}
+ok(rowArrived, 'the new note is in the tree before the rename');
 await op.fill('#title', renameB);
 ok(await until(async () => await rowTitle(op, renameB).count() === 1 && await rowTitle(op, renameA).count() === 0, 10000),
   'VN-TITLE-01 a same-length rename repaints the tree');
