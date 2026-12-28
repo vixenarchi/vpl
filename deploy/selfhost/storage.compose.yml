@@ -1,0 +1,29 @@
+# the storage door (files, not just rows) on top of the selfhost stack.
+#   docker compose -f deploy/selfhost/docker-compose.yml -f deploy/selfhost/storage.compose.yml --env-file deploy/.env up -d
+services:
+  storage:
+    container_name: vpl-storage
+    image: supabase/storage-api:v1.112.8
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      STORAGE_PUBLIC_URL: ${SITE_URL}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: stub
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: stub
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      S3_PROTOCOL_ACCESS_KEY_ID: stubaccess
+      S3_PROTOCOL_ACCESS_KEY_SECRET: stubsecret
+    volumes:
+      - ./volumes/storage:/var/lib/storage:z
