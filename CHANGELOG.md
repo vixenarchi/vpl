@@ -8,6 +8,36 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-28
+
+### Added
+
+- **The labels a screen paints after boot** (the gate, dialogs) are translated too:
+  `i18n.js` watches the DOM (MutationObserver, debounced) and repaints; placeholders and
+  `title`/`aria-label` are extracted as labels — the catalogue is **603 labels**, hr + de filled.
+- **The language is the person's**: `public.user_settings` (one row per account, RLS
+  `auth.uid() = user_id`), read at boot; `localStorage['vpl.lang']` stays the offline cache.
+- **Deploy anywhere** — `deploy/`: `selfhost/` (docker-compose: db + gotrue + postgrest + web,
+  with `db/vpl_schema.sql`), `allinone/` (one container), `cloudrun/` (image for Cloud Run),
+  `desktop/` (PGlite + supabase-lite PoC: nine apps on nine ports 54322–54330, local accounts
+  in `local_users`, storage on disk, `start.sh`).
+- **Cloud Run** — `cloudbuild.yaml` + a `cloudrun` CI job (push to master → gate → Cloud Build →
+  `vpl-site`). `deploy/cloudrun` nginx envsubst template (`PORT`, `VPL_APP`).
+- `chrome-debug` workflow: the chrome walk alone on a fresh runner (3 min instead of the hour).
+
+### Fixed
+
+- **`[object Object]`** on a failed sign-in: GoTrue answers `{code, error_code, msg}` with no
+  `message`; `api.js` normalises it (`authError`).
+- **Google sign-in**: the provider was off on supa.terg.hr (`google:false`); enabled with the
+  vixen-project OAuth client and callback `https://supa.terg.hr/auth/v1/callback`.
+- **vz "hide values"**: the list repainted with the old `hide_values`; it repaints after the save.
+- **vi, vz, vr: the phone notice** lives in the welcome screen when no document is open
+  (`column: ['#spec','#welcome']` etc.) — a walk without a document is not an empty screen.
+- `switcher.js` knows the desktop POC ports (54322–54330) and links within them.
+- chrome-check: waits for the notice to move to the column (poll) instead of a fixed 700 ms;
+  CI pins `playwright@1.65.0` (chromium 1254).
+
 ## [0.21.0] - 2026-12-26
 
 ### Added
