@@ -23,6 +23,17 @@ COPY --from=gotrue /usr/local/bin/auth /usr/local/bin/gotrue
 COPY --from=postgrest /bin/postgrest /usr/local/bin/postgrest
 
 COPY src/apps /srv/vpl/apps
+
+# the shared shell is staged into each app's vendor/ by src/tools/stage.sh — and
+# vendor/ is git-ignored, so an image built from the repository has none of it
+# unless we copy it here. Without this every app is HTML with no CSS and no JS.
+COPY src/packages/shell/ /tmp/shell/
+RUN for a in vn vi vr vz vd vc vp va vf; do \
+      mkdir -p /srv/vpl/apps/$a/vendor/lang; \
+      cp /tmp/shell/*.css /tmp/shell/*.js /srv/vpl/apps/$a/vendor/ 2>/dev/null || true; \
+      cp /tmp/shell/lang/*.json /srv/vpl/apps/$a/vendor/lang/ 2>/dev/null || true; \
+    done && rm -rf /tmp/shell
+
 COPY deploy/db/vpl_schema.sql /srv/vpl/vpl_schema.sql
 COPY deploy/selfhost/db-init/01-roles.sql /srv/vpl/01-roles.sql
 COPY deploy/allinone/nginx.conf /etc/nginx/conf.d/vpl.conf
