@@ -70,8 +70,20 @@ const br = await chromium.launch();
   ok(wiped < 300, 'the suite starts with no key on the account (' + wiped + ')');
   await pg.reload({ waitUntil: 'networkidle' });
   await pg.waitForSelector('#app:not([hidden])', { timeout: 20000 });
-  await pg.waitForTimeout(800);
-  ok(await pg.locator('#ai-hint').isVisible(), 'without a key the hint is visible');
+  /* the hint is drawn after the app has read the account's key row: an 800 ms
+   * pause is a guess, and on the runner the guess was lost (the hint came a
+   * round trip later, or the row read it had to fail on was still in flight) */
+  const hintSeen = await until(async () => pg.locator('#ai-hint').isVisible().catch(() => false), 20000);
+  ok(hintSeen, 'without a key the hint is visible' + (hintSeen ? '' : ' — key row: ' + await pg.evaluate(async () => {
+    const cfg = window.__VPL_CONFIG__;
+    const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
+    let tok = null;
+    try { const s = JSON.parse(localStorage.getItem(k)); tok = s.access_token || s?.currentSession?.access_token; } catch {}
+    try {
+      const r = await fetch(cfg.url + '/rest/v1/vpl_ai?select=user_id', { headers: { apikey: cfg.anon, authorization: 'Bearer ' + tok } });
+      return r.status + ' ' + (await r.text()).slice(0, 80);
+    } catch (e) { return String(e).slice(0, 80); }
+  })));
   await pg.click('#ai-hint-open');
   /* opening the dialog adopts whatever the account holds first, so it can arrive
    * a round trip after the press — wait for it rather than for 300ms */
