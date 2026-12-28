@@ -94,6 +94,7 @@ function handlerFor(app, port) {
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname.startsWith('/auth/v1/')) return authStub(req, res, url);
+      if (url.pathname.startsWith('/storage/v1/')) return (await storageRoute(req, res, url));
       if (url.pathname.startsWith('/rest/v1/') || url.pathname.startsWith('/storage/v1/')) {
         const chunks = []; for await (const c of req) chunks.push(c);
         const body = chunks.length ? Buffer.concat(chunks) : undefined;
@@ -119,6 +120,48 @@ function handlerFor(app, port) {
       res.writeHead(500); res.end(String(e));
     }
   };
+}
+
+const STORAGE_DIR = path.resolve(process.cwd(), 'storage');
+const safePath = (bucket, rel) => {
+  const p = path.normalize(path.join(STORAGE_DIR, bucket, rel));
+  if (!p.startsWith(STORAGE_DIR)) return null;
+  return p;
+};
+async function storageRoute(req, res, url) {
+  const m = url.pathname.match(/^\/storage\/v1\/object\/(?:sign\/|public\/)?([^/]+)\/(.*)$/);
+  if (req.method === 'POST' && /^\/storage\/v1\/object\/sign\//.test(url.pathname)) {
+    const [, bucket, rel] = url.pathname.match(/^\/storage\/v1\/object\/sign\/([^/]+)\/(.*)$/);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ signedURL: '/object/sign/' + bucket + '/' + rel + '?token=local' }));
+  }
+  if (req.method === 'DELETE') {
+    const m2 = url.pathname.match(/^\/storage\/v1\/object\/([^/]+)$/);
+    if (m2) {
+      let b = ''; for await (const c of req) b += c;
+      const { prefixes = [] } = JSON.parse(b || '{}');
+      for (const rel of prefixes) { const f = safePath(m2[1], rel); if (f && fs.existsSync(f)) fs.rmSync(f, { force: true }); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify([]));
+    }
+  }
+  if (!m) return false;
+  const [, bucket, rel] = m;
+  const f = safePath(decodeURIComponent(bucket), decodeURIComponent(rel));
+  if (!f) { res.writeHead(400); res.end('bad path'); return true; }
+  if (req.method === 'POST' || req.method === 'PUT') {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, Buffer.concat(chunks));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ Key: bucket + '/' + rel }));
+    return true;
+  }
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    if (!fs.existsSync(f)) { res.writeHead(404); res.end('not found'); return true; }
+    res.writeHead(200); res.end(fs.readFileSync(f)); return true;
+  }
+  res.writeHead(405); res.end(); return true;
 }
 
 const appFetch = (request) => app.fetch(request, { peerAddress: '127.0.0.1' });
