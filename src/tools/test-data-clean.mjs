@@ -98,5 +98,28 @@ for (const t of TARGETS) {
     console.log(`${t.table} like '${p}*' → ${d.ok ? 'deleted ' + n : 'FAILED ' + d.status + ' ' + (await d.text()).slice(0, 80)}`);
   }
 }
+/* the notes are not named after a walk — every walk makes one and calls it
+ * whatever it is about. They piled up to 17,909 on the account (the runner's
+ * walks then timed out with a tree that size behind them: tree refresh, bin,
+ * the model hint). Keep the newest 60 (the list has something to draw — the
+ * preview walk skips an empty account) and delete the rest: the rows are the
+ * account's own, oldest first. */
+{
+  const keep = 60;
+  const r = await retry(() => fetch(`${URL_}/rest/v1/vn_notes?select=created_at&${MINE}&order=created_at.desc&offset=${keep}&limit=1`, { headers: A }));
+  const rows = await r.json().catch(() => []);
+  const cutoff = rows && rows[0] && rows[0].created_at;
+  if (cutoff) {
+    const q = `${URL_}/rest/v1/vn_notes?${MINE}&created_at=lt.${encodeURIComponent(cutoff)}`;
+    const h = await retry(() => fetch(q, { method: 'HEAD', headers: A }));
+    const n = Number((h.headers.get('content-range') || '').split('/')[1] || 0);
+    if (COUNT_ONLY) { console.log(`vn_notes older than ${cutoff} → ${n}`); total += n; }
+    else if (n) {
+      const d = await retry(() => fetch(q, { method: 'DELETE', headers: A }));
+      console.log(`vn_notes older than ${cutoff} → ${d.ok ? 'deleted ' + n : 'FAILED ' + d.status}`);
+      total += d.ok ? n : 0;
+    }
+  }
+}
 }
 console.log(COUNT_ONLY ? `leftovers: ${total}` : `leftovers swept: ${total}`);
