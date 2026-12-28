@@ -1313,7 +1313,7 @@ async function mountShell() {
     context: dockContext,
     onUse: useFromDock,
   });
-  notices.mountNotice({ app: 'vz', column: '#spec' });
+  notices.mountNotice({ app: 'vz', column: ['#spec', '#welcome'] });
   wireSettings();
 }
 

@@ -1712,7 +1712,7 @@ async function mountShell() {
     context: dockContext,
     onUse: useFromDock,
   });
-  notices.mountNotice({ app: 'vi', column: '#funnel' });
+  notices.mountNotice({ app: 'vi', column: ['#funnel', '#welcome'] });
 }
 
 /* The rail is a place where words pile up, so its width is the person's
