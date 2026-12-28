@@ -18,17 +18,38 @@ const connection = await createPgliteConnection({ url: './data', pgliteOptions: 
 const app = new App({ connection, auth: { enabled: true }, options: { server: { apiKeys: false } } });
 console.log('pglite + lite ok');
 
+await connection.exec(`
+  create table if not exists public.local_users (
+    id uuid primary key default gen_random_uuid(),
+    email text unique not null,
+    pass text not null,
+    created_at timestamptz not null default now()
+  );
+  alter table public.local_users enable row level security;`).catch(()=>{});
+const hashPass = (pw) => crypto.createHash('sha256').update(String(pw)).digest('hex');
+const lit = (v) => "'" + String(v).replace(/'/g, "''") + "'";
+const findUser = async (email) => {
+  const r = await connection.exec(`select id, email, pass from public.local_users where lower(email)=lower(${lit(email)})`);
+  return r.rows[0] || null;
+};
+const mkUser = async (email, pw) => {
+  const r = await connection.exec(`insert into public.local_users(email, pass) values (${lit(email)}, ${lit(hashPass(pw))}) returning id, email`);
+  const u = r.rows[0];
+  await connection.exec(`insert into auth.users(id,email) values ('${u.id}','${u.email.replace(/'/g,"''")}') on conflict do nothing`).catch(()=>{});
+  return u;
+};
+
 const LOCAL_USER = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated',
   email: 'local@vpl.local', email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email' },
   user_metadata: {} };
 
 // a token the app's own client accepts; the server does not verify it (apiKeys are off, RLS is bypassed
 // for this single local user). Real auth comes when a real account exists.
-function fakeJwt() {
+function fakeJwt(user = LOCAL_USER) {
   const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const h = b({ alg: 'HS256', typ: 'JWT' });
-  const pl = b({ sub: LOCAL_USER.id, email: LOCAL_USER.email, role: 'authenticated', aud: 'authenticated', exp });
+  const pl = b({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', exp });
   const sig = crypto.createHmac('sha256', 'unsafe-secret-change-me').update(h + '.' + pl).digest('base64url');
   return h + '.' + pl + '.' + sig;
 }
@@ -43,12 +64,25 @@ const authStub = (req, res, url) => {
     res.writeHead(302, { Location: back + '#' + p.toString() });
     return res.end();
   }
-  if (url.pathname === '/auth/v1/token') {
-    return send(200, { access_token: fakeJwt(), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
-      refresh_token: 'local', user: LOCAL_USER });
+  if (url.pathname === '/auth/v1/token' || url.pathname === '/auth/v1/signup') {
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    return req.on('end', async () => {
+      try {
+        const { email = '', password = '' } = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+        if (!email || String(password).length < 6) return send(400, { code: 400, error_code: 'weak_password', msg: 'a password of 6+ characters is needed.' });
+        let u = await findUser(email);
+        if (url.pathname.endsWith('/signup')) {
+          if (u) return send(400, { code: 422, error_code: 'user_already_exists', msg: 'that address already has an account - sign in instead' });
+          u = await mkUser(email, password);
+        } else {
+          if (!u) u = await mkUser(email, password);            // local desktop: first sign-in creates the account
+          else if (u.pass !== hashPass(password)) return send(400, { error: 'invalid_grant', error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
+        }
+        const user = { id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: { provider: 'email' }, user_metadata: {} };
+        return send(200, { access_token: fakeJwt(u), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'local', user });
+      } catch (e) { console.error('authjson', e.message, chunks.length); return send(400, { msg: 'bad json' }); }
+    });
   }
-  if (url.pathname === '/auth/v1/signup') return send(200, { access_token: fakeJwt(), token_type: 'bearer', expires_in: 3600,
-    refresh_token: 'local', user: LOCAL_USER });
   if (url.pathname === '/auth/v1/user') return send(200, LOCAL_USER);
   if (url.pathname === '/auth/v1/logout') return send(204, {});
   return send(404, { error: 'not_implemented' });
