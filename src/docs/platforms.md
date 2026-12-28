@@ -21,11 +21,11 @@ cloud, or in a browser's WASM heap.
 | --- | --- | --- |
 | the nine apps (static) | **Cloudflare Pages** — one project per app | free; a push after a green gate deploys them |
 | the same apps, second copy | **Cloud Run** `vpl-site` (europe-west3) | static only, points at supa.terg.hr; built by Cloud Build |
-| database + auth + storage | **GCP VM `vpl-supabase`** — docker compose: postgres + gotrue + postgrest + storage + studio + pooler | production: `supa.terg.hr` |
-| router (`vrouter` v3) | same VM, port 3017 | `vrouter.terg.hr`, through the tunnel |
-| ERP (`eva-g`) | same VM, port 7317 behind caddy | `b.terg.hr` |
-| the tunnel | **cloudflared in the laptop's LXD container** | origin is the GCP VM; if the laptop sleeps the names go dark |
-| agent VM | `vpl-agents` (e2-medium) | two free-pi agents, timers, Chrome |
+| database + auth + storage | **GCP VM `vpl-supa-mini`** (e2-micro, always free, us-central1-a, static IP 35.255.170.186) — `deploy/selfhost` stack + storage: postgres + gotrue + postgrest + storage-api + nginx | production: `supa.terg.hr` (since 28.12.2026; moved there from `vpl-supabase`, which is stopped) |
+| router (`vrouter` v3) | **the laptop**, docker, `~/stack-vrouter-v3`, port 3017 | `vrouter.terg.hr` through the tunnel; classifier → ollama on the tailnet |
+| ERP (`eva-g`) | **the laptop**, docker `eva`, 127.0.0.1:7317, data in `~/eva` | `b.terg.hr` still needs a DNS record to the tunnel (the old A points at the stopped VM) |
+| the tunnel | **cloudflared in the laptop's LXD container** | supa.terg.hr → 35.255.170.186:8080, vrouter.terg.hr → 10.143.96.1:3017; if the laptop sleeps the names go dark |
+| agents | **the laptop** | the `vpl-agents` VM was deleted (28.12.2026); its memory is in `gcp-learned/` |
 | desktop PoC (WASM) | laptop: `deploy/desktop` | PGlite + supabase-lite: nine apps on 54322–54330 |
 | one-container variant | `deploy/allinone` | postgres + auth + rest + nginx in one image |
 | compose variant | `deploy/selfhost` | the same four services, for a small server of your own |
@@ -34,10 +34,12 @@ The detailed deploy recipes are in [`deploy/README.md`](../../deploy/README.md).
 
 ## GCP — what you touch
 
-- **VM (the database)** — a plain Ubuntu box with docker: the whole Supabase shape is
-  `docker compose up -d` in `/opt/vpl-supabase`. Disk is the data; a snapshot is the backup.
-  The IP must be **static** (`gcloud compute addresses create`) before you ever resize the VM:
-  an ephemeral IP changes on stop/start and every `*.terg.hr` behind the tunnel goes dark.
+- **VM `vpl-supa-mini` (the database)** — e2-micro in us-central1 (always free), docker: the
+  selfhost stack + storage in `~/vpl/deploy/selfhost` (`docker compose -f docker-compose.yml
+  -f storage.compose.yml --env-file .env up -d`), nginx on :8080; IP 35.255.170.186 is static.
+  The bigger full Supabase stack sits stopped on `vpl-supabase` as the rollback (`gcloud compute
+  instances start vpl-supabase --zone=europe-west3-a`). Disk is the data.
+  An ephemeral IP changes on stop/start and every name behind the tunnel goes dark — reserve one.
 - **Cloud Run (the static site)** — stateless. Build the image from `deploy/cloudrun`
   (nginx with an `envsubst` template: `PORT` and `VPL_APP`), then
   `gcloud run deploy vpl-site --image=… --region=europe-west3 --allow-unauthenticated`.
@@ -62,9 +64,8 @@ The detailed deploy recipes are in [`deploy/README.md`](../../deploy/README.md).
   (`https://supa.terg.hr wss://supa.terg.hr`).
 - **Workers / Pages Functions** — the small server bits (`api.terg.hr`, the `/s/` share pages).
 - **Tunnel (`cloudflared`)** — a named tunnel whose config has one ingress rule per name:
-  `supa.terg.hr → 136.92.29.210:8000`, `vrouter.terg.hr → …:3017` (+ a `^/v3(/|$)` path rule),
-  `b.terg.hr → …:7317`. It runs in the laptop's LXD container; it is the only thing still
-  tying the internet to the laptop.
+  `supa.terg.hr → 35.255.170.186:8080`, `vrouter.terg.hr → 10.143.96.1:3017` (+ a `^/v3(/|$)` path rule).
+  It runs in the laptop's LXD container — the laptop is the internet edge for the names now.
 - **DNS** — `A` records to the static IP, or `CNAME` to the tunnel. Changing a record takes the
   cache with it: `purge` the zone after an IP change.
 - **Gotcha (cost us an hour once)** — a `POST` to a `terg.hr` name without a browser

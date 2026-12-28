@@ -7,6 +7,12 @@ stops being obvious once more than one provider is involved.
 First written 30 November 2026; counts and addresses re-checked against the
 live system on 18 December 2026.
 
+> **28 December 2026 — the map moved.** The Supabase production stack now runs on the
+> always-free GCP e2-micro `vpl-supa-mini` (us-central1, static 35.255.170.186) with the
+> `deploy/selfhost` stack + storage; `supa.terg.hr` goes there through the tunnel. `vrouter`
+> and the ERP (`eva`) run on the laptop. `vpl-agents` was deleted, `vpl-supabase` is stopped
+> as the rollback. See `src/docs/platforms.md` and `deploy/README.md`.
+
 ## 1. The three accounts
 
 - **Cloudflare** — the domain `terg.hr` (zone `aa1ccc…`), DNS, certificates and
