@@ -139,8 +139,12 @@ ok(await until(() => pg.evaluate(async (t) => {
   return rows.some((n) => n.kind === 'dir' && n.title === t);
 }, DIR), 20000), 'the folder has the name this run gave it');
 
-ok((await pg.textContent('#list-items') || '').includes(DIR), 'the folder is in the rail');
-ok((await pg.textContent('#dir-path') || '').includes(DIR), 'the pane says which folder is open');
+/* both are painted after the row has come back from the database: read them in
+ * a wait, not in the instant the row became true in the list (120 ms to the US) */
+ok(await until(async () => ((await pg.textContent('#list-items')) || '').includes(DIR), 15000),
+  'the folder is in the rail');
+ok(await until(async () => ((await pg.textContent('#dir-path')) || '').includes(DIR), 15000),
+  'the pane says which folder is open');
 
 /* A Croatian name, because that is what a name has to survive: the bucket key
  * is sanitised, the row keeps the accents, and the download has to offer them
@@ -178,12 +182,12 @@ ok(await until(async () => ((await pg.textContent('#dir-msg')) || '') === '', 90
  * downloading it first. */
 const previewRow = pg.locator('#dir-items .item', { has: pg.locator('.item-name', { hasText: /plain-/ }) }).first();
 ok(await until(async () => (await previewRow.count()) === 1, 15000), 'the uploaded file has a row to open');
-ok(await previewRow.locator('.item-tools .link').count() === 1, 'the row offers a per-file link button');
+ok(await until(async () => (await previewRow.locator('.item-tools .link').count()) === 1, 10000), 'the row offers a per-file link button');
 await previewRow.locator('.item-name').click();
 ok(await until(async () => await pg.locator('#preview[open]').isVisible(), 10000), 'clicking the file name opens a preview');
 ok(await until(async () => ((await pg.textContent('#preview-body')) || '').includes('prvi dokument'), 15000),
   'the preview shows the text inside the file');
-ok(((await pg.textContent('#preview-meta')) || '').includes('B'), 'the preview names the file and its size');
+ok(await until(async () => ((await pg.textContent('#preview-meta')) || '').includes('B'), 10000), 'the preview names the file and its size');
 await pg.click('#preview-link');
 ok(await until(async () => /link|copied/i.test((await pg.textContent('#preview-msg')) || ''), 8000),
   'copy link answers in the preview');
@@ -466,7 +470,12 @@ const scene = await pg.evaluate(() => {
   const d = document.querySelector('#dock');
   return d ? 'mounted' : 'missing';
 });
-ok(scene === 'mounted', 'the dock is mounted in vf');
+/* the dock mounts after its own module loads over the network: poll for it */
+const dockThere = await until(async () => (await pg.evaluate(() => {
+  const d = document.querySelector('#dock');
+  return d ? 'mounted' : 'missing';
+})) === 'mounted', 15000);
+ok(dockThere, 'the dock is mounted in vf');
 ok(told.files >= 2, 'the account really has the files this run made', JSON.stringify(told));
 
 /* ── 5d. how a long document is cut into parts ──────────────────────── */
