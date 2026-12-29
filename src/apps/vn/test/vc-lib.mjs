@@ -348,8 +348,15 @@ const showingBin = async () => (await pg.textContent('#lib-bin-line')).includes(
  * bin line has settled pressed a button whose meaning was still the old one */
 await until(async () => (await pg.textContent('#lib-bin-line') || '').includes('in the bin'), 10000);
 if (!(await showingBin())) await pg.locator('#lib-bin-line button').click();
-ok(await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1),
-  'the bin lists the standard it took');
+let binnedListed = await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1, 10000);
+if (!binnedListed) {
+  /* the switch is a toggle and its label changes with the state: a press that
+   * landed while the line was still settling can have gone the other way —
+   * press once more and look again */
+  await pg.locator('#lib-bin-line button').click().catch(() => {});
+  binnedListed = await until(async () => (await pg.locator('#lib-list .lib-item', { hasText: TITLE }).count()) === 1, 12000);
+}
+ok(binnedListed, 'the bin lists the standard it took');
 const binned = pg.locator('#lib-list .lib-item', { hasText: TITLE }).first();
 ok(await until(async () => (await binned.locator('.back').count()) === 1, 10000),
   'with a way back');
