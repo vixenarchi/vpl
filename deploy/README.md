@@ -27,24 +27,116 @@ The free Google VM (`e2-micro`, always free in `us-central1`) is just a host for
 
 ## A · all-in-one — one docker, try it now
 
+One container holds everything: Postgres 17 + gotrue (auth) + postgrest (REST) +
+nginx with the nine apps. Two ways in — **pull** the published image, or **build**
+it from this repository.
+
+### A1 · pull the published image (nothing to build)
+
+The image is published on GitHub's registry for every release tag:
+`ghcr.io/vixenarchi/vpl-allinone:<version>` (and `:latest`).
+
+**Linux / macOS (bash)**
+
 ```bash
-# 1. two secrets and the keys (deploy/make-keys.sh prints ANON_KEY for your secret)
 export JWT_SECRET=$(openssl rand -hex 32)
 export ANON_KEY=$(./deploy/make-keys.sh "$JWT_SECRET" | grep ^ANON_KEY= | cut -d= -f2)
 
-# 2. build and run
-docker build -f deploy/allinone/Dockerfile -t vpl-allinone .
+docker pull ghcr.io/vixenarchi/vpl-allinone:0.23.0
 docker run -d --name vpl -p 8080:8080 \
   -e SITE_URL=http://localhost:8080 \
   -e POSTGRES_PASSWORD=change-me -e AUTHENTICATOR_PASSWORD=change-me-too \
   -e JWT_SECRET="$JWT_SECRET" -e ANON_KEY="$ANON_KEY" \
-  -v vpl-data:/var/lib/postgresql/data vpl-allinone
-
-# 3. open http://localhost:8080  → vn;  vi.localhost, vr.localhost, … for the rest
+  -v vpl-data:/var/lib/postgresql/data \
+  ghcr.io/vixenarchi/vpl-allinone:0.23.0
 ```
 
-First start takes ~30 s (Postgres init, gotrue migrations, our schema). Data
-lives in the `vpl-data` volume.
+**Windows (PowerShell, Docker Desktop)**
+
+`make-keys.sh` is bash (needs Git Bash or WSL). In Git Bash the four lines above
+work as they are. In PowerShell, with `JWT_SECRET` already in hand:
+
+```powershell
+# the anon key is a JWT signed by your JWT_SECRET — printed by, in Git Bash / WSL:
+#   ./deploy/make-keys.sh $JWT_SECRET
+$JWT = "…64 hex characters…"
+$ANON = "…the ANON_KEY that make-keys.sh printed…"
+
+docker pull ghcr.io/vixenarchi/vpl-allinone:0.23.0
+docker run -d --name vpl -p 8080:8080 `
+  -e SITE_URL=http://localhost:8080 `
+  -e POSTGRES_PASSWORD=change-me -e AUTHENTICATOR_PASSWORD=change-me-too `
+  -e JWT_SECRET=$JWT -e ANON_KEY=$ANON `
+  -v vpl-data:/var/lib/postgresql/data `
+  ghcr.io/vixenarchi/vpl-allinone:0.23.0
+```
+
+### A2 · build it yourself (same image, from this repository)
+
+```bash
+docker build -f deploy/allinone/Dockerfile -t vpl-allinone .
+# …then the same `docker run …` with vpl-allinone instead of the ghcr name
+```
+
+### A3 · open it
+
+`http://localhost:8080` → vn (notes). The other apps sit on their own names —
+`vi.localhost`, `vr.localhost`, `vz.localhost`, `vd.localhost`, `vc.localhost`,
+`vp.localhost`, `va.localhost`, `vf.localhost`. Chrome and Edge resolve
+`*.localhost` to 127.0.0.1 by themselves; a browser that does not needs one
+`hosts` line per name (Windows: `C:\Windows\System32\drivers\etc\hosts`,
+Linux/macOS: `/etc/hosts`), e.g. `127.0.0.1 vi.localhost`.
+
+First start takes ~30 s (Postgres init, gotrue migrations, our schema).
+
+### Persistent storage — where the data lives
+
+The database is a directory inside the container: **/var/lib/postgresql/data**
+(`PGDATA`). Whatever is mounted there is the whole installation; without a mount
+it dies with the container.
+
+| what you want | Linux / macOS | Windows (PowerShell) |
+| --- | --- | --- |
+| **named volume** (simplest; survives `docker rm`) | `-v vpl-data:/var/lib/postgresql/data` | the same — `-v vpl-data:/var/lib/postgresql/data` |
+| **a directory you can see** (bind mount) | `-v /srv/vpl-data:/var/lib/postgresql/data` | `-v ${PWD}\vpl-data:/var/lib/postgresql/data` |
+
+- The volume/directory must be **empty** the first time (Postgres initialises it);
+  a non-empty one from another database makes the container refuse to start.
+- It survives `docker stop`, `docker rm`, a reboot and an image update. The same
+  volume with a newer image is an upgrade: pull the new tag, `docker rm -f vpl`,
+  `docker run …` with the same `-v` and the same keys.
+- **Same keys**: `JWT_SECRET` signs the sessions and `ANON_KEY` is derived from it.
+  Lose `JWT_SECRET` and every signed-in browser is signed out (the data is intact).
+- A backup is one command, and it is portable:
+  `docker exec vpl pg_dump -U postgres postgres > vpl-$(date +%F).sql`
+  (`docker exec vpl pg_dump -U postgres postgres > vpl.sql` in PowerShell).
+  Restore: `docker exec -i vpl psql -U postgres postgres < vpl.sql`.
+- On Windows a bind mount lives on the Windows filesystem and is slower; the named
+  volume lives inside Docker's WSL2 disk. Both work; postgres refuses a directory
+  it cannot chown, so prefer the named volume unless you need the files in Explorer.
+
+To start over: `docker rm -f vpl && docker volume rm vpl-data` (that deletes the data).
+
+### For an agent — the same in six steps
+
+A coding agent asked to "run vpl locally" should do exactly this:
+
+1. `docker --version && docker info` — if missing: `docker.io` on Linux, Docker
+   Desktop on Windows/macOS; wait until `docker info` answers.
+2. `docker pull ghcr.io/vixenarchi/vpl-allinone:0.23.0`
+3. `JWT_SECRET=$(openssl rand -hex 32)`; `ANON_KEY=$(./deploy/make-keys.sh "$JWT_SECRET" | grep ^ANON_KEY= | cut -d= -f2)`
+   (the script needs bash + node — Git Bash or WSL on Windows).
+4. `docker run -d --name vpl -p 8080:8080 -e SITE_URL=http://localhost:8080 -e POSTGRES_PASSWORD=… -e AUTHENTICATOR_PASSWORD=… -e JWT_SECRET=$JWT_SECRET -e ANON_KEY=$ANON_KEY -v vpl-data:/var/lib/postgresql/data ghcr.io/vixenarchi/vpl-allinone:0.23.0`
+5. Wait for the doors (up to ~60 s on the first start):
+   `curl -s http://localhost:8080/auth/v1/settings` → 200 JSON.
+6. Prove an account works, not just the page:
+   `curl -s -X POST 'http://localhost:8080/auth/v1/signup' -H 'content-type: application/json' -d '{"email":"a@b.c","password":"test1234"}'`
+   → 200 with `access_token`; then
+   `curl -s 'http://localhost:8080/rest/v1/vn_notes?select=id&limit=1' -H 'apikey: <ANON_KEY>' -H 'Authorization: Bearer <access_token>'`
+   → `[]`.
+
+Do not: expose 8080 to the internet without TLS in front; delete the volume (it is
+the database); put the keys in a shared shell history or a repository.
 
 ## B · self-host compose — the small stack
 

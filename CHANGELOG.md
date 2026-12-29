@@ -16,6 +16,9 @@ fix mean in these numbers is in
   `grantor · date`, every app's settings carry a **team** tab (member + role, read from
   `team_members`), and a grant that disappears says so ("the grant for X was removed")
   instead of the banner going quiet.
+- **`docker pull` for the all-in-one** — `.github/workflows/image.yml` builds `deploy/allinone/Dockerfile`
+  and pushes `ghcr.io/vixenarchi/vpl-allinone:<version>` (+ `latest`) on every release tag; `deploy/README.md`
+  §A has the pull commands, persistent storage on Linux and Windows, and a six-step recipe for an agent.
 - **The selfhost stack can hold the files too** — `deploy/selfhost/storage.compose.yml`
   (storage-api 1.112.8, file backend, `volumes/storage`) and `/storage/v1/` in the nginx.
 - **CORS in the selfhost nginx** — the preflight answers 204 with the headers the browser

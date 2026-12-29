@@ -1,0 +1,36 @@
+name: image
+
+# One image per release: the all-in-one container (postgres + gotrue + postgrest
+# + nginx + the nine apps) on GitHub's registry, so a user can `docker pull`
+# instead of building. The gate runs on every push; this one only on a tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  allinone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: log in to ghcr
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: build and push
+        run: |
+          set -euo pipefail
+          img=ghcr.io/vixenarchi/vpl-allinone
+          ver="${GITHUB_REF_NAME#v}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then ver=latest; fi
+          docker build -f deploy/allinone/Dockerfile -t "$img:$ver" .
+          if [ "$ver" != "latest" ]; then docker tag "$img:$ver" "$img:latest"; fi
+          docker push "$img:$ver"
+          if [ "$ver" != "latest" ]; then docker push "$img:latest"; fi
+          echo "pushed $img:$ver"
