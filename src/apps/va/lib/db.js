@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · va — this app's database surface: the desk (job, inputs, runs,
  * outputs, shares) comes from the suite's kits in vendor/db.js; what is va's
  * own is the templates and the queue of hand-offs to an agent. Nothing here
@@ -27,7 +28,7 @@ const desk = deskKit({
   template: 'context',
 });
 export const {
-  listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
+  listTeam, listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
   listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
   fileLimit, uploadFile, fileUrl,
   startRun, finishRun, listRuns,

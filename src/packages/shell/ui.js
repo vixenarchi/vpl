@@ -242,6 +242,8 @@ export function wireAi({ db, settings, engine, ai, onSaved, onAdopted = onSaved 
       rename: (name) => db.setAccount({ name }),
       password: (pw) => db.setAccount({ password: pw }),
     },
+    /* the team, the same list in every app (SHARE-01) */
+    team: db.listTeam ? () => db.listTeam() : undefined,
   });
   const open = async (reason = '') => {
     if (await ai.adoptAccountAi()) onAdopted();

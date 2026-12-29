@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · vi — this app's database surface: a funnel and its sticky notes,
  * owner-only through RLS. The suite's part (client, auth, sharing) is
  * vendor/db.js, staged from packages/shell/db.js. Nothing here knows about the

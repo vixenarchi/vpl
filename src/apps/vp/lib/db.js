@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · vp — three tables and five calls. Nothing here knows about the screen.
  *
  * vp_codes  slips an owner makes (hashed at rest; the plaintext came back once)

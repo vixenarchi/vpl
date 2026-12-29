@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · vr — this app's database surface: a document, its rows, its words and
  * its shares. The suite's part (client, auth, sharing) is vendor/db.js, staged
  * from packages/shell/db.js. Nothing here knows about the screen. */

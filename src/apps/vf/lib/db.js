@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · vf — the whole database surface of this app, in one file.
  *
  * The shape is vn's: a tree in one table, a bin made of `deleted_at`, shares

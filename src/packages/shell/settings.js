@@ -69,7 +69,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
 /* ── the component ───────────────────────────────────────────────────
  * mountSettings({ dialog, proxy, appName }) → { open, close, refresh }
  * The dialog is an empty <dialog id="ai-dialog"> in the page; this fills it. */
-export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
+export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
   /* the address a test call goes through: this deployment's `proxy`, if it has
    * one. A test with nowhere to go says exactly that instead of hanging. */
   proxy = proxy ?? ((window.__VPL_CONFIG__ || {}).proxy || '');
@@ -93,6 +93,7 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
       <button type="button" role="tab" data-tab="key">key</button>
       <button type="button" role="tab" data-tab="theme">theme</button>
       ${account ? '<button type="button" role="tab" data-tab="you">you</button>' : ''}
+      ${team ? '<button type="button" role="tab" data-tab="team">team</button>' : ''}
     </div>
 
     <div class="set-panels">
@@ -180,6 +181,11 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
         <button type="button" class="set-act danger" data-a="destroy">delete my account</button>
       </div>` : ''}
     </section>` : ''}
+    ${team ? `
+    <section class="set-panel" data-panel="team">
+      <p class="set-note" id="set-team-line">\u2026</p>
+      <ul id="set-team" class="set-team"></ul>
+    </section>` : ''}
     </div>
 
     <p class="set-msg" aria-live="polite"></p>
@@ -219,7 +225,26 @@ export function mountSettings({ dialog, proxy, onSaved, account } = {}) {
     if (tab === 'key') void paintAccount();
     if (tab === 'theme') paintThemes();
     if (tab === 'you') void paintYou();
+    if (tab === 'team') void paintTeam();
     paintMode();
+  }
+
+  /* SHARE-01: who is on the team, in every app. Read-only here; the admin
+   * page (vn/admin) is where a role changes. */
+  let teamRows = null;
+  async function paintTeam() {
+    const line = $('#set-team-line');
+    const list = $('#set-team');
+    if (!line || !list) return;
+    if (!teamRows) {
+      try { teamRows = await team(); } catch (e) {
+        line.textContent = String(e?.message || e); return;
+      }
+    }
+    line.textContent = `the people on this team (${teamRows.length}) \u2014 roles change on the admin page`;
+    list.innerHTML = teamRows.map((m) => `<li><strong>${esc(m.name || m.member)}</strong>`
+      + (m.name ? ` <small>${esc(m.member)}</small>` : '')
+      + ` <span class="role">${esc(m.role || 'member')}</span></li>`).join('');
   }
 
   function paintModels() {

@@ -52,6 +52,15 @@ export async function pages(build, order = []) {
  * packages/shell/api.js — instead of 48 KB of @supabase/supabase-js from a CDN.
  * That library brought realtime, edge functions and a query builder surface this
  * app never calls; the replacement is 7 KB and speaks the same few things. */
+/* SHARE-01: the team (member + role) as every app reads it. Read-only from
+ * the settings tab; the admin page is where a role changes. */
+export async function teamList() {
+  const db = await client();
+  const { data, error } = await db.from('team_members').select('member,name,role');
+  if (error) throw error;
+  return data || [];
+}
+
 export async function client() {
   if (_client) return _client;
   const c = cfg();
@@ -617,8 +626,17 @@ export function deskKit({ prefix, select, title = 'untitled job', template = 'of
     return p;
   }
 
+  /* the team is the same list in every app: the admin page edits it, the
+   * settings tab only reads it (RLS allows select to anon and signed-in). */
+  async function listTeam() {
+    const db = await client();
+    const { data, error } = await db.from('team_members').select('member,name,role');
+    if (error) throw error;
+    return data || [];
+  }
+
   return {
-    listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
+    listTeam, listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
     listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
     fileLimit, uploadFile, fileUrl,
     startRun, finishRun, listRuns,

@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* lib/supabase.js — one client, one wrapper.
  *
  * The database is the API (§5). This file exists only to hold the client and

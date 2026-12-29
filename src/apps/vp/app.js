@@ -420,6 +420,7 @@ let SET = null;
 
 function wireSettings() {
   SET = settings.mountSettings({
+    team: db.teamList,
     dialog: $('#ai-dialog'),
     proxy: engine.PROXY,
     onSaved: () => { try { paintSpec(); } catch { } try { paintAiHint(); } catch { } },

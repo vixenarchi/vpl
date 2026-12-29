@@ -338,6 +338,7 @@ async function mountChrome() {
     DOCK = dock.mountDock({ app: 'vf', context: dockContext });
 
     SET = settings.mountSettings({
+    team: db.teamList,
       dialog: el['ai-dialog'],
       proxy: engine.PROXY,
       account: {

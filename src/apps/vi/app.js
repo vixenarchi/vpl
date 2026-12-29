@@ -1535,6 +1535,7 @@ let SET = null;
 
 function wireAiDialog() {
   SET = settings.mountSettings({
+    team: db.teamList,
     dialog: $('#ai-dialog'),
     proxy: engine.PROXY,
     onSaved: () => { try { paintAiHint(); } catch {} },

@@ -1,3 +1,4 @@
+export { teamList } from '../vendor/db.js';
 /* vpl · vd — this app's database surface: a job, its inputs, its runs, its
  * outputs and its shares. The shapes are the suite's (vendor/db.js, staged
  * from packages/shell/db.js); what is vd's is the prefix and the columns. */
@@ -24,7 +25,7 @@ const desk = deskKit({
   template: 'offer',
 });
 export const {
-  listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
+  listTeam, listProjects, binProject, restoreProject, emptyProjectBin, createProject, updateProject, deleteProject, binShare,
   listArtifacts, addArtifact, updateArtifact, binArtifact, restoreArtifact, deleteArtifact, emptyBin,
   fileLimit, uploadFile, fileUrl,
   startRun, finishRun, listRuns,

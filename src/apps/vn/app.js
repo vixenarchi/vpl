@@ -3892,6 +3892,7 @@ function wireSettings() {
   _wired = (async () => {
     const { settings, engine } = await kit();
     SET = settings.mountSettings({
+    team: db.teamList,
     dialog: document.getElementById('ai-dialog'),
     proxy: engine.PROXY,
     onSaved: () => {

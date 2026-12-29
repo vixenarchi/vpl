@@ -295,6 +295,7 @@ export function deskScreen({
     paintShared();
   }
 
+  let sharedSeen = new Map();
   /* `shared with me` said once at the top of the rail: a banner with the count,
    * and under it one row per job somebody addressed to me — the row opens the
    * job, the word on its right says whose grant it was. A job put in my bin
@@ -312,6 +313,19 @@ export function deskScreen({
     const rows = S.projects
       .filter((p) => p.user_id && me && p.user_id !== me && byProject.has(p.id))
       .map((p) => ({ p, grant: byProject.get(p.id) }));
+    /* a grant that was here a moment ago and is not any more: the addressee
+     * removed the row, and the banner says so instead of just going quiet. */
+    if (rows.length === 0 && sharedSeen.size > 0) {
+      const gone = [...sharedSeen.values()];
+      banner.hidden = false;
+      items.hidden = true;
+      $('#shared-note').textContent = gone.length === 1
+        ? `the grant for \u201c${gone[0]}\u201d was removed`
+        : `${gone.length} grants were removed`;
+      sharedSeen = new Map();
+      return;
+    }
+    sharedSeen = new Map(rows.map(({ p }) => [p.id, p.title || `untitled ${thing}`]));
     banner.hidden = rows.length === 0;
     items.hidden = rows.length === 0;
     $('#shared-note').textContent = rows.length
@@ -329,7 +343,10 @@ export function deskScreen({
       b.append(t);
       const o = document.createElement('span');
       o.className = 'shared-owner';
-      o.textContent = grant?.granted_by_email || 'someone';
+      const who = grant?.granted_by_email || 'someone';
+      const when = grant?.granted_at ? new Date(grant.granted_at).toLocaleDateString('hr-HR') : '';
+      o.textContent = when ? `${who} · ${when}` : who;
+      o.title = `shared with you by ${who}${when ? ` on ${when}` : ''}`;
       b.append(o);
       b.addEventListener('click', () => openJob(p.id));
       li.append(b);
