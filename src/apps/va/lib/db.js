@@ -18,7 +18,7 @@ const A = 'id,project_id,user_id,kind,title,text,file_path,file_name,file_size,f
 const R = 'id,project_id,user_id,template,model,notes,prompt,status,error,took_ms,created_at';
 const O = 'id,project_id,run_id,user_id,kind,title,body,pos,created_at,updated_at';
 const J = 'id,project_id,user_id,template,task,note,path,status,report,files,error,created_at,started_at,done_at';
-const T = 'id,owner_id,name,about,needs,task,shape,system,deleted_at,created_at,updated_at';
+const T = 'id,owner_id,name,about,needs,task,shape,system,visibility,deleted_at,created_at,updated_at';
 
 /* ── the desk ─────────────────────────────────────────────────────── */
 const desk = deskKit({
@@ -46,12 +46,14 @@ export async function listTemplates() {
   const s = await session();
   if (!s) return [];
   return pages(
-    () => db.from('va_templates').select(T).eq('owner_id', s.user.id),
+    /* mine and the ones the team shared: a shared template is usable by
+     * anyone whose address is in team_members (the RLS policy says so) */
+    () => db.from('va_templates').select(T).or(`owner_id.eq.${s.user.id},visibility.eq.team`),
     [['created_at', { ascending: true }], ['id', { ascending: true }]],
   );
 }
 
-export async function addTemplate({ name, about, needs, task, shape, system }) {
+export async function addTemplate({ name, about, needs, task, shape, system, visibility }) {
   const db = await client();
   const s = await session();
   const { data, error } = await db.from('va_templates').insert({
@@ -62,6 +64,7 @@ export async function addTemplate({ name, about, needs, task, shape, system }) {
     task: String(task || '').trim().slice(0, 20000),
     shape: String(shape || '').trim().slice(0, 20000),
     system: String(system || '').trim().slice(0, 4000),
+    visibility: visibility === 'team' ? 'team' : 'private',
   }).select(T).single();
   if (error) throw error;
   return data;

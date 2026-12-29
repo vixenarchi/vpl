@@ -172,7 +172,9 @@ function fillTemplates(sel, chosen) {
   const choices = [...TEMPLATES, ...S.templates.filter((t) => !t.deleted_at), ...(stale ? [stale] : [])];
   const sig = choices.map((t) => t.id + ':' + (t.name || '') + (t.deleted_at ? ':x' : '')).join('|');
   if (sel.dataset.sig !== sig) {
-    sel.innerHTML = choices.map((t) => `<option value="${esc(t.id)}">${esc(templateName(t))}${t.deleted_at ? ' (deleted)' : ''}</option>`).join('');
+    const mineId = S.session?.user?.id;
+    const shared = (t) => (t.visibility === 'team' && t.owner_id && t.owner_id !== mineId ? ' · team' : '');
+    sel.innerHTML = choices.map((t) => `<option value="${esc(t.id)}">${esc(templateName(t))}${shared(t)}${t.deleted_at ? ' (deleted)' : ''}</option>`).join('');
     sel.dataset.sig = sig;
   }
   sel.value = choices.some((t) => t.id === chosen) ? chosen : DEFAULT_TEMPLATE;
@@ -286,6 +288,7 @@ $('#template').addEventListener('change', async () => {
 $('#tpl-add').onclick = () => {
   if (S.role !== 'owner') return;
   for (const id of ['#tpl-name', '#tpl-about', '#tpl-task', '#tpl-shape', '#tpl-system']) $(id).value = '';
+  if ($('#tpl-team')) $('#tpl-team').checked = false;
   msg('#tpl-msg', '', '');
   $('#tpl-dialog').showModal();
   $('#tpl-name').focus();
@@ -301,6 +304,7 @@ $('#tpl-save').onclick = async () => {
     const row = await db.addTemplate({
       name, about: $('#tpl-about').value, task,
       shape: $('#tpl-shape').value, system: $('#tpl-system').value,
+      visibility: $('#tpl-team')?.checked ? 'team' : 'private',
     });
     S.templates.push(row);
     $('#tpl-dialog').close();
