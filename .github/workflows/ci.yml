@@ -197,18 +197,6 @@ jobs:
           ssh -i key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
               "$VPL_SERVICES_USER@$VPL_SERVICES_HOST" "$VPL_SERVICES_DEPLOY_CMD"
 
-  cloudrun:
-    needs: gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.VPL_GCP_SA_KEY }}
-      - uses: google-github-actions/setup-gcloud@v2
-      - name: Cloud Build → Cloud Run (vpl-site)
-        run: |
-          gcloud builds submit --config=cloudbuild.yaml \
-            --substitutions=SHORT_SHA=${GITHUB_SHA::7} \
-            --project=project-fb679d0c-019c-4755-956
+# cloudrun (Cloud Build -> Cloud Run vpl-site) was removed on 29.12.2026: the GCP
+# part is parked (the database is the hosted Supabase again). cloudbuild.yaml and
+# deploy/cloudrun/ stay — the job is one paste away when GCP comes back.
