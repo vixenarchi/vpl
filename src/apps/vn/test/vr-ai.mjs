@@ -73,8 +73,18 @@ const br = await chromium.launch();
   /* the hint is drawn after the app has read the account's key row: an 800 ms
    * pause is a guess, and on the runner the guess was lost (the hint came a
    * round trip later, or the row read it had to fail on was still in flight) */
-  const hintSeen = await until(async () => pg.locator('#ai-hint').isVisible().catch(() => false), 20000);
-  ok(hintSeen, 'without a key the hint is visible' + (hintSeen ? '' : ' — key row: ' + await pg.evaluate(async () => {
+  let hintSeen = await until(async () => pg.locator('#ai-hint').isVisible().catch(() => false), 12000);
+  if (!hintSeen) {
+    /* the hint is drawn only on a document (it needs canWrite): if the reload
+     * landed on the welcome screen, open the first document in the rail and
+     * look again — the key is not the question in that state */
+    const firstDoc = pg.locator('.proj-row .pick').first();
+    if (await firstDoc.count()) await firstDoc.click().catch(() => {});
+    hintSeen = await until(async () => pg.locator('#ai-hint').isVisible().catch(() => false), 15000);
+  }
+  ok(hintSeen, 'without a key the hint is visible' + (hintSeen ? '' : ' — welcome: ' + await pg.locator('#welcome').isVisible().catch(() => false)
+    + ', rows in rail: ' + await pg.locator('.proj-row').count()
+    + ', key row: ' + await pg.evaluate(async () => {
     const cfg = window.__VPL_CONFIG__;
     const k = Object.keys(localStorage).find((x) => x.startsWith('sb-') && x.endsWith('-auth-token'));
     let tok = null;
