@@ -222,6 +222,10 @@ await spec.make(pg, TEXT);
  * with a word on it, it is not a bar at the foot of the work column, and
  * nothing is on top of it. This holds in every app, so it is asked of every app
  * rather than remembered per app. */
+/* the bin chip is drawn by the app when a document is open (vr: paintBin hides
+ * it until S.project exists) — a read the instant after make() can find it at
+ * 0x0 and blame the layout */
+await pg.waitForSelector('#btn-bin, #btn-trash', { state: 'visible', timeout: 15000 }).catch(() => {});
 const place = await pg.evaluate(() => {
   const btn = document.querySelector('#btn-bin') || document.querySelector('#btn-trash');
   if (!btn) return { none: true };
