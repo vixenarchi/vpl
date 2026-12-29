@@ -78,6 +78,13 @@ docker build -f deploy/allinone/Dockerfile -t vpl-allinone .
 # …then the same `docker run …` with vpl-allinone instead of the ghcr name
 ```
 
+### The demo login the image ships with
+
+A fresh all-in-one container creates one account so it can be used the second it is
+up: **login `vpl`, password `vpl01!`** (a bare name is an account at `@vpl.local`;
+the same mapping in every app). Change the password in settings → **you**, or
+delete the account and make your own.
+
 ### A3 · open it
 
 `http://localhost:8080` → vn (notes). The other apps sit on their own names —

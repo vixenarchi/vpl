@@ -31,6 +31,10 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
 
+**Run it yourself:** [`INSTALL.md`](INSTALL.md) — Docker in one command (the image ships a
+demo login `vpl` / `vpl01!`), the no-install desktop build, or from zero on free Supabase +
+Cloudflare Pages / a free GCP e2-micro. Written for a person and for an agent.
+
 **Version 0.23.0** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
 
 **What costs money:** nothing to start. The parts that talk to a model need a key — yours from any provider — or credits bought at [vp](https://vp.terg.hr), where one credit is one call whatever its size.

@@ -54,6 +54,16 @@ PGRST_DB_URI="postgres://authenticator:$AUTHENTICATOR_PASSWORD@127.0.0.1:5432/po
 PGRST_DB_SCHEMA=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$JWT_SECRET" PGRST_LOG_LEVEL=warn \
   postgrest >>/tmp/postgrest.log 2>&1 &
 
+# 5b · the account this image ships with, so a fresh container can be used at
+# once: login vpl, password vpl01!  (a bare name is an account at @vpl.local)
+for i in $(seq 1 60); do
+  code=$(curl -s -o /tmp/vpl-seed.json -w '%{http_code}' -X POST "http://127.0.0.1:9999/signup" \
+    -H 'content-type: application/json' \
+    -d '{"email":"vpl@vpl.local","password":"vpl01!"}' || true)
+  [ "$code" = "200" ] || [ "$code" = "422" ] && break
+  sleep 1
+done
+
 # 6 · each app's config.local.js
 for d in /srv/vpl/apps/*/; do
   [ -f "$d/config.example.js" ] || continue

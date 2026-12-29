@@ -16,6 +16,9 @@ fix mean in these numbers is in
   `grantor · date`, every app's settings carry a **team** tab (member + role, read from
   `team_members`), and a grant that disappears says so ("the grant for X was removed")
   instead of the banner going quiet.
+- **`INSTALL.md`** — the public install guide, in English, for a person and for an agent: try online,
+  Docker (one command, with the demo login `vpl` / `vpl01!` baked into the image), the no-install
+  desktop build, from zero on free Supabase + Cloudflare Pages, and the always-free GCP e2-micro.
 - **`docker pull` for the all-in-one** — `.github/workflows/image.yml` builds `deploy/allinone/Dockerfile`
   and pushes `ghcr.io/vixenarchi/vpl-allinone:<version>` (+ `latest`) on every release tag; `deploy/README.md`
   §A has the pull commands, persistent storage on Linux and Windows, and a six-step recipe for an agent.
