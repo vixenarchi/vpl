@@ -189,16 +189,53 @@ curl -s -X POST http://<ip>:8080/auth/v1/signup -H 'content-type: application/js
 
 What we measured: the four services fit in ~510 MB of the 953 MB RAM; the first
 pull+build is slow on a 2-core burstable CPU (several minutes); once up, the
-login + REST round trip works exactly like the production Supabase. Not
-included in this stack: storage (`/storage/v1`), realtime, studio.
-SonarQube is a separate machine (1.9 GB by itself).
+login + REST round trip works exactly like the production Supabase. Storage is
+one more compose file (`deploy/selfhost/storage.compose.yml`, the storage-api
+container + `volumes/storage`); realtime, studio and the pooler are not part of
+this stack. SonarQube is a separate machine (1.9 GB by itself).
+
+The production `supa.terg.hr` has run on such a mini since 28.12.2026 — remember
+its own three things: **2 GB swap** (`fallocate`/`mkswap`/`swapon` + fstab — the
+stack sits at ~700 MB of 953), the **CORS lines in `nginx.conf`** (gotrue and
+storage-api have no envoy in front of them any more), and `docker restart
+vpl-web-1` after a storage restart (nginx keeps the old container IP).
 
 ## Moving data between a Supabase and a selfhost stack
 
-Both sides are Postgres, so a move is a dump and a restore:
-`pg_dump -U postgres -d postgres --no-owner | gzip` on the source, then
-`gunzip | psql -U postgres -d postgres` on the target (the schema dump is not
-idempotent — restore it to an empty database, or use `deploy/db/vpl_schema.sql`
-for a fresh one). The storage objects are the folder behind the storage
-container (`volumes/storage`), copied as a tar. After a restore, restart the
-PostgREST container so it reads the new schema.
+Both sides are Postgres. Done for real on 28.12.2026 (vpl-supabase → the
+always-free mini); this is the order that worked, and the three things a plain
+`pg_dump | psql` costs you:
+
+```bash
+# 0. the roles the dump's GRANTs name. db-init makes anon/authenticated/service_role
+#    /authenticator; the supabase image also had these four, and pg_dump does not
+#    carry role memberships at all:
+psql -c "create role dashboard_user nologin" -c "create role supabase_admin nologin" \
+     -c "create role supabase_auth_admin nologin" -c "create role supabase_functions_admin nologin" \
+     -c "create role supabase_storage_admin login password '$POSTGRES_PASSWORD'"
+psql -c "alter role supabase_storage_admin set search_path = storage"
+
+# 1. the dump into an empty postgres database
+gzip -dc supa-full-dump.sql.gz | docker exec -i vpl-db-1 psql -U postgres -d postgres -q
+
+# 2. the storage schema and its tables belong to supabase_storage_admin, and it has
+#    to be a member of the three api roles (otherwise storage-api answers
+#    "permission denied to set role service_role"):
+psql -c "grant anon, authenticated, service_role to supabase_storage_admin"
+#    …and the objects in schema storage have to be its (the dump's ALTER OWNER ran
+#    before the role existed and silently failed): a loop of ALTER TABLE/SEQUENCE/
+#    VIEW/FUNCTION … OWNER TO supabase_storage_admin, then ALTER SCHEMA storage.
+
+# 3. the files: the folder behind the storage container
+tar xzf storage.tgz -C deploy/selfhost/volumes/storage
+docker compose -f deploy/selfhost/docker-compose.yml -f deploy/selfhost/storage.compose.yml \
+  --env-file deploy/.env up -d --no-deps storage
+
+# 4. PostgREST read the schema before the restore; restart it (and web, so nginx
+#    re-resolves the storage container):
+docker restart vpl-rest-1 vpl-web-1
+```
+
+What is still missing after this and does not matter for the suite: `pg_net`
+and `supabase_vault` extensions (the dump's `vault.*` calls fail — the apps
+never use them), and the realtime/studio/pooler services.
