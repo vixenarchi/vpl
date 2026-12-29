@@ -8,6 +8,34 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-29
+
+### Added
+
+- **A shared thing says who shared it (SHARE-01)** — the shared-with-me row now reads
+  `grantor · date`, every app's settings carry a **team** tab (member + role, read from
+  `team_members`), and a grant that disappears says so ("the grant for X was removed")
+  instead of the banner going quiet.
+- **The selfhost stack can hold the files too** — `deploy/selfhost/storage.compose.yml`
+  (storage-api 1.112.8, file backend, `volumes/storage`) and `/storage/v1/` in the nginx.
+- **CORS in the selfhost nginx** — the preflight answers 204 with the headers the browser
+  asked for, and storage answers carry `Access-Control-Allow-Origin` (gotrue and
+  storage-api have no envoy in front of them once the stack is your own).
+- **Google sign-in in the selfhost gotrue** — `GOOGLE_ENABLED/CLIENT_ID/SECRET` in
+  `deploy/.env`, `GOTRUE_EXTERNAL_GOOGLE_*` in the compose.
+- **The always-free e2-micro recipe** (`deploy/README.md` §E) and **the restore checklist**
+  (roles before the dump, `search_path`, `GRANT … TO supabase_storage_admin`, ownership).
+- docs: `platforms.md` and `where-things-run.md` carry the map after the move — production
+  on the e2-micro mini, vrouter and the ERP on the laptop.
+
+### Fixed
+
+- **the web image carries the shell** — `vendor/` is git-ignored, so a fresh build had no
+  CSS and no JS; the Dockerfiles stage it in (`deploy/selfhost`, `deploy/allinone`).
+- **the test account's tree** — `test-data-clean` trims `vn_notes` (newest 60 kept); 17,909
+  notes made the runner read a huge tree and timed every walk out.
+- `vf-check` reads painted things in a wait (142/143/preview), not in the instant the row lands.
+
 ## [0.22.0] - 2026-12-28
 
 ### Added
