@@ -21,7 +21,8 @@ cloud, or in a browser's WASM heap.
 | --- | --- | --- |
 | the nine apps (static) | **Cloudflare Pages** — one project per app | free; a push after a green gate deploys them |
 | the same apps, second copy | **Cloud Run** `vpl-site` (europe-west3) | static only, points at supa.terg.hr; built by Cloud Build |
-| database + auth + storage | **GCP VM `vpl-supa-mini`** (e2-micro, always free, us-central1-a, static IP 35.255.170.186) — `deploy/selfhost` stack + storage: postgres + gotrue + postgrest + storage-api + nginx | production: `supa.terg.hr` (since 28.12.2026; moved there from `vpl-supabase`, which is stopped) |
+| database + auth + storage | **hosted Supabase `xwfeuygejwtciffywnvh`** (eu-west-1, account terg-tester) — https://xwfeuygejwtciffywnvh.supabase.co | production since 29.12.2026; the data is filtered to the 44 accounts (%vpl% / %gmail%) |
+| the always-free mini (parked) | `vpl-supa-mini` (e2-micro, us-central1-a, 35.255.170.186) — `deploy/selfhost` + storage | answers `supa.terg.hr` through the tunnel; nothing points at it now (the recipe stays in `deploy/README.md` §E) |
 | router (`vrouter` v3) | **the laptop**, docker, `~/stack-vrouter-v3`, port 3017 | `vrouter.terg.hr` through the tunnel; classifier → ollama on the tailnet |
 | ERP (`eva-g`) | **the laptop**, docker `eva`, 127.0.0.1:7317, data in `~/eva` | `b.terg.hr` still needs a DNS record to the tunnel (the old A points at the stopped VM) |
 | the tunnel | **cloudflared in the laptop's LXD container** | supa.terg.hr → 35.255.170.186:8080, vrouter.terg.hr → 10.143.96.1:3017; if the laptop sleeps the names go dark |

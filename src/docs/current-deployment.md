@@ -4,6 +4,24 @@ What exists, where it runs, and who provides each piece. Written 30 November 202
 last checked against the live system on 29 December 2026 (the move to the
 always-free mini, below). The suite is at **0.23.0**.
 
+## 29 December 2026 — back to the hosted Supabase (the mini is parked)
+
+- **The database is the hosted project again**: `xwfeuygejwtciffywnvh` ("vpl", eu-west-1) of
+  the **terg-tester** account (terg.tester@gmail.com) — `https://xwfeuygejwtciffywnvh.supabase.co`.
+  The Management API token is `~/vixen/token-vpl.txt`; the direct DB URL is `STAGE2_DB_URL`
+  in `~/.config/vpl/stage2.env`.
+- **The data came from the mini and was filtered to the accounts we use**: only emails like
+  `%vpl%` or `%gmail%` — 44 of 561 accounts. What arrived: 482 notes, 59 vr projects,
+  682,203 chat messages, 3,597 storage objects (metadata; the files themselves were not
+  re-uploaded yet), and the same 44 `auth.users` (passwords kept).
+- **The apps point at it**: `./src/tools/config.sh` with `VPL_SUPABASE_URL` /
+  `VPL_SUPABASE_ANON` writes the nine `config.local.js`; the GitHub secrets of the same
+  names are what `deploy-static` uses. There is no `supa.terg.hr` in a browser's path any more.
+- **`vpl-supa-mini` is parked** (still up, still behind the `supa.terg.hr` tunnel, nothing
+  points at it). The always-free recipe stays in `deploy/README.md` §E.
+- **The gate runs locally** — `./src/tools/test-all.sh` against the hosted project: the
+  same machine, no 100 ms round trip, no 0.25 vCPU ceiling.
+
 ## 29 December 2026 — production is an always-free e2-micro
 
 - **Backend**: `https://supa.terg.hr` is served from **`vpl-supa-mini`** (GCP
