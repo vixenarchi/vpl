@@ -5,9 +5,14 @@ the **bar** — in the middle, between ＋ and the person's name. It exists so t
 *"Test system — data is dumped once an hour"* can be said to people without a
 banner that pushes the work down or a modal that stops it.
 
-It is a **file**, not a service: `src/packages/shell/notices.js`, copied into each
-app by `src/tools/stage.sh`. Editing a sentence and deploying is the whole
-workflow; there is no table, no admin screen, no push.
+It started as a **file** — `src/packages/shell/notices.js`, copied into each app
+by `src/tools/stage.sh`. Since **29.12.2026** it is also a **table**:
+`vpl_notices` (`active`, `apps`, `tone`, `text`, `href`, `until`), read by the
+shell on boot with the anon key and merged with the code list (which stays as
+the seed and the fallback). An owner edits it on `vn.terg.hr/admin` → **notices**:
+add, change, turn on and off, remove — no deploy. RLS: select is anon +
+authenticated (the sentence is public by design), every write is
+`is_team_owner()`. `active` is not called `on` because that is a reserved word.
 
 ## One list of sentences
 
