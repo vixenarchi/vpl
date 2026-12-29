@@ -1,8 +1,31 @@
 # Current deployment — the nine applications
 
 What exists, where it runs, and who provides each piece. Written 30 November 2026,
-last checked against the live system on 24 December 2026 (the cutover, below).
-The suite is at **0.20.0**.
+last checked against the live system on 29 December 2026 (the move to the
+always-free mini, below). The suite is at **0.23.0**.
+
+## 29 December 2026 — production is an always-free e2-micro
+
+- **Backend**: `https://supa.terg.hr` is served from **`vpl-supa-mini`** (GCP
+  us-central1-a, `e2-micro`, static **35.255.170.186**): the `deploy/selfhost` stack
+  plus `storage.compose.yml` — postgres 17 + gotrue + postgrest + storage-api +
+  nginx on `:8080`, reached through the same cloudflared tunnel.
+- **The data came over in one dump**: 555 accounts, 18,268 notes, 4,013 storage
+  objects. What a plain dump does not carry is in `deploy/README.md` (roles before
+  the dump, `search_path = storage`, `GRANT … TO supabase_storage_admin`, ownership).
+- **`vpl-supabase` is stopped** (the rollback: `gcloud compute instances start
+  vpl-supabase --zone=europe-west3-a`). **`vpl-agents` was deleted** — its memory is
+  in `~/vixen/gcp-learned/`. **vrouter v3 and the ERP (`eva`) run on the laptop**, and
+  so does everything else that is not production.
+- **Google sign-in is enabled** (the note below, "not enabled", was true on 24
+  December and is not any more): `GOOGLE_ENABLED/CLIENT_ID/SECRET` in the mini's
+  `deploy/.env`, callback `https://supa.terg.hr/auth/v1/callback`.
+- **Two selfhost lessons**: the gotrue/storage doors have no envoy in front of them
+  any more — `nginx.conf` carries the CORS headers (the preflight echoes the headers
+  the browser asks for); and the e2-micro is 0.25 vCPU baseline, so it holds a
+  **2 GB swap** and the gate is not run against it while anything else uses it.
+- **When supa answers 504**: `top` on the mini, restart `vpl-rest-1`. (29 December:
+  postgrest was spinning at 96 % CPU for 45 minutes.)
 
 ## 24 December 2026 — the cutover to the self-hosted Supabase
 
@@ -26,8 +49,8 @@ Production now answers from **our own VM**, not from a Supabase cloud project:
   (error 1010 — hit `python-urllib` and `curl`; browsers and node fetch pass).
   Our Playwright suite is unaffected. If a tool ever fails with 1010, that is
   why.
-- **Google sign-in is not enabled** on the self-host auth (it was not enabled
-  on the cloud project either — parity kept).
+- **Google sign-in was not enabled** on the self-host auth at the cutover (parity
+  with the cloud project). It was turned on 26 December.
 
 This page is about the **applications and the relay they talk to**. The inventory
 is [`where-things-run.md`](where-things-run.md).
