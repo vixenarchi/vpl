@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+### Added
+
+- **The notices are rows now** — `vpl_notices` (`active`, `apps`, `tone`, `text`, `href`,
+  `until`), read by the shell on boot with the anon key; select is public, every write is
+  `is_team_owner()`. The code list stays as the seed/fallback. Turning an announcement on
+  or off is no longer an edit and a deploy.
+- **va: a template can be shared with the team** — `va_templates.visibility`
+  (`private` | `team`), a `team_members`-scoped read policy, a “share with the team”
+  checkbox in *what to make*, and a `· team` mark on templates somebody else shared.
+
 ## [0.23.0] - 2026-12-29
 
 ### Added
