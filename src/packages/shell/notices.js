@@ -29,8 +29,11 @@
  */
 export const NOTICES = [
   {
+    /* moved into vpl_notices (2026-12-29): the admin page turns that one on
+     * and off; this line stays as the seed and the fallback when the door is
+     * not there */
     id: 'test-dump-2026-11',
-    on: true,
+    on: false,
     apps: '*',
     tone: 'notice',
     text: 'Test system — data is dumped once an hour, and nothing here is production yet.',
@@ -61,8 +64,34 @@ function alive(n, app, now = Date.now()) {
   return true;
 }
 
+/* The database speaks too: rows in `vpl_notices` (the admin page writes them),
+ * read on boot with the anon key — the sentence is public by design. The code
+ * list above stays as the seed and the fallback when the door is not there. */
+let remote = [];
+
+async function loadRemote() {
+  const cfg = globalThis.__VPL_CONFIG__ || {};
+  if (!cfg.url || !cfg.anon) return [];
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/vpl_notices?select=id,active,apps,tone,text,href,until&order=created_at.desc`, {
+      headers: { apikey: cfg.anon, Authorization: 'Bearer ' + cfg.anon },
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return (rows || []).map((r) => ({
+      id: r.id,
+      on: r.active,
+      apps: r.apps && r.apps.length ? r.apps : '*',
+      tone: r.tone,
+      text: r.text,
+      ...(r.href ? { href: r.href } : {}),
+      ...(r.until ? { until: r.until } : {}),
+    }));
+  } catch { return []; }
+}
+
 export function liveNotices(app, now = Date.now()) {
-  return NOTICES.filter((n) => alive(n, app, now));
+  return [...remote, ...NOTICES].filter((n) => alive(n, app, now));
 }
 
 /* A phone's bar is the tightest row in the app: between ＋ and the name there
@@ -107,13 +136,14 @@ function whenVisible(box, fn) {
  * between ＋ and the person's name — chrome, not work, so the sheet keeps every
  * row. On a phone it sits at the top of `column` (or each of `columns`), where
  * the sentence is not cut. `host` pins it somewhere, for a test. */
-export function mountNotice(opts = {}) {
+export async function mountNotice(opts = {}) {
   const { app, column, host, every = 9000 } = opts;
   if (!host && !barSlot()?.getClientRects().length) {
     const bar = barSlot();
     if (bar) { whenVisible(bar, () => mountNotice(opts)); return null; }
   }
   const hosts = hostsFor({ host, column });
+  if (!remote.length) remote = await loadRemote();
   const list = liveNotices(app);
   if (!hosts.length || !list.length) return null;
 
