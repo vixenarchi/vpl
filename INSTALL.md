@@ -87,7 +87,9 @@ docker run -d --name vpl -p 8080:8080 `
 name (`C:\Windows\System32\drivers\etc\hosts`, or `/etc/hosts`), e.g.
 `127.0.0.1 vi.localhost`.
 
-First start takes ~30 s (Postgres init, gotrue migrations, the schema).
+First start takes ~30 s (Postgres init, gotrue migrations, the schema). The image carries
+**no data of ours**: that first start creates an empty database from
+`deploy/db/vpl_schema.sql`, and the only account in it is the demo one.
 
 ### Persistent storage — do not lose the data
 

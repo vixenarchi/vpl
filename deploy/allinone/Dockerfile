@@ -23,6 +23,9 @@ COPY --from=gotrue /usr/local/bin/auth /usr/local/bin/gotrue
 COPY --from=postgrest /bin/postgrest /usr/local/bin/postgrest
 
 COPY src/apps /srv/vpl/apps
+# only what the container runs: no test suites, no local config (a developer's
+# config.local.js carries their own database url and anon key — never in an image)
+RUN rm -rf /srv/vpl/apps/*/test /srv/vpl/apps/*/config.local.js
 
 # the shared shell is staged into each app's vendor/ by src/tools/stage.sh — and
 # vendor/ is git-ignored, so an image built from the repository has none of it
