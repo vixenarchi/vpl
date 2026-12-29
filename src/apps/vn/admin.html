@@ -25,6 +25,8 @@
  #gate input{width:100%;box-sizing:border-box;margin:5px 0 10px;padding:9px}
  .msg{font-size:13px;color:var(--danger);min-height:18px}
  .say-ok{color:var(--ink-2)}
+ .nrow{display:grid;grid-template-columns:2fr .8fr .6fr .8fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#e0d9cd)}
+ form.nadd{display:grid;grid-template-columns:2fr .8fr .6fr 1fr .8fr auto;gap:8px;margin-top:14px}
  .viewer{padding:8px 12px;border:1px solid var(--line-strong);border-radius:9px;background:var(--paper-2);margin:10px 0}
  [data-theme='dark'] .bar{border-bottom-color:var(--line-strong)}
  [data-theme='dark'] .row{border-bottom-color:var(--line-strong)}
@@ -65,6 +67,22 @@
    <input id="f-about" type="text" placeholder="boundary / what they do">
    <button class="primary" type="submit" id="f-go">add member</button>
   </form>
+  </div>
+
+  <h2>notices</h2>
+  <p class="muted">the line at the top of every app — an announcement, a heads-up, or an offer. everyone reads it; only an owner writes it.</p>
+  <div id="notices"></div>
+  <p id="n-msg" class="msg" aria-live="polite"></p>
+  <div id="n-add-wrap">
+   <h2>add a notice</h2>
+   <form class="nadd" id="n-add">
+    <input id="n-text" type="text" placeholder="the sentence everybody sees" required>
+    <select id="n-tone" aria-label="tone"><option value="notice">notice</option><option value="heads-up">heads-up</option><option value="offer">offer</option></select>
+    <input id="n-apps" type="text" placeholder="apps — * or vn,vi" value="*">
+    <input id="n-href" type="text" placeholder="link (optional)">
+    <input id="n-until" type="date" aria-label="until">
+    <button class="primary" type="submit" id="n-go">add notice</button>
+   </form>
   </div>
  </div>
 </main>

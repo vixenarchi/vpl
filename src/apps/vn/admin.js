@@ -82,7 +82,7 @@ function paint() {
 async function load() {
   if (busy) return;
   busy = true;
-  try { await rows(); paint(); }
+  try { await rows(); paint(); await loadNotices(); }
   catch (e) { say(e.message || String(e)); }
   finally { busy = false; }
 }
@@ -130,6 +130,89 @@ $('#add').addEventListener('submit', async (e) => {
   $('#add').reset();
   say('added ' + email, true);
   await load();
+});
+
+
+/* ── notices ────────────────────────────────────────────────────────
+ * vpl_notices: the line every app puts at the top. Anyone reads it
+ * (the policy says select is public); only an owner writes it. The buttons
+ * follow the same question the policy asks. */
+let notices = [];
+
+const nsay = (t, ok = false) => {
+  const m = $('#n-msg');
+  m.textContent = t || '';
+  m.classList.toggle('say-ok', ok);
+};
+
+async function loadNotices() {
+  const { data, error } = await db.from('vpl_notices').select('*').order('created_at', { ascending: false });
+  if (error) throw new Error(error.message || String(error));
+  notices = data || [];
+  paintNotices();
+}
+
+function paintNotices() {
+  const can = isOwner;
+  $('#notices').innerHTML = notices.map((n) => `
+    <div class="nrow" data-notice="${esc(n.id)}">
+      <input data-ntext value="${esc(n.text)}" ${can ? '' : 'disabled'} aria-label="notice text">
+      <select data-ntone ${can ? '' : 'disabled'} aria-label="tone">${['notice', 'heads-up', 'offer'].map((t) => `<option ${n.tone === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <input data-napps value="${esc((n.apps || ['*']).join(','))}" ${can ? '' : 'disabled'} aria-label="apps">
+      <input data-nuntil type="date" value="${n.until ? String(n.until).slice(0, 10) : ''}" ${can ? '' : 'disabled'} aria-label="until">
+      <input data-nhref value="${esc(n.href || '')}" placeholder="link" ${can ? '' : 'disabled'} aria-label="link">
+      <span class="nact">${can
+        ? `<button type="button" data-ntoggle>${n.active ? 'on — turn off' : 'off — turn on'}</button><button type="button" data-nrm>remove</button>`
+        : `<small>${n.active ? 'on' : 'off'}</small>`}</span>
+    </div>`).join('') || '<p class="muted">no notices yet.</p>';
+  $('#n-add-wrap').hidden = !can;
+  if (!can) return;
+  for (const row of document.querySelectorAll('.nrow')) {
+    const id = row.dataset.notice;
+    const n = notices.find((x) => x.id === id);
+    const patch = async (fields, said) => {
+      const { error } = await db.from('vpl_notices').update(fields).eq('id', id);
+      if (error) return nsay(error.message);
+      nsay(said, true);
+      await loadNotices();
+    };
+    row.querySelector('[data-ntext]').onchange = (e) => patch({ text: e.target.value.trim() }, 'saved');
+    row.querySelector('[data-ntone]').onchange = (e) => patch({ tone: e.target.value }, 'saved');
+    row.querySelector('[data-napps]').onchange = (e) => {
+      const apps = e.target.value.split(',').map((x) => x.trim()).filter(Boolean);
+      patch({ apps: apps.length ? apps : ['*'] }, 'saved');
+    };
+    row.querySelector('[data-nhref]').onchange = (e) => patch({ href: e.target.value.trim() || null }, 'saved');
+    row.querySelector('[data-nuntil]').onchange = (e) => patch({ until: e.target.value ? new Date(e.target.value).toISOString() : null }, 'saved');
+    row.querySelector('[data-ntoggle]').onclick = () => patch({ active: !n.active }, n.active ? 'turned off' : 'turned on');
+    row.querySelector('[data-nrm]').onclick = async () => {
+      if (!confirm('remove this notice for good?')) return;
+      const { error } = await db.from('vpl_notices').delete().eq('id', id);
+      if (error) return nsay(error.message);
+      nsay('removed', true);
+      await loadNotices();
+    };
+  }
+}
+
+$('#n-add').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!isOwner) return nsay('only an owner can add a notice');
+  const text = $('#n-text').value.trim();
+  if (text.length < 4) return nsay('say something a person can read');
+  const apps = $('#n-apps').value.split(',').map((x) => x.trim()).filter(Boolean);
+  const { error } = await db.from('vpl_notices').insert({
+    text,
+    tone: $('#n-tone').value,
+    apps: apps.length ? apps : ['*'],
+    href: $('#n-href').value.trim() || null,
+    until: $('#n-until').value ? new Date($('#n-until').value).toISOString() : null,
+  });
+  if (error) return nsay(error.message);
+  $('#n-add').reset();
+  $('#n-apps').value = '*';
+  nsay('notice added', true);
+  await loadNotices();
 });
 
 enter().catch((e) => {
