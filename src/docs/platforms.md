@@ -40,6 +40,9 @@ The detailed deploy recipes are in [`deploy/README.md`](../../deploy/README.md).
   The bigger full Supabase stack sits stopped on `vpl-supabase` as the rollback (`gcloud compute
   instances start vpl-supabase --zone=europe-west3-a`). Disk is the data.
   An ephemeral IP changes on stop/start and every name behind the tunnel goes dark — reserve one.
+- **Where new work happens** — on the laptop (12 cores): code, tests, the gate. The e2-micro is
+  production only: finished work is pushed and deployed to it, not developed or test-run on it
+  (0.25 vCPU baseline — a test run beside the gate starves both).
 - **Cloud Run (the static site)** — stateless. Build the image from `deploy/cloudrun`
   (nginx with an `envsubst` template: `PORT` and `VPL_APP`), then
   `gcloud run deploy vpl-site --image=… --region=europe-west3 --allow-unauthenticated`.
