@@ -64,7 +64,7 @@ const tabs = await pg.locator('#ai-dialog [role=tab]').allTextContents();
 /* The person is the suite's, not an app's: a name and a password work from
  * any app that is signed in, so "you" is last in all of them. Only vn also
  * owns the data, so only vn offers to delete the account. */
-ok(tabs.join(',') === 'model,search,key,theme,you', 'the tabs, in one order: ' + tabs.join(','));
+ok(tabs.join(',') === 'model,search,key,theme,you,team', 'the tabs, in one order: ' + tabs.join(','));
 
 /* ── the form is tight, not an essay ─────────────────────────────── */
 const size = await pg.evaluate(() => {
