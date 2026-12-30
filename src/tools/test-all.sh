@@ -13,7 +13,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 
 PROD=${VPL_PROD:-0}
-PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 vf=8109)
+PORTS=(vn=8102 vi=8100 vr=8101 vz=8103 vd=8104 vc=8105 vp=8106 va=8107 vf=8109 vpl=8110)
 declare -A PORT
 for p in "${PORTS[@]}"; do PORT[${p%%=*}]=${p#*=}; done
 
@@ -32,7 +32,7 @@ if [ -n "${VPL_ACTION_TIMEOUT:-}" ]; then
 fi
 
 if [ "$PROD" != "1" ]; then
-  for app in vn vi vr vz vd vc vp va vf; do
+  for app in vn vi vr vz vd vc vp va vf vpl; do
     if ! curl -sf -o /dev/null "http://127.0.0.1:${PORT[$app]}/"; then
       PORT="${PORT[$app]}" OAUTH_PORT=0 ./src/serve "$app" >"/tmp/test-all-$app.log" 2>&1 &
       started+=($!)
@@ -281,6 +281,9 @@ run "password" env APP_URL="http://127.0.0.1:${PORT[vn]}" APP_NAME=vn VPL_DELETE
 run "vn · share link" node src/apps/vn/test/share-link.mjs
 # the team list has an owner and a link: read by link (anon), write by an owner only
 run "vn · admin" env APP_URL="http://127.0.0.1:${PORT[vn]}" node src/apps/vn/test/admin-check.mjs
+# the start page: nine circles, each to its own app, the hub under the hand,
+# a phone gets a list — and the agent panel lists the network and opens a box
+run "vpl · start" env VPL_URL="http://127.0.0.1:${PORT[vpl]}" node src/apps/vn/test/vpl-check.mjs
 # ── 3. each app's own suite ─────────────────────────────────────────
 cd src/apps/vn/test
 lane vn

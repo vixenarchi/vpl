@@ -134,10 +134,21 @@ try {
   /* ── a binned note stays binned ───────────────────────────────────── */
   const { url, anon } = await site();
   const t = await token();
-  const hit = await (await fetch(`${url}/rest/v1/vn_notes?select=id&title=eq.beta&deleted_at=is.null`, {
-    headers: { apikey: anon, authorization: `Bearer ${t}` },
-  })).json();
-  const beta = hit[0];
+  /* by id from the tree this test just exported: the account has other notes
+   * called beta and sub (the sweep keeps the newest sixty), and a title query
+   * picked one of those — the test binned somebody else's note and read 0. */
+  const idOf = (node, title) => {
+    if (!node) return null;
+    for (const n of (Array.isArray(node) ? node : [node])) {
+      if (!n) continue;
+      if (n.title === title) return n.id;
+      const deeper = idOf(n.children || [], title);
+      if (deeper) return deeper;
+    }
+    return null;
+  };
+  const betaId = idOf(out.tree, 'beta');
+  const beta = betaId ? { id: betaId } : null;
   if (beta) {
     await fetch(`${url}/rest/v1/vn_notes?id=eq.${beta.id}`, {
       method: 'PATCH',
@@ -155,9 +166,8 @@ try {
    * Its children would be invisible: the app hides a binned subtree. So the
    * branch is refused, and the files that would have gone there are counted as
    * skipped rather than quietly written somewhere nobody looks. */
-  const dirRow = (await (await fetch(`${url}/rest/v1/vn_notes?select=id,title&title=eq.sub&deleted_at=is.null`, {
-    headers: { apikey: anon, authorization: `Bearer ${t}` },
-  })).json())[0];
+  const dirId = idOf(out.tree, 'sub');
+  const dirRow = dirId ? { id: dirId } : null;
   ok(!!dirRow, 'the test finds the container it made');
   await fetch(`${url}/rest/v1/vn_notes?id=eq.${dirRow.id}`, {
     method: 'PATCH',
