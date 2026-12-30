@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vm · chat &amp; team</title>
+<link rel="stylesheet" href="./vendor/tokens.css">
+<script src="./vendor/theme.js"></script>
+<style>
+  /* every colour here is a shell token; a literal would pin this page to light
+   * and the [data-theme='dark'] swap in vendor/tokens.css would never arrive */
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--paper, #faf8f4); color: var(--ink, #1f1d1a); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line, #e0d9cd); }
+  .bar b { letter-spacing: .04em; }
+  .bar a { color: inherit; text-decoration: none; opacity: .65; }
+  .grow { flex: 1; }
+  .wrap { display: grid; grid-template-columns: 240px 1fr; height: calc(100vh - 50px); }
+  aside { border-right: 1px solid var(--line); padding: 12px; overflow: auto; background: var(--paper-2); }
+  aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .55; margin: 14px 0 6px; }
+  .ch { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .ch:hover { background: var(--paper-3); } .ch.on { background: var(--ink); color: var(--paper); }
+  .badge { min-width: 20px; text-align: center; border-radius: 10px; background: var(--danger); color: var(--paper); font-size: 11px; padding: 1px 5px; }
+  .ch.on .badge { background: var(--paper); color: var(--ink); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #msgs { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  #room { padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 650; letter-spacing: .04em; }
+  #rec-toggle { align-self: flex-start; margin: 6px 16px 0; font-size: 11px; padding: 4px 9px; }
+  #rec-toggle[aria-pressed='true'] { background: var(--danger); border-color: var(--danger); color: var(--paper); }
+  #new-messages { align-self: center; margin: 0 16px 8px; border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  #ingest { margin: 8px 16px; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper-2); }
+  #ingest .ingest-head { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 6px; }
+  #ingest .ingest-name { font-weight: 650; }
+  #ingest .ingest-status { opacity: .65; }
+  #ingest-rows { display: grid; gap: 5px; max-height: 12rem; overflow: auto; }
+  #ingest-rows label { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; line-height: 1.35; }
+  #ingest-rows input { margin-top: 2px; }
+  #ingest-rows small { display: block; opacity: .6; }
+  #ingest .ingest-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #ingest-target { font: inherit; font-size: 11px; padding: 3px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--paper); color: var(--ink); }
+  #btn-ingest { flex: 0 0 auto; min-width: 42px; padding: 8px 10px; font-size: 18px; line-height: 1; }
+  .order { display: flex; gap: 5px; align-items: center; font-size: 12px; opacity: .8; }
+  .order select { font: inherit; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
+  /* inverted reading: newest first, with the composer and the notice above the list */
+  main.top #room { order: 0; }
+  main.top form.send { order: 1; border-top: 0; border-bottom: 1px solid var(--line); }
+  main.top #new-messages { order: 2; }
+  main.top #msgs { order: 3; }
+  .m { max-width: 75%; padding: 8px 10px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.me { align-self: flex-end; background: var(--paper-3); border-color: var(--line-strong); }
+  .m .meta { font-size: 11px; opacity: .55; margin-bottom: 2px; }
+  .m .meta .who { font-weight: 650; }
+  .m .meta .role { margin-left: 5px; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+  form.send { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); align-items: flex-end; }
+  form.send textarea { flex: 1; min-width: 0; min-height: 2.9rem; max-height: 9rem; resize: vertical; padding: 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; line-height: 1.35; background: var(--paper); color: var(--ink); }
+  #btn-mic { flex: 0 0 auto; min-width: 42px; padding: 8px 10px; font-size: 18px; line-height: 1; }
+  #btn-mic.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #mic-msg { flex: 1 0 100%; order: 9; font-size: 12px; min-height: 0; }
+  button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #gate { max-width: 360px; margin: 12vh auto; padding: 22px; background: var(--paper-2); border: 1px solid var(--line-strong); border-radius: 12px; }
+  #gate input { width: 100%; box-sizing: border-box; padding: 9px; margin: 5px 0 10px; font: inherit; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); color: var(--ink); }
+  .err { color: var(--danger); font-size: 13px; min-height: 18px; }
+  .member { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 3px 0; }
+  .member small { opacity: .55; }
+  .member button { margin-left: auto; padding: 1px 6px; font-size: 11px; }
+  #teamform { display: grid; gap: 4px; margin-top: 6px; }
+  #teamform input, #teamform select { padding: 5px; font: inherit; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); }
+  /* dark: a hairline on near-black needs weight, so the dividers thicken */
+  [data-theme='dark'] .bar, [data-theme='dark'] form.send { border-bottom-color: var(--line-strong); border-top-color: var(--line-strong); }
+  [data-theme='dark'] aside { border-right-color: var(--line-strong); }
+  /* a field on the dark gate must still read as a field: paper against paper-2 */
+  [data-theme='dark'] button, [data-theme='dark'] form.send input, [data-theme='dark'] #gate input,
+  [data-theme='dark'] #teamform input, [data-theme='dark'] #teamform select { background: var(--paper); }
+  [data-theme='dark'] .ch.on { background: var(--ink); color: var(--paper); }
+  /* ── phone (360–390px, Chrome on an Honor 8x) ─────────────────────
+   * One column: channels and members scroll in a short strip above the chat,
+   * never sideways on the page, and every control is at least 44px tall. */
+  @media (max-width: 700px) {
+    .wrap { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 48px); min-height: 0; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line-strong); max-height: 34vh; padding: 8px 10px; }
+    aside h3 { margin: 8px 0 4px; }
+    .ch { min-height: 44px; align-items: center; }
+    #channels { display: flex; flex-wrap: wrap; gap: 4px; }
+    #channels .ch { flex: 1 1 45%; min-width: 0; }
+    #channels .ch span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #msgs { padding: 10px; }
+    .m { max-width: 100%; }
+    form.send { padding: 8px 10px 10px; gap: 6px; }
+    form.send input { min-height: 44px; }
+    form.send button, #btn-mic { min-height: 44px; min-width: 44px; }
+    #teamform input, #teamform select, #teamform button { min-height: 44px; }
+    #gate { margin: 8vh 12px; max-width: none; }
+    .member { min-height: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>vpl · chat</b>
+  <span id="who" class="muted"></span>
+  <label class="order">view
+    <select id="order" title="message order">
+      <option value="bottom">newest bottom</option>
+      <option value="top">newest top</option>
+      <option value="live">follow live</option>
+    </select>
+  </label>
+  <span class="grow"></span>
+  <button id="btn-clear" type="button" title="mark every channel read and clear unread badges">clear</button>
+  <a href="https://vpl.terg.hr/">start</a>
+  <button id="btn-out" type="button" hidden>out</button>
+</div>
+<section id="gate" hidden>
+  <h2>sign in to chat</h2>
+  <form id="login">
+    <label>email</label><input id="email" type="text" autocomplete="username" required>
+    <label>password</label><input id="pass" type="password" autocomplete="current-password" required>
+    <div class="err" id="login-err"></div>
+    <button class="primary" type="submit">sign in</button>
+    <button id="btn-google" type="button" style="margin-top:8px;width:100%">continue with Google</button>
+  </form>
+</section>
+<div id="app" class="wrap" hidden>
+  <aside>
+    <h3>channels</h3>
+    <div id="channels"></div>
+    <h3>team</h3>
+    <div id="members"></div>
+    <form id="teamform">
+      <input id="m-email" type="email" placeholder="member@example.com" required>
+      <input id="m-name" type="text" placeholder="name">
+      <select id="m-role"><option value="member">member</option><option value="agent">agent</option><option value="owner">owner</option></select>
+      <button type="submit">add member</button>
+    </form>
+  </aside>
+  <main>
+    <div id="room" class="room" aria-live="polite"></div>
+    <button id="rec-toggle" type="button" aria-pressed="false" title="zapisnik: recording state is visible to the whole room">○ zapisnik off</button>
+    <div id="msgs"></div>
+    <button id="new-messages" type="button" hidden aria-live="polite"></button>
+    <section id="ingest" hidden aria-live="polite">
+      <div class="ingest-head"><span class="ingest-name"></span><span class="ingest-status"></span></div>
+      <div id="ingest-rows"></div>
+      <div class="ingest-actions">
+        <select id="ingest-target" title="where the approved rows go"><option value="requirement">requirements</option><option value="idea">ideas</option></select>
+        <button id="ingest-save" type="button" class="primary">save selected</button>
+        <button id="ingest-drop" type="button">drop</button>
+      </div>
+    </section>
+    <form class="send" id="send">
+      <input id="ingest-file" type="file" hidden accept=".pdf,.xlsx,.xls,.csv,.txt,.md,.docx,.json,image/*">
+      <textarea id="body" rows="2" placeholder="write a message…" autocomplete="off" required></textarea>
+      <button id="btn-ingest" type="button" title="attach a document for your model" aria-label="attach a document">📎</button>
+      <button id="btn-mic" type="button" title="speak your message" aria-label="speak your message">🎤</button>
+      <button class="primary" type="submit">send</button>
+      <span id="mic-msg" class="muted" role="status" aria-live="polite"></span>
+    </form>
+  </main>
+</div>
+<script src="./config.local.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

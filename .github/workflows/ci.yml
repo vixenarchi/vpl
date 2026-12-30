@@ -172,7 +172,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npx --yes wrangler whoami
-          for a in vn vi vr vz vd vc vp va vf vpl; do ./src/deploy "$a"; done
+          for a in vn vi vr vz vd vc vp va vf vpl vm; do ./src/deploy "$a"; done
 
   deploy-services:
     needs: gate

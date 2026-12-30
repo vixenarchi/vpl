@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Serve the whole suite from one port under a path: /vn/, /vr/, … /vpl/ (start).
+#
+#   ./src/serve-all            # 127.0.0.1:8080
+#   PORT=8090 ./src/serve-all  # another port
+#   BIND=0.0.0.0 ./src/serve-all   # reachable on the LAN
+#
+# One origin, one port, a path per app — no ten ports and ten URLs. The apps'
+# own pages carry absolute paths, so the server rewrites them to the prefix.
+set -euo pipefail
+SRC="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SRC/.." && pwd)"
+PORT="${PORT:-8080}"
+BIND="${BIND:-127.0.0.1}"
+for a in $(ls "$SRC/apps"); do
+  [ -f "$SRC/apps/$a/index.html" ] && "$SRC/tools/stage.sh" "$a" >/dev/null 2>&1 || true
+done
+exec python3 "$SRC/serve_all.py" "$PORT" "$BIND"

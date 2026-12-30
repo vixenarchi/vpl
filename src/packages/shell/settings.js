@@ -156,6 +156,11 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
           ${LANGUAGES.map((l) => `<option value="${esc(l.id)}">${esc(l.label)}</option>`).join('')}
         </select>
       </div>
+      <div class="set-row">
+        <label for="set-chat-alert">chat messages in the bar</label>
+        <input id="set-chat-alert" type="checkbox">
+      </div>
+      <p class="set-note">a message sent to you in chat is said once at the top of every app. untick and it stays quiet.</p>
     </section>
 
     ${account ? `
@@ -312,9 +317,16 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
     });
     const lang = dialog.querySelector('#set-lang');
     if (lang) lang.value = currentLang();
+    const ca = dialog.querySelector('#set-chat-alert');
+    if (ca) ca.checked = localStorage.getItem('vpl.chatalert') !== 'off';
   }
 
   dialog.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'set-chat-alert') {
+      localStorage.setItem('vpl.chatalert', e.target.checked ? 'on' : 'off');
+      say(e.target.checked ? 'chat messages will be shown' : 'chat messages stay quiet', 'ok');
+      return;
+    }
     if (e.target && e.target.id === 'set-lang') {
       setLang(e.target.value)
         .then(() => saveLangToProfile(e.target.value))

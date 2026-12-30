@@ -92,6 +92,39 @@ async function loadRemote() {
   } catch { return []; }
 }
 
+/* A message somebody sent you in chat is said once at the top of the app —
+ * the same box as an announcement, with the same ✕. Untick "chat messages in
+ * the bar" in settings and it stays quiet (localStorage vpl.chatalert). */
+async function chatUnreadNotice() {
+  try {
+    if (localStorage.getItem('vpl.chatalert') === 'off') return [];
+    const cfg = globalThis.__VPL_CONFIG__ || {};
+    if (!cfg.url || !cfg.anon) return [];
+    const mod = await import('./db.js');
+    const s = await mod.session?.();
+    const email = s?.user?.email;
+    if (!email) return [];
+    const token = await mod.currentToken?.();
+    if (!token) return [];
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/chat_unread`, {
+      method: 'POST',
+      headers: { apikey: cfg.anon, Authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_member: email }),
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    const total = (rows || []).reduce((n, r) => n + Number(r.unread || 0), 0);
+    if (!total) { try { localStorage.removeItem('vpl.notice.chat-unread'); } catch {} return []; }
+    return [{
+      id: 'chat-unread',
+      apps: '*',
+      tone: 'notice',
+      text: total === 1 ? '1 new message in chat' : `${total} new messages in chat`,
+      href: 'https://vm.terg.hr/',
+    }];
+  } catch { return []; }
+}
+
 export function liveNotices(app, now = Date.now()) {
   return [...remote, ...NOTICES].filter((n) => alive(n, app, now));
 }
@@ -145,7 +178,7 @@ export async function mountNotice(opts = {}) {
     if (bar) { whenVisible(bar, () => mountNotice(opts)); return null; }
   }
   const hosts = hostsFor({ host, column });
-  if (!remote.length) remote = await loadRemote();
+  if (!remote.length) remote = [...(await loadRemote()), ...(await chatUnreadNotice())];
   const list = liveNotices(app);
   if (!hosts.length || !list.length) return null;
 

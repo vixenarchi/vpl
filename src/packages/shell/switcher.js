@@ -49,13 +49,25 @@ const LOCAL = typeof location !== 'undefined'
   && (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
 
 const onPoc = () => LOCAL && Object.values(POC_PORTS).includes(Number(location.port));
-function urlOf(app) { return LOCAL ? `${location.protocol}//${location.hostname}:${(onPoc() ? POC_PORTS : PORTS)[app.id]}/` : app.url; }
+
+/* One origin, one port, a path per app: `/vn/`, `/vr/` … (src/serve-all). The
+ * pages carry absolute paths, so whichever app the path names is the one that
+ * answers — the switcher just has to build the same shape of address. */
+const inPaths = () => LOCAL && /^\/(vn|vi|vr|vz|vd|vc|vp|va|vf|vpl|vm)\//.test(location.pathname || '');
+function urlOf(app) {
+  if (LOCAL && inPaths()) return `${location.origin}/${app.id}/`;
+  return LOCAL ? `${location.protocol}//${location.hostname}:${(onPoc() ? POC_PORTS : PORTS)[app.id]}/` : app.url;
+}
 
 /* Which app is this page? The port answers on a dev server, the first label of
  * the hostname in production ("vn.terg.hr"), and the title ("vn · notes") as a
  * last word — vd and va are served from a port too while their own app.js runs. */
 function here() {
   const known = SUITE.map((a) => a.id);
+  if (LOCAL && inPaths()) {
+    const fromPath = String(location.pathname || '').split('/')[1] || '';
+    if (known.includes(fromPath)) return fromPath;
+  }
   const port = LOCAL ? Object.keys(PORTS).find((k) => PORTS[k] === Number(location.port))
     || Object.keys(POC_PORTS).find((k) => POC_PORTS[k] === Number(location.port)) : '';
   if (port) return port;
