@@ -865,7 +865,7 @@ function libRow(st) {
   return `<li class="lib-item" data-id="${esc(st.id)}">`
     + `<span class="kind">${esc(st.kind)}</span>`
     + `<span class="what"><button class="name" type="button">${esc(st.title || 'a standard without a name')}</button>`
-    + `<span class="line">${esc(charsLine(st))}${st.source_url ? ' · linked' : ''}</span></span>`
+    + `<span class="line">${esc(charsLine(st))}${st.source_url ? ' · linked' : ''}${st.visibility === 'team' && st.user_id !== S.session?.user?.id ? ' · team' : ''}</span></span>`
     + '<span class="tools">'
     + (bin
       ? '<button class="back" type="button" title="back into the library">back</button>'
@@ -908,6 +908,7 @@ function showLibEditor(st) {
   $('#lib-kind').value = LIB_KIND.includes(S.libDraft.kind) ? S.libDraft.kind : 'law';
   $('#lib-text').value = S.libDraft.text || '';
   $('#lib-url').value = S.libDraft.source_url || '';
+  if ($('#lib-team')) $('#lib-team').checked = S.libDraft.visibility === 'team';
   $('#lib-chars').textContent = charsLine(S.libDraft);
   paintLibFile(S.libDraft);
   msg('#lib-src-msg', '');
@@ -1106,7 +1107,8 @@ $('#lib-save').onclick = async () => {
     const d = S.libDraft;
     const source_url = $('#lib-url').value.trim() || null;
     if (d?.id) {
-      const row = await db.updateStandard(d.id, { title, text, kind, source_url });
+      const row = await db.updateStandard(d.id, { title, text, kind, source_url,
+        visibility: $('#lib-team')?.checked ? 'team' : 'private' });
       const i = S.lib.findIndex((x) => x.id === row.id);
       if (i >= 0) S.lib[i] = row;
       S.libDraft = { ...row };
@@ -1114,7 +1116,7 @@ $('#lib-save').onclick = async () => {
       renderLibrary();
       toast('kept — press add to put it in this check');
     } else {
-      const row = await db.addStandard({ title, text, kind, source_url });
+      const row = await db.addStandard({ title, text, kind, source_url, visibility: $('#lib-team')?.checked ? 'team' : 'private' });
       S.lib = [row, ...S.lib];
       hideLibEditor();
       renderLibrary();

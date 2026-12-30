@@ -16,7 +16,7 @@ export {
 const P = 'id,user_id,title,brief,template,deleted_at,created_at,updated_at';
 const A = 'id,project_id,user_id,kind,title,text,file_path,file_name,file_size,file_mime,pos,from_standard,target_id,deleted_at,created_at,updated_at';
 const T = 'id,project_id,user_id,name,status,error,n_pass,n_fail,n_unknown,pos,deleted_at,created_at,updated_at';
-const ST = 'id,user_id,title,kind,source_url,text,file_path,file_name,file_size,file_mime,chars,deleted_at,created_at,updated_at';
+const ST = 'id,user_id,title,kind,source_url,text,file_path,file_name,file_size,file_mime,chars,deleted_at,created_at,updated_at,visibility';
 const R = 'id,project_id,user_id,template,model,notes,prompt,status,error,took_ms,created_at';
 const O = 'id,project_id,run_id,user_id,kind,title,body,pos,target_id,created_at,updated_at';
 
@@ -69,6 +69,7 @@ export async function addStandard(row) {
     file_name: row.file_name || null,
     file_size: row.file_size ?? null,
     file_mime: row.file_mime || null,
+    visibility: row.visibility === 'team' ? 'team' : 'private',
   }).select(ST).single();
   if (error) throw error;
   return data;

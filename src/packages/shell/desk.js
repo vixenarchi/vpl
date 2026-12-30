@@ -613,7 +613,9 @@ export function deskScreen({
     if (hooks.fillTemplates) hooks.fillTemplates(sel, chosen);
     else {
       if (!sel.options.length || sel.dataset.for !== 'x') {
-        sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
+        const meId = S.session?.user?.id;
+        const mark = (t) => (t.visibility === 'team' && t.owner_id && t.owner_id !== meId ? ' · team' : '');
+        sel.innerHTML = TEMPLATES.map((t) => `<option value="${t.id}">${esc(t.label)}${mark(t)}</option>`).join('');
         sel.dataset.for = 'x';
       }
       sel.value = chosen;
