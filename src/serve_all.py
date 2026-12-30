@@ -49,6 +49,15 @@ class Paths(NoCache):
         if p in ('', '/'):
             return self._index()
         m = re.match(r'^/([a-z0-9]+)(/.*)?$', p)
+        if not m or not os.path.isdir(os.path.join(APPS, m.group(1))):
+            # an absolute URL fired from inside an app page (/agent-manifest.json,
+            # /api/chat): the Referer says which app asked, so it goes there —
+            # under a path the page itself cannot know its own prefix
+            ref = re.match(r'^https?://[^/]+/([a-z0-9]+)/', self.headers.get('Referer') or '')
+            if ref and os.path.isdir(os.path.join(APPS, ref.group(1))):
+                self.path = f'/{ref.group(1)}{p}' + (('?' + self.path.split('?', 1)[1]) if '?' in self.path else '')
+                p = f'/{ref.group(1)}{p}'
+                m = re.match(r'^/([a-z0-9]+)(/.*)?$', p)
         if not m:
             return self.send_error(404)
         app, rest = m.group(1), (m.group(2) or '/')

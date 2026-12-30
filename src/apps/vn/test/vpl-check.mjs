@@ -45,11 +45,18 @@ await pg.waitForSelector('#app:not([hidden])', { timeout: 40000 });
 await pg.waitForTimeout(1000);
 
 /* ── the wheel: nine circles, each with its own address ───────────── */
+/* the wheel is apps.json, not a number in this file: the ten (nine + chat)
+ * arrived with vm and a hard-counted nine failed on a correct page */
+const appCount = await pg.evaluate(async () => {
+  const all = await (await fetch('apps.json', { cache: 'no-store' })).json();
+  return Array.isArray(all) ? all.filter((a) => a && a.id && a.id !== 'vpl').length : 0;
+});
 const wheel = await until(async () => {
   const n = await pg.locator('#wheel .b').count();
   return n >= 9 ? n : false;
 }, 15000);
-ok(wheel === 9, 'the wheel holds the nine apps', String(wheel));
+ok(wheel === appCount && appCount >= 9, 'the wheel holds the apps apps.json names',
+  wheel + ' of ' + appCount);
 
 const bubbles = await pg.evaluate(() => [...document.querySelectorAll('#wheel .b')].map((a) => ({
   id: a.dataset.id,
