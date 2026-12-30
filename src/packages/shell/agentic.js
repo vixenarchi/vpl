@@ -14,6 +14,7 @@
  * button waits for it instead of racing it (same as find.js).
  */
 import { esc } from './ui.js';
+import { readAi, aiEndpoint, proxyFetch } from './ai.js';
 
 const MANIFEST = '/agent-manifest.json';
 
@@ -35,7 +36,7 @@ overlay.innerHTML = `
     <div class="vagent-body" id="vagent-body">
       <p class="vagent-say">looking for the manifest…</p>
     </div>
-    <div class="vagent-foot">Nothing runs yet. The panel reads one public file and lists it.</div>
+    <div class="vagent-foot">The network runs in this browser, on your own model key — nothing is sent to us.</div>
   </div>`;
 document.body.appendChild(overlay);
 
@@ -85,9 +86,89 @@ function drawNetworks(nets) {
         <span class="vagent-net-name">${esc(nameOf(net, i))}</span>
         <p class="vagent-net-says">${esc(says(net))}</p>
         ${front ? `<p class="vagent-net-front">${esc(front)}</p>` : ''}
+        <button class="vagent-ask" type="button" data-net="${i}">ask this network</button>
       </li>`;
   }).join('');
   body.innerHTML = `<ul class="vagent-list">${items}</ul>`;
+  for (const b of body.querySelectorAll('.vagent-ask')) {
+    b.addEventListener('click', () => askFlow(nets[Number(b.dataset.net)]));
+  }
+}
+
+/* ── run the front agent: one question, the caller's own key ──────── */
+async function askFlow(net) {
+  const hocon = String(net.hocon || '').trim();
+  body.innerHTML = `
+    <div class="vagent-run">
+      <p class="vagent-say">${esc(nameOf(net, 0))}${hocon ? ' · reading ' + esc(hocon) : ''}</p>
+      <textarea id="vagent-q" class="vagent-q" rows="3"
+        placeholder="ask the network something — e.g. what does vr-12 say?"></textarea>
+      <div class="vagent-go-row">
+        <button id="vagent-go" class="primary" type="button">ask</button>
+        <button id="vagent-back" class="ghost" type="button">back</button>
+      </div>
+      <p class="vagent-say" id="vagent-out"></p>
+    </div>`;
+  body.querySelector('#vagent-back').onclick = () => { drawNetworks(net._all || [net]); load(); };
+  const out = body.querySelector('#vagent-out');
+  const go = body.querySelector('#vagent-go');
+  const q = body.querySelector('#vagent-q');
+  go.onclick = async () => {
+    const question = q.value.trim();
+    if (!question) { out.textContent = 'type a question first'; return; }
+    go.disabled = true;
+    out.textContent = 'asking…';
+    try {
+      if (!hocon) throw new Error('the manifest names no network definition (hocon)');
+      const res = await fetch('/' + hocon.replace(/^\/+/, ''), { cache: 'no-store' });
+      if (!res.ok) throw new Error('the network definition did not answer (' + res.status + ')');
+      const def = await res.json();
+      const tools = Array.isArray(def.tools) ? def.tools : [];
+      const frontName = def.metadata?.front_man || frontOf(net).replace('front agent · ', '');
+      const front = tools.find((t) => t && t.name === frontName);
+      if (!front) throw new Error('the network names no front agent in its tools');
+      const { url, key, model } = readAi();
+      if (!url || !model) throw new Error('no model set — open ⚙ settings and give a model (and a key) first');
+      const answer = await callModel({ url, key, model, messages: [
+        { role: 'system', content: String(front.instructions || '') },
+        { role: 'user', content: question },
+      ] });
+      out.textContent = `[${frontName}] ${answer}`;
+    } catch (e) {
+      out.textContent = String(e?.message || e);
+    } finally { go.disabled = false; }
+  };
+  q.focus();
+}
+
+/* The suite's own door relays the call (a model endpoint rarely sends CORS
+ * headers); with none configured the call goes straight out. */
+async function callModel({ url, key, model, messages }) {
+  const proxy = String((window.__VPL_CONFIG__ || {}).proxy || '').replace(/\/$/, '');
+  const ep = aiEndpoint(url);
+  const body = ep === '' ? null : JSON.stringify({ url: ep, key, model, messages, max_tokens: 600 });
+  const door = proxy || '/api/chat';
+  let d = null;
+  try {
+    const res = await proxyFetch(door, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    if (res.headers.get('X-Vpl-Proxy') === '1' || res.ok) {
+      const text = await res.text();
+      try { d = JSON.parse(text); } catch { /* not JSON: try the endpoint below */ }
+      if (d && (d.choices || d.error)) { /* the door answered */ }
+    }
+  } catch { /* no door: direct */ }
+  if (!d) {
+    const res = await fetch(ep, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(key ? { authorization: 'Bearer ' + key } : {}) },
+      body: JSON.stringify({ model, messages, max_tokens: 600 }),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error('the model door answered ' + res.status + ': ' + text.slice(0, 120));
+    try { d = JSON.parse(text); } catch { throw new Error('the model answered with something that is not JSON'); }
+  }
+  if (d.error) throw new Error(String(d.error.message || JSON.stringify(d.error)).slice(0, 160));
+  return (d.choices?.[0]?.message?.content || '').trim() || '(an empty answer)';
 }
 
 /* Every way this can fail says what happened and what to do, never a blank box

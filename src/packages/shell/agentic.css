@@ -138,3 +138,16 @@
   .vagent { padding-top: 6vh; }
   .vagent-panel { max-height: 84vh; }
 }
+
+/* the run: one question, the caller's own model key */
+.vagent-ask {
+  margin-top: 0.4rem; padding: 0.25rem 0.6rem; font: inherit; font-size: 0.82rem;
+  border: 1px solid currentColor; border-radius: 6px; background: transparent;
+  color: inherit; cursor: pointer;
+}
+.vagent-q {
+  width: 100%; box-sizing: border-box; min-height: 4.5rem; padding: 0.5rem 0.6rem;
+  font: inherit; border: 1px solid currentColor; border-radius: 6px;
+  background: transparent; color: inherit;
+}
+.vagent-go-row { display: flex; gap: 0.5rem; margin: 0.4rem 0; }
