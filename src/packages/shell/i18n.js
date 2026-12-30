@@ -151,6 +151,41 @@ export async function saveLangToProfile(id) {
   } catch { return false; }
 }
 
+/** The theme this account saved in the database, or null (light/dark/vi). */
+export async function themeFromProfile() {
+  const { url, anon } = _cfg();
+  const tok = _token();
+  if (!url || !anon || !tok) return null;
+  try {
+    const r = await fetch(`${url}/rest/v1/user_settings?select=theme&limit=1`, {
+      headers: { apikey: anon, Authorization: 'Bearer ' + tok },
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const t = rows && rows[0] && rows[0].theme;
+    return (t === 'light' || t === 'dark' || t === 'vi') ? t : null;
+  } catch { return null; }
+}
+
+/** Save this account's theme (upsert). Does nothing when signed out. */
+export async function saveThemeToProfile(id) {
+  const { url, anon } = _cfg();
+  const tok = _token();
+  const uid = tok ? _uid(tok) : '';
+  if (!url || !anon || !tok || !uid || !['light', 'dark', 'vi'].includes(id)) return false;
+  try {
+    const r = await fetch(`${url}/rest/v1/user_settings`, {
+      method: 'POST',
+      headers: {
+        apikey: anon, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify({ user_id: uid, theme: id, updated_at: new Date().toISOString() }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 /** At boot: load the remembered language, repaint, then let the account's own
  *  row win when there is a session. */
 export async function initI18n() {
@@ -158,6 +193,14 @@ export async function initI18n() {
   const n = applyI18n();
   langFromProfile().then((l) => {
     if (l && l !== cur) setLang(l);
+  }).catch(() => {});
+  /* the theme travels with the account too: the next app (its own origin) has
+   * to open in the same paper/ink/comic */
+  themeFromProfile().then((t) => {
+    if (!t) return;
+    try { localStorage.setItem('vpl.theme', t); } catch {}
+    if (t === 'light') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
   }).catch(() => {});
   return n;
 }

@@ -23,7 +23,7 @@ import {
   readAi, writeAi, readSearch, writeSearch, forgetKeys,
   accountAi, saveAccountAi, forgetAccountAi, proxyFetch,
 } from './ai.js';
-import { LANGUAGES, currentLang, setLang, initI18n, saveLangToProfile } from './i18n.js';
+import { LANGUAGES, currentLang, setLang, initI18n, saveLangToProfile, saveThemeToProfile } from './i18n.js';
 
 /* The language is a setting like the theme: chosen once, remembered per person.
  * settings.js is the one module every app imports, so the boot call lives here
@@ -53,6 +53,8 @@ export function applyTheme(id) {
   if (t === 'light') delete root.dataset.theme;
   else root.dataset.theme = t;
   try { localStorage.setItem(THEME_KEY, t); } catch { /* private mode */ }
+  /* the same theme in every app: it rides with the account */
+  try { saveThemeToProfile(t).catch(() => {}); } catch { /* signed out */ }
   return t;
 }
 
