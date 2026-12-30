@@ -8,6 +8,8 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-30
+
 ### Added
 
 - **The agent panel runs a network** — "ask this network" fetches the definition the manifest
@@ -17,6 +19,18 @@ fix mean in these numbers is in
 - **the api door speaks the hosted Supabase again** — `api.terg.hr` constants and its
   `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` secrets pointed at the parked mini; with them the
   door answered 401 to a valid hosted session.
+- **`vpl · start` in the gate** — a new group (`vpl-check`): the wheel holds nine bubbles with
+  the right hrefs, the hub names the app under the hand, a narrow screen becomes a list, and
+  the ✦ agent panel opens (`vpl` on port 8110).
+- **docs: `src/docs/agentic.md`** — the three files, the network, the panel, fail-closed.
+- **`team-out/devpost-submission.md` + `devpost-demo-script.md`** — the submission text and a
+  shot list for the two-minute video.
+
+### Fixed
+
+- **gitleaks allowlist** — the hosted project's public anon key (carried by the api door) was
+  a finding; allowlisted like the other two.
+- `bundle-check` looks its own notes up by id from the export it just made.
 
 ## [0.24.0] - 2026-12-30
 
