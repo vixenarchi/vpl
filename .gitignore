@@ -27,3 +27,4 @@ src/apps/*/test/*.png
 .shots/
 src/.shots/
 deploy/.env
+_hack/
