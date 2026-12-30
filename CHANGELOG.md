@@ -8,6 +8,30 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
+### Added
+
+- **Chat is its own app — `vm`** (vm.terg.hr): the same screen, out of vn's folder, with its
+  own config, icon and Pages project; the wheel lists it (ten bubbles).
+- **`./src/serve-all`** — the whole suite from one port under a path: `/vn/`, `/vr/`, `/vpl/`,
+  `/vm/` … (`src/serve_all.py` rewrites the absolute paths in the HTML to the app's prefix and
+  follows the Referer for a call like `/agent-manifest.json`); the switcher knows the path mode.
+- **A chat line in the bar** — unread chat messages are said once at the top of every app
+  ("N new messages in chat", link to `vm.terg.hr`), with a switch in **settings → theme**
+  ("chat messages in the bar").
+- **`vm · chat` in the gate** — a new group (`vm-check`): the channels list, a click moves the
+  mark and shows the other channel's messages.
+- the schema dump (`deploy/db/vpl_schema.sql`) regenerated: `vpl_notices`, `vpl_templates`,
+  `visibility` on `va_templates` / `vc_standards`, their policies — all-in-one and selfhost
+  carry the template system now.
+- `vpl` (start) in the all-in-one and selfhost nginx (`vpl.localhost`), and `vm.localhost`.
+
+### Fixed
+
+- **`chat_unread` timed out** on a channel with 680k messages (hosted statement_timeout) and
+  the whole chat page showed no channels: it counts at most 99 now (a `limit 99` subquery).
+- `chrome-check` closes every notice (an announcement and the chat line are two boxes).
 ## [0.25.0] - 2026-12-30
 
 ### Added
