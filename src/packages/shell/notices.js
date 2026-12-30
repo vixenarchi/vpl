@@ -81,7 +81,9 @@ async function loadRemote() {
     return (rows || []).map((r) => ({
       id: r.id,
       on: r.active,
-      apps: r.apps && r.apps.length ? r.apps : '*',
+      /* a row with '*' (or no apps) is for every app — the same shorthand the
+       * code list uses; a list without '*' is for those apps only */
+      apps: (!r.apps || !r.apps.length || r.apps.includes('*')) ? '*' : r.apps,
       tone: r.tone,
       text: r.text,
       ...(r.href ? { href: r.href } : {}),
