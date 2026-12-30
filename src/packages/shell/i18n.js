@@ -21,6 +21,7 @@ export const LANGUAGES = [
   { id: 'hr', label: 'hrvatski' },
   { id: 'de', label: 'Deutsch' },
   { id: 'ru', label: 'русский' },
+  { id: 'pl', label: 'polski' },
 ];
 
 export const LANG_KEY = 'vpl.lang';
