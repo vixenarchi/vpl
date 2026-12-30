@@ -8,6 +8,8 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-30
+
 ### Added
 
 - **Russian and Polish in the language picker** — `lang/ru.json` (623 labels, Cyrillic) and
@@ -30,6 +32,15 @@ fix mean in these numbers is in
 - **va: a template can be shared with the team** — `va_templates.visibility`
   (`private` | `team`), a `team_members`-scoped read policy, a “share with the team”
   checkbox in *what to make*, and a `· team` mark on templates somebody else shared.
+
+### Fixed
+
+- **a notice row with `apps: ['*']` is for every app** — the runtime read the string `*`
+  and the row carried a list; the line never showed. Mapping fixed (notices from the
+  database appear now).
+- **`vpl` (start) gate styles** — the app had no `.gate` rules and the sign-in form stood
+  in the corner.
+- the chrome-check notice test and the vf/va rail polls (waiting, not instant).
 
 ## [0.23.0] - 2026-12-29
 
