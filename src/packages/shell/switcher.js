@@ -158,7 +158,7 @@ function mount() {
   panel.id = 'vpl-sw-panel';
   panel.hidden = true;
   panel.setAttribute('role', 'list');
-  panel.setAttribute('aria-label', 'the nine apps');
+  panel.setAttribute('aria-label', 'the apps');
 
   for (const app of SUITE) {
     const li = document.createElement('li');
