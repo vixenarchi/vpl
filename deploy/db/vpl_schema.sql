@@ -3,8 +3,8 @@
 --
 
 
--- Dumped from database version 17.6
--- Dumped by pg_dump version 17.6
+-- Dumped from database version 17.12
+-- Dumped by pg_dump version 17.12 (Debian 17.12-1.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -21,7 +21,6 @@ SET row_security = off;
 --
 -- Name: public; Type: SCHEMA; Schema: -; Owner: pg_database_owner
 --
-
 
 
 
@@ -4121,8 +4120,10 @@ CREATE TABLE public.va_templates (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    visibility text DEFAULT 'private'::text NOT NULL,
     CONSTRAINT va_templates_name_check CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 60))),
-    CONSTRAINT va_templates_task_check CHECK (((length(btrim(task)) >= 8) AND (length(btrim(task)) <= 20000)))
+    CONSTRAINT va_templates_task_check CHECK (((length(btrim(task)) >= 8) AND (length(btrim(task)) <= 20000))),
+    CONSTRAINT va_templates_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'team'::text])))
 );
 
 
@@ -4312,7 +4313,9 @@ CREATE TABLE public.vc_standards (
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT vc_standards_kind_check CHECK ((kind = ANY (ARRAY['law'::text, 'standard'::text, 'policy'::text, 'terms'::text, 'job-ad'::text])))
+    visibility text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT vc_standards_kind_check CHECK ((kind = ANY (ARRAY['law'::text, 'standard'::text, 'policy'::text, 'terms'::text, 'job-ad'::text]))),
+    CONSTRAINT vc_standards_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'team'::text])))
 );
 
 
@@ -4909,6 +4912,57 @@ CREATE TABLE public.vpl_context (
 
 
 ALTER TABLE public.vpl_context OWNER TO postgres;
+
+--
+-- Name: vpl_notices; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.vpl_notices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    apps text[] DEFAULT ARRAY['*'::text] NOT NULL,
+    tone text DEFAULT 'notice'::text NOT NULL,
+    text text NOT NULL,
+    href text,
+    until timestamp with time zone,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT vpl_notices_tone_check CHECK ((tone = ANY (ARRAY['notice'::text, 'heads-up'::text, 'offer'::text])))
+);
+
+
+ALTER TABLE public.vpl_notices OWNER TO postgres;
+
+--
+-- Name: vpl_templates; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.vpl_templates (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    app text NOT NULL,
+    label text NOT NULL,
+    about text DEFAULT ''::text NOT NULL,
+    needs text DEFAULT ''::text NOT NULL,
+    "out" text DEFAULT ''::text NOT NULL,
+    kind text DEFAULT 'doc'::text NOT NULL,
+    system text DEFAULT ''::text NOT NULL,
+    task text NOT NULL,
+    shape text DEFAULT ''::text NOT NULL,
+    extra jsonb DEFAULT '{}'::jsonb NOT NULL,
+    owner_id uuid DEFAULT auth.uid() NOT NULL,
+    visibility text DEFAULT 'private'::text NOT NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT vpl_templates_app_check CHECK ((app = ANY (ARRAY['vd'::text, 'vc'::text]))),
+    CONSTRAINT vpl_templates_label_check CHECK (((length(btrim(label)) >= 1) AND (length(btrim(label)) <= 80))),
+    CONSTRAINT vpl_templates_task_check CHECK (((length(btrim(task)) >= 8) AND (length(btrim(task)) <= 20000))),
+    CONSTRAINT vpl_templates_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'team'::text])))
+);
+
+
+ALTER TABLE public.vpl_templates OWNER TO postgres;
 
 --
 -- Name: vr_log; Type: TABLE; Schema: public; Owner: postgres
@@ -5748,6 +5802,22 @@ ALTER TABLE ONLY public.vpl_context
 
 
 --
+-- Name: vpl_notices vpl_notices_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vpl_notices
+    ADD CONSTRAINT vpl_notices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: vpl_templates vpl_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vpl_templates
+    ADD CONSTRAINT vpl_templates_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: vr_log vr_log_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6439,6 +6509,13 @@ CREATE INDEX vp_keys_holder_idx ON public.vp_keys USING btree (holder_id);
 --
 
 CREATE INDEX vp_keys_owner_idx ON public.vp_keys USING btree (owner_id);
+
+
+--
+-- Name: vpl_templates_owner; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX vpl_templates_owner ON public.vpl_templates USING btree (app, owner_id);
 
 
 --
@@ -7300,6 +7377,13 @@ CREATE TRIGGER vpl_ai_touch BEFORE UPDATE ON public.vpl_ai FOR EACH ROW EXECUTE 
 --
 
 CREATE TRIGGER vpl_context_touch BEFORE UPDATE ON public.vpl_context FOR EACH ROW EXECUTE FUNCTION public.vpl_context_touch();
+
+
+--
+-- Name: vpl_templates vpl_templates_touch; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER vpl_templates_touch BEFORE UPDATE ON public.vpl_templates FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
 
 
 --
@@ -8216,6 +8300,22 @@ ALTER TABLE ONLY public.vpl_context
 
 
 --
+-- Name: vpl_notices vpl_notices_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vpl_notices
+    ADD CONSTRAINT vpl_notices_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: vpl_templates vpl_templates_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vpl_templates
+    ADD CONSTRAINT vpl_templates_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: vr_log vr_log_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -9062,6 +9162,15 @@ CREATE POLICY va_templates_read ON public.va_templates FOR SELECT TO authenticat
 
 
 --
+-- Name: va_templates va_templates_read_team; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY va_templates_read_team ON public.va_templates FOR SELECT TO authenticated USING (((visibility = 'team'::text) AND (deleted_at IS NULL) AND (EXISTS ( SELECT 1
+   FROM public.team_members m
+  WHERE (lower(m.member) = lower(COALESCE((auth.jwt() ->> 'email'::text), ''::text)))))));
+
+
+--
 -- Name: vc_artifacts; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -9296,6 +9405,15 @@ CREATE POLICY vc_standards_drop ON public.vc_standards FOR DELETE TO authenticat
 --
 
 CREATE POLICY vc_standards_read ON public.vc_standards FOR SELECT TO authenticated USING ((user_id = auth.uid()));
+
+
+--
+-- Name: vc_standards vc_standards_read_team; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vc_standards_read_team ON public.vc_standards FOR SELECT TO authenticated USING (((visibility = 'team'::text) AND (deleted_at IS NULL) AND (EXISTS ( SELECT 1
+   FROM public.team_members m
+  WHERE (lower(m.member) = lower(COALESCE((auth.jwt() ->> 'email'::text), ''::text)))))));
 
 
 --
@@ -9993,6 +10111,76 @@ ALTER TABLE public.vpl_context ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY vpl_context_own ON public.vpl_context TO authenticated USING ((user_id = ( SELECT auth.uid() AS uid))) WITH CHECK ((user_id = ( SELECT auth.uid() AS uid)));
+
+
+--
+-- Name: vpl_notices; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.vpl_notices ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: vpl_notices vpl_notices_owner_delete; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_notices_owner_delete ON public.vpl_notices FOR DELETE TO authenticated USING (public.is_team_owner());
+
+
+--
+-- Name: vpl_notices vpl_notices_owner_insert; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_notices_owner_insert ON public.vpl_notices FOR INSERT TO authenticated WITH CHECK (public.is_team_owner());
+
+
+--
+-- Name: vpl_notices vpl_notices_owner_update; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_notices_owner_update ON public.vpl_notices FOR UPDATE TO authenticated USING (public.is_team_owner()) WITH CHECK (public.is_team_owner());
+
+
+--
+-- Name: vpl_notices vpl_notices_read; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_notices_read ON public.vpl_notices FOR SELECT TO authenticated, anon USING (true);
+
+
+--
+-- Name: vpl_templates; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.vpl_templates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: vpl_templates vpl_templates_change; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_templates_change ON public.vpl_templates FOR UPDATE TO authenticated USING ((owner_id = auth.uid())) WITH CHECK ((owner_id = auth.uid()));
+
+
+--
+-- Name: vpl_templates vpl_templates_drop; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_templates_drop ON public.vpl_templates FOR DELETE TO authenticated USING ((owner_id = auth.uid()));
+
+
+--
+-- Name: vpl_templates vpl_templates_make; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_templates_make ON public.vpl_templates FOR INSERT TO authenticated WITH CHECK ((owner_id = auth.uid()));
+
+
+--
+-- Name: vpl_templates vpl_templates_read; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY vpl_templates_read ON public.vpl_templates FOR SELECT TO authenticated USING (((owner_id = auth.uid()) OR ((visibility = 'team'::text) AND (deleted_at IS NULL) AND (EXISTS ( SELECT 1
+   FROM public.team_members m
+  WHERE (lower(m.member) = lower(COALESCE((auth.jwt() ->> 'email'::text), ''::text))))))));
 
 
 --
@@ -11565,432 +11753,432 @@ GRANT ALL ON FUNCTION public.vz_share_role(project uuid, viewer_email text) TO s
 -- Name: TABLE chat_channels; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_channels TO anon;
-GRANT ALL ON TABLE public.chat_channels TO authenticated;
-GRANT ALL ON TABLE public.chat_channels TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_channels TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_channels TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_channels TO service_role;
 
 
 --
 -- Name: TABLE chat_embeddings; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_embeddings TO anon;
-GRANT ALL ON TABLE public.chat_embeddings TO authenticated;
-GRANT ALL ON TABLE public.chat_embeddings TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_embeddings TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_embeddings TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_embeddings TO service_role;
 
 
 --
 -- Name: TABLE chat_messages; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_messages TO anon;
-GRANT ALL ON TABLE public.chat_messages TO authenticated;
-GRANT ALL ON TABLE public.chat_messages TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_messages TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_messages TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_messages TO service_role;
 
 
 --
 -- Name: TABLE chat_envelope; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_envelope TO anon;
-GRANT ALL ON TABLE public.chat_envelope TO authenticated;
-GRANT ALL ON TABLE public.chat_envelope TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_envelope TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_envelope TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_envelope TO service_role;
 
 
 --
 -- Name: TABLE chat_members; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_members TO anon;
-GRANT ALL ON TABLE public.chat_members TO authenticated;
-GRANT ALL ON TABLE public.chat_members TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_members TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_members TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_members TO service_role;
 
 
 --
 -- Name: TABLE chat_minutes; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_minutes TO anon;
-GRANT ALL ON TABLE public.chat_minutes TO authenticated;
-GRANT ALL ON TABLE public.chat_minutes TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_minutes TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_minutes TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_minutes TO service_role;
 
 
 --
 -- Name: TABLE chat_reads; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_reads TO anon;
-GRANT ALL ON TABLE public.chat_reads TO authenticated;
-GRANT ALL ON TABLE public.chat_reads TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_reads TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_reads TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_reads TO service_role;
 
 
 --
 -- Name: TABLE chat_recording; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_recording TO anon;
-GRANT ALL ON TABLE public.chat_recording TO authenticated;
-GRANT ALL ON TABLE public.chat_recording TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording TO service_role;
 
 
 --
 -- Name: TABLE chat_recording_spans; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_recording_spans TO anon;
-GRANT ALL ON TABLE public.chat_recording_spans TO authenticated;
-GRANT ALL ON TABLE public.chat_recording_spans TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording_spans TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording_spans TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_recording_spans TO service_role;
 
 
 --
 -- Name: TABLE chat_room_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.chat_room_projects TO anon;
-GRANT ALL ON TABLE public.chat_room_projects TO authenticated;
-GRANT ALL ON TABLE public.chat_room_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_room_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_room_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.chat_room_projects TO service_role;
 
 
 --
 -- Name: TABLE client_layers; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.client_layers TO anon;
-GRANT ALL ON TABLE public.client_layers TO authenticated;
-GRANT ALL ON TABLE public.client_layers TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_layers TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_layers TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_layers TO service_role;
 
 
 --
 -- Name: TABLE client_members; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.client_members TO anon;
-GRANT ALL ON TABLE public.client_members TO authenticated;
-GRANT ALL ON TABLE public.client_members TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_members TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_members TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_members TO service_role;
 
 
 --
 -- Name: TABLE client_settings; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.client_settings TO anon;
-GRANT ALL ON TABLE public.client_settings TO authenticated;
-GRANT ALL ON TABLE public.client_settings TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_settings TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_settings TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.client_settings TO service_role;
 
 
 --
 -- Name: TABLE clients; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.clients TO anon;
-GRANT ALL ON TABLE public.clients TO authenticated;
-GRANT ALL ON TABLE public.clients TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.clients TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.clients TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.clients TO service_role;
 
 
 --
 -- Name: TABLE edit_locks; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.edit_locks TO anon;
-GRANT ALL ON TABLE public.edit_locks TO authenticated;
-GRANT ALL ON TABLE public.edit_locks TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.edit_locks TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.edit_locks TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.edit_locks TO service_role;
 
 
 --
 -- Name: TABLE factory_versions; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.factory_versions TO anon;
-GRANT ALL ON TABLE public.factory_versions TO authenticated;
-GRANT ALL ON TABLE public.factory_versions TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.factory_versions TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.factory_versions TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.factory_versions TO service_role;
 
 
 --
 -- Name: TABLE posts; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.posts TO anon;
-GRANT ALL ON TABLE public.posts TO authenticated;
-GRANT ALL ON TABLE public.posts TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.posts TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.posts TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.posts TO service_role;
 
 
 --
 -- Name: TABLE seele_chunks; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.seele_chunks TO anon;
-GRANT ALL ON TABLE public.seele_chunks TO authenticated;
-GRANT ALL ON TABLE public.seele_chunks TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_chunks TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_chunks TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_chunks TO service_role;
 
 
 --
 -- Name: TABLE seele_edges; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.seele_edges TO anon;
-GRANT ALL ON TABLE public.seele_edges TO authenticated;
-GRANT ALL ON TABLE public.seele_edges TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_edges TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_edges TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_edges TO service_role;
 
 
 --
 -- Name: TABLE seele_parked; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.seele_parked TO anon;
-GRANT ALL ON TABLE public.seele_parked TO authenticated;
-GRANT ALL ON TABLE public.seele_parked TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_parked TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_parked TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.seele_parked TO service_role;
 
 
 --
 -- Name: TABLE team_members; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.team_members TO anon;
-GRANT ALL ON TABLE public.team_members TO authenticated;
-GRANT ALL ON TABLE public.team_members TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.team_members TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.team_members TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.team_members TO service_role;
 
 
 --
 -- Name: TABLE user_roles; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.user_roles TO anon;
-GRANT ALL ON TABLE public.user_roles TO authenticated;
-GRANT ALL ON TABLE public.user_roles TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_roles TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_roles TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_roles TO service_role;
 
 
 --
 -- Name: TABLE user_settings; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.user_settings TO anon;
-GRANT ALL ON TABLE public.user_settings TO authenticated;
-GRANT ALL ON TABLE public.user_settings TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_settings TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_settings TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.user_settings TO service_role;
 
 
 --
 -- Name: TABLE va_artifacts; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_artifacts TO anon;
-GRANT ALL ON TABLE public.va_artifacts TO authenticated;
-GRANT ALL ON TABLE public.va_artifacts TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_artifacts TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_artifacts TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_artifacts TO service_role;
 
 
 --
 -- Name: TABLE va_jobs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_jobs TO anon;
-GRANT ALL ON TABLE public.va_jobs TO authenticated;
-GRANT ALL ON TABLE public.va_jobs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_jobs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_jobs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_jobs TO service_role;
 
 
 --
 -- Name: TABLE va_outputs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_outputs TO anon;
-GRANT ALL ON TABLE public.va_outputs TO authenticated;
-GRANT ALL ON TABLE public.va_outputs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_outputs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_outputs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_outputs TO service_role;
 
 
 --
 -- Name: TABLE va_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_projects TO anon;
-GRANT ALL ON TABLE public.va_projects TO authenticated;
-GRANT ALL ON TABLE public.va_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_projects TO service_role;
 
 
 --
 -- Name: TABLE va_runs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_runs TO anon;
-GRANT ALL ON TABLE public.va_runs TO authenticated;
-GRANT ALL ON TABLE public.va_runs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_runs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_runs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_runs TO service_role;
 
 
 --
 -- Name: TABLE va_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_shares TO anon;
-GRANT ALL ON TABLE public.va_shares TO authenticated;
-GRANT ALL ON TABLE public.va_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_shares TO service_role;
 
 
 --
 -- Name: TABLE va_templates; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.va_templates TO anon;
-GRANT ALL ON TABLE public.va_templates TO authenticated;
-GRANT ALL ON TABLE public.va_templates TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_templates TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_templates TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.va_templates TO service_role;
 
 
 --
 -- Name: TABLE vc_artifacts; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_artifacts TO anon;
-GRANT ALL ON TABLE public.vc_artifacts TO authenticated;
-GRANT ALL ON TABLE public.vc_artifacts TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_artifacts TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_artifacts TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_artifacts TO service_role;
 
 
 --
 -- Name: TABLE vc_outputs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_outputs TO anon;
-GRANT ALL ON TABLE public.vc_outputs TO authenticated;
-GRANT ALL ON TABLE public.vc_outputs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_outputs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_outputs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_outputs TO service_role;
 
 
 --
 -- Name: TABLE vc_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_projects TO anon;
-GRANT ALL ON TABLE public.vc_projects TO authenticated;
-GRANT ALL ON TABLE public.vc_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_projects TO service_role;
 
 
 --
 -- Name: TABLE vc_runs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_runs TO anon;
-GRANT ALL ON TABLE public.vc_runs TO authenticated;
-GRANT ALL ON TABLE public.vc_runs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_runs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_runs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_runs TO service_role;
 
 
 --
 -- Name: TABLE vc_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_shares TO anon;
-GRANT ALL ON TABLE public.vc_shares TO authenticated;
-GRANT ALL ON TABLE public.vc_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_shares TO service_role;
 
 
 --
 -- Name: TABLE vc_standards; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_standards TO anon;
-GRANT ALL ON TABLE public.vc_standards TO authenticated;
-GRANT ALL ON TABLE public.vc_standards TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_standards TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_standards TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_standards TO service_role;
 
 
 --
 -- Name: TABLE vc_targets; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vc_targets TO anon;
-GRANT ALL ON TABLE public.vc_targets TO authenticated;
-GRANT ALL ON TABLE public.vc_targets TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_targets TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_targets TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vc_targets TO service_role;
 
 
 --
 -- Name: TABLE vd_artifacts; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vd_artifacts TO anon;
-GRANT ALL ON TABLE public.vd_artifacts TO authenticated;
-GRANT ALL ON TABLE public.vd_artifacts TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_artifacts TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_artifacts TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_artifacts TO service_role;
 
 
 --
 -- Name: TABLE vd_outputs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vd_outputs TO anon;
-GRANT ALL ON TABLE public.vd_outputs TO authenticated;
-GRANT ALL ON TABLE public.vd_outputs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_outputs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_outputs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_outputs TO service_role;
 
 
 --
 -- Name: TABLE vd_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vd_projects TO anon;
-GRANT ALL ON TABLE public.vd_projects TO authenticated;
-GRANT ALL ON TABLE public.vd_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_projects TO service_role;
 
 
 --
 -- Name: TABLE vd_runs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vd_runs TO anon;
-GRANT ALL ON TABLE public.vd_runs TO authenticated;
-GRANT ALL ON TABLE public.vd_runs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_runs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_runs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_runs TO service_role;
 
 
 --
 -- Name: TABLE vd_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vd_shares TO anon;
-GRANT ALL ON TABLE public.vd_shares TO authenticated;
-GRANT ALL ON TABLE public.vd_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vd_shares TO service_role;
 
 
 --
 -- Name: TABLE vf_nodes; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vf_nodes TO anon;
-GRANT ALL ON TABLE public.vf_nodes TO authenticated;
-GRANT ALL ON TABLE public.vf_nodes TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_nodes TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_nodes TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_nodes TO service_role;
 
 
 --
 -- Name: TABLE vf_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vf_shares TO anon;
-GRANT ALL ON TABLE public.vf_shares TO authenticated;
-GRANT ALL ON TABLE public.vf_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vf_shares TO service_role;
 
 
 --
 -- Name: TABLE vi_ideas; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vi_ideas TO anon;
-GRANT ALL ON TABLE public.vi_ideas TO authenticated;
-GRANT ALL ON TABLE public.vi_ideas TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_ideas TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_ideas TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_ideas TO service_role;
 
 
 --
 -- Name: TABLE vi_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vi_projects TO anon;
-GRANT ALL ON TABLE public.vi_projects TO authenticated;
-GRANT ALL ON TABLE public.vi_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_projects TO service_role;
 
 
 --
 -- Name: TABLE vi_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vi_shares TO anon;
-GRANT ALL ON TABLE public.vi_shares TO authenticated;
-GRANT ALL ON TABLE public.vi_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vi_shares TO service_role;
 
 
 --
 -- Name: TABLE vn_notes; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vn_notes TO anon;
-GRANT ALL ON TABLE public.vn_notes TO authenticated;
-GRANT ALL ON TABLE public.vn_notes TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_notes TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_notes TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_notes TO service_role;
 
 
 --
@@ -12039,36 +12227,36 @@ GRANT UPDATE("position") ON TABLE public.vn_notes TO authenticated;
 -- Name: TABLE vn_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vn_shares TO anon;
-GRANT ALL ON TABLE public.vn_shares TO authenticated;
-GRANT ALL ON TABLE public.vn_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vn_shares TO service_role;
 
 
 --
 -- Name: TABLE vp_charges; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vp_charges TO anon;
-GRANT ALL ON TABLE public.vp_charges TO authenticated;
-GRANT ALL ON TABLE public.vp_charges TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_charges TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_charges TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_charges TO service_role;
 
 
 --
 -- Name: TABLE vp_codes; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vp_codes TO anon;
-GRANT ALL ON TABLE public.vp_codes TO authenticated;
-GRANT ALL ON TABLE public.vp_codes TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_codes TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_codes TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_codes TO service_role;
 
 
 --
 -- Name: TABLE vp_keys; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vp_keys TO anon;
-GRANT ALL ON TABLE public.vp_keys TO authenticated;
-GRANT ALL ON TABLE public.vp_keys TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_keys TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_keys TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vp_keys TO service_role;
 
 
 --
@@ -12145,27 +12333,45 @@ GRANT SELECT(last_used_at) ON TABLE public.vp_keys TO authenticated;
 -- Name: TABLE vpl_ai; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vpl_ai TO anon;
-GRANT ALL ON TABLE public.vpl_ai TO authenticated;
-GRANT ALL ON TABLE public.vpl_ai TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_ai TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_ai TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_ai TO service_role;
 
 
 --
 -- Name: TABLE vpl_context; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vpl_context TO anon;
-GRANT ALL ON TABLE public.vpl_context TO authenticated;
-GRANT ALL ON TABLE public.vpl_context TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_context TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_context TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_context TO service_role;
+
+
+--
+-- Name: TABLE vpl_notices; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_notices TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_notices TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_notices TO service_role;
+
+
+--
+-- Name: TABLE vpl_templates; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_templates TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_templates TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vpl_templates TO service_role;
 
 
 --
 -- Name: TABLE vr_log; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_log TO anon;
-GRANT ALL ON TABLE public.vr_log TO authenticated;
-GRANT ALL ON TABLE public.vr_log TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_log TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_log TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_log TO service_role;
 
 
 --
@@ -12181,117 +12387,117 @@ GRANT ALL ON SEQUENCE public.vr_log_id_seq TO service_role;
 -- Name: TABLE vr_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_projects TO anon;
-GRANT ALL ON TABLE public.vr_projects TO authenticated;
-GRANT ALL ON TABLE public.vr_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_projects TO service_role;
 
 
 --
 -- Name: TABLE vr_reqs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_reqs TO anon;
-GRANT ALL ON TABLE public.vr_reqs TO authenticated;
-GRANT ALL ON TABLE public.vr_reqs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_reqs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_reqs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_reqs TO service_role;
 
 
 --
 -- Name: TABLE vr_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_shares TO anon;
-GRANT ALL ON TABLE public.vr_shares TO authenticated;
-GRANT ALL ON TABLE public.vr_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_shares TO service_role;
 
 
 --
 -- Name: TABLE vr_terms; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_terms TO anon;
-GRANT ALL ON TABLE public.vr_terms TO authenticated;
-GRANT ALL ON TABLE public.vr_terms TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_terms TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_terms TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_terms TO service_role;
 
 
 --
 -- Name: TABLE vr_themes; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_themes TO anon;
-GRANT ALL ON TABLE public.vr_themes TO authenticated;
-GRANT ALL ON TABLE public.vr_themes TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_themes TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_themes TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_themes TO service_role;
 
 
 --
 -- Name: TABLE vr_vocab; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vr_vocab TO anon;
-GRANT ALL ON TABLE public.vr_vocab TO authenticated;
-GRANT ALL ON TABLE public.vr_vocab TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_vocab TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_vocab TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vr_vocab TO service_role;
 
 
 --
 -- Name: TABLE vrouter_budgets; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vrouter_budgets TO anon;
-GRANT ALL ON TABLE public.vrouter_budgets TO authenticated;
-GRANT ALL ON TABLE public.vrouter_budgets TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_budgets TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_budgets TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_budgets TO service_role;
 
 
 --
 -- Name: TABLE vrouter_calls; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vrouter_calls TO anon;
-GRANT ALL ON TABLE public.vrouter_calls TO authenticated;
-GRANT ALL ON TABLE public.vrouter_calls TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_calls TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_calls TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_calls TO service_role;
 
 
 --
 -- Name: TABLE vrouter_client_members; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vrouter_client_members TO anon;
-GRANT ALL ON TABLE public.vrouter_client_members TO authenticated;
-GRANT ALL ON TABLE public.vrouter_client_members TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_client_members TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_client_members TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_client_members TO service_role;
 
 
 --
 -- Name: TABLE vrouter_clients; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vrouter_clients TO anon;
-GRANT ALL ON TABLE public.vrouter_clients TO authenticated;
-GRANT ALL ON TABLE public.vrouter_clients TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_clients TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_clients TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vrouter_clients TO service_role;
 
 
 --
 -- Name: TABLE vz_pairs; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vz_pairs TO anon;
-GRANT ALL ON TABLE public.vz_pairs TO authenticated;
-GRANT ALL ON TABLE public.vz_pairs TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_pairs TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_pairs TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_pairs TO service_role;
 
 
 --
 -- Name: TABLE vz_projects; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vz_projects TO anon;
-GRANT ALL ON TABLE public.vz_projects TO authenticated;
-GRANT ALL ON TABLE public.vz_projects TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_projects TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_projects TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_projects TO service_role;
 
 
 --
 -- Name: TABLE vz_shares; Type: ACL; Schema: public; Owner: postgres
 --
 
-GRANT ALL ON TABLE public.vz_shares TO anon;
-GRANT ALL ON TABLE public.vz_shares TO authenticated;
-GRANT ALL ON TABLE public.vz_shares TO service_role;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_shares TO anon;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_shares TO authenticated;
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.vz_shares TO service_role;
 
 
 --
@@ -12318,10 +12524,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIO
 -- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: public; Owner: postgres
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO postgres;
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon;
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO postgres;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO service_role;
 
 
 --
