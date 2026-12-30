@@ -108,6 +108,7 @@
   <span class="grow"></span>
   <button id="btn-clear" type="button" title="mark every channel read and clear unread badges">clear</button>
   <a href="https://vpl.terg.hr/">start</a>
+  <button id="btn-ai" type="button" title="settings" aria-label="settings">⚙</button>
   <button id="btn-out" type="button" hidden>out</button>
 </div>
 <section id="gate" hidden>
@@ -157,7 +158,9 @@
     </form>
   </main>
 </div>
+<dialog id="ai-dialog" class="dialog"></dialog>
 <script src="./config.local.js"></script>
 <script type="module" src="./app.js"></script>
+<script type="module" src="./vendor/i18n.js"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
-import { client, session, signIn, signInWithGoogle, signOut } from './vendor/db.js';
+import { client, session, signIn, signInWithGoogle, signOut, setAccount, teamList } from './vendor/db.js';
+import { mountSettings } from './vendor/settings.js';
 import { extractFile } from './ingest.js';
 
 const $ = (s) => document.querySelector(s);
@@ -258,6 +259,27 @@ async function load() {
   finally { loading = false; if (again) { again = false; load(); } }
 }
 function sayErr(t) { $('#login-err').textContent = t || ''; }
+let SET = null;
+function wireSettings() {
+  if (SET) return;
+  const dlg = $('#ai-dialog');
+  if (!dlg) return;
+  SET = mountSettings({
+    dialog: dlg,
+    account: {
+      who: async () => {
+        const s = await session();
+        const u = s?.user;
+        if (!u) return null;
+        return { name: u.user_metadata?.full_name || u.user_metadata?.name || '', email: u.email || '' };
+      },
+      rename: (name) => setAccount({ name }),
+      password: (pw) => setAccount({ password: pw }),
+    },
+    team: () => teamList(),
+  });
+  $('#btn-ai').onclick = () => SET.open();
+}
 async function enter() {
   const s = await session();
   if (!s?.user) {
@@ -268,6 +290,7 @@ async function enter() {
   db = await client();
   $('#gate').hidden = true; $('#app').hidden = false; $('#btn-out').hidden = false;
   $('#who').textContent = me.email || me.id;
+  wireSettings();
   applyOrder();
   forceBottom = true;
   await load();
