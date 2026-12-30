@@ -36,7 +36,12 @@
 .start {
   max-width: 980px;
   margin: 0 auto;
-  padding: 10px 16px 64px;
+  padding: 10px 16px 40px;
+  min-height: calc(100dvh - 52px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .start-title {
   font-family: var(--display);
@@ -121,7 +126,9 @@
 }
 .wheel .b .n {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 17px);   /* the solid shadow is 10px and the hover lifts 4px */
+  z-index: 6;
+  pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
