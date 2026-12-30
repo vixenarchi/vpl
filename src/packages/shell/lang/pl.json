@@ -621,5 +621,13 @@
   "write. bold is Ctrl+B.": "pisz. pogrubienie to Ctrl+B.",
   "wrong address or password": "błędny adres lub hasło",
   "you are reading a shared {thing}": "czytasz udostępniony {thing}",
-  "zapisnik: recording state is visible to the whole room": "zapisnik: stan nagrywania jest widoczny dla całego pokoju"
+  "zapisnik: recording state is visible to the whole room": "zapisnik: stan nagrywania jest widoczny dla całego pokoju",
+  "— the same nine published as an open agent network": "— te same dziewięć opublikowanych jako otwarta sieć agentów",
+  "nine small apps, one account": "dziewięć małych aplikacji, jedno konto",
+  "pick a circle — each one is one job, and the account is the same everywhere.": "wybierz okrąg — każdy z nich to jedno zadanie, a konto jest wszędzie takie samo.",
+  "start": "start",
+  "talk to the agent": "porozmawiaj z agentem",
+  "the apps": "aplikacje",
+  "vpl": "vpl",
+  "vpl · start": "vpl · start"
 }

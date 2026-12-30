@@ -621,5 +621,13 @@
   "the line at the top of every app — an announcement, a heads-up, or an offer. everyone reads it; only an owner writes it.": "строка в верхней части каждого приложения — объявление, важное сообщение или предложение. ее читают все, а пишет только владелец.",
   "the sentence everybody sees": "фраза, которую видят все",
   "tone": "тон",
-  "write your own template — a name and a prompt": "создайте свой собственный шаблон — название и промпт"
+  "write your own template — a name and a prompt": "создайте свой собственный шаблон — название и промпт",
+  "— the same nine published as an open agent network": "— те же девять, опубликованные как открытая сеть агентов",
+  "nine small apps, one account": "девять небольших приложений, один аккаунт",
+  "pick a circle — each one is one job, and the account is the same everywhere.": "выберите круг — каждый из них представляет собой одну задачу, а аккаунт везде один и тот же.",
+  "start": "начать",
+  "talk to the agent": "поговорить с агентом",
+  "the apps": "приложения",
+  "vpl": "vpl",
+  "vpl · start": "vpl · начать"
 }

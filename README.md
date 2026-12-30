@@ -28,6 +28,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 | 🔑 | **vp** | a key drawer and credit codes; one credit is one call | **<https://vp.terg.hr>** |
 | 📐 | **va** | architecture: the pile in, a box list out, as text or a drawing | **<https://va.terg.hr>** |
 | 🗂️ | **vf** | files: folders of documents, sketches and zips, shared by link | **<https://vf.terg.hr>** |
+| 🧭 | **vpl** | the start page: the nine in one wheel, one line each | **<https://vpl.terg.hr>** |
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
 

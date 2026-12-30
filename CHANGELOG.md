@@ -13,6 +13,9 @@ fix mean in these numbers is in
 - **Russian and Polish in the language picker** — `lang/ru.json` (623 labels, Cyrillic) and
   `lang/pl.json`, `русский` + `polski` in `LANGUAGES`; the catalogue is 623 labels (20 new from
   the template dialogs) and hr/de/ru/pl are all full.
+- **`vpl` — the start page** (vpl.terg.hr): the nine apps as one wheel, in the look
+  vi gave the funnel (round stops, an ink line, a solid shadow); the hub says what the
+  bubble under the hand is. The list is `apps.json`; a new row is a new app.
 - **The notices are rows now** — `vpl_notices` (`active`, `apps`, `tone`, `text`, `href`,
   `until`), read by the shell on boot with the anon key; select is public, every write is
   `is_team_owner()`. The code list stays as the seed/fallback. Turning an announcement on

@@ -1,0 +1,173 @@
+/* vpl · start — the wheel of the nine, in the look vi gave the funnel:
+ * round stops, a thick ink line, a solid shadow that lifts on hover.
+ *
+ * The list is `apps.json` (the switcher's own manifest) — a tenth app is a row
+ * there. The colours are the five vi already uses, plus four that sit beside
+ * them; the hub in the middle says what the bubble under the hand is.
+ */
+:root {
+  --ink-line: #1b1712;
+  --paper: #faf8f4;
+  --paper-2: #f3eee4;
+  --ink: #1f1d1a;
+  --ink-2: #5d5a53;
+  --display: 'Impact', 'Haettenschweiler', 'Arial Narrow Bold', system-ui, sans-serif;
+  --c-1: #ffd166;
+  --c-2: #93dcc0;
+  --c-3: #ff9f7a;
+  --c-4: #b6a4ef;
+  --c-5: #efdfba;
+  --c-6: #a8d5f2;
+  --c-7: #f2a8c8;
+  --c-8: #c9e26b;
+  --c-9: #e7c3a1;
+  --comic-shadow: 4px 4px 0 var(--ink-line);
+}
+[data-theme='dark'] {
+  --ink-line: #efe3c7;
+  --paper: #1b1a17;
+  --paper-2: #262420;
+  --ink: #efe3c7;
+  --ink-2: #b5ab97;
+  --c-1: #b07f14; --c-2: #2f7a63; --c-3: #a24e33; --c-4: #6a5aa8;
+  --c-5: #6d5a36; --c-6: #3c6f8e; --c-7: #8e4a68; --c-8: #6d7f2a; --c-9: #7a5b3c;
+}
+
+.start {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 10px 16px 64px;
+}
+.start-title {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  font-size: 1.7rem;
+  margin: 12px 0 2px;
+  text-align: center;
+}
+.start-lede {
+  text-align: center;
+  color: var(--ink-2);
+  margin: 0 0 6px;
+}
+
+/* the wheel: a square, the hub in the middle */
+.wheel {
+  position: relative;
+  width: min(640px, 92vw);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+
+.wheel .hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 190px;
+  min-height: 118px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 8px 10px;
+  border: 3px solid var(--ink-line);
+  border-radius: 14px;
+  background: var(--paper-2);
+  box-shadow: var(--comic-shadow);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.wheel .hub b {
+  display: block;
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  font-size: 1.45rem;
+  color: var(--ink);
+  text-transform: lowercase;
+}
+
+/* one bubble, a vi stop: a circle with an ink line and a solid shadow */
+.wheel .b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 5.6rem;
+  height: 5.6rem;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ink-line);
+  border-radius: 999px;
+  background: var(--c, var(--c-1));
+  box-shadow: 0 6px 0 var(--ink-line);
+  color: var(--ink-line);
+  text-decoration: none;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  letter-spacing: 0.05em;
+  text-transform: lowercase;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.wheel .b:hover, .wheel .b:focus-visible {
+  transform: translate(-50%, -50%) translateY(-4px);
+  box-shadow: 0 10px 0 var(--ink-line);
+  z-index: 3;
+}
+.wheel .b:active {
+  transform: translate(-50%, -50%) translateY(2px);
+  box-shadow: 0 3px 0 var(--ink-line);
+}
+.wheel .b .n {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+.start-foot {
+  text-align: center;
+  margin-top: 26px;
+  font-size: 13px;
+}
+.start-foot a { color: inherit; font-weight: 600; }
+
+/* a phone has no room for a circle: the same stops become a list */
+@media (max-width: 52rem) {
+  .wheel {
+    position: static;
+    width: auto;
+    aspect-ratio: auto;
+    display: grid;
+    gap: 14px;
+    margin-top: 10px;
+  }
+  .wheel .hub { display: none; }
+  .wheel .b {
+    position: static;
+    transform: none;
+    width: auto;
+    height: auto;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    font-size: 1.1rem;
+  }
+  .wheel .b:hover, .wheel .b:focus-visible { transform: none; box-shadow: 0 6px 0 var(--ink-line); }
+  .wheel .b .n {
+    position: static;
+    transform: none;
+    white-space: normal;
+    font-size: 13px;
+    color: var(--ink-line);
+  }
+  .wheel .b .n::before { content: ' — '; }
+}

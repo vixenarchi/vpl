@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SRC="$ROOT/src/packages/shell"
-APPS=(vn vi vr vz vd vc vp va vf)
+APPS=(vn vi vr vz vd vc vp va vf vpl)
 
 check_one() {                 # check_one <app>; prints nothing, exits non-zero
   # one name per `local`: bash expands every word of a `local` line before it

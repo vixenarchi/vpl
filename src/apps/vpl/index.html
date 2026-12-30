@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vpl · start</title>
+<link rel="icon" href="icons/vpl.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="vendor/find.css">
+<link rel="stylesheet" href="vendor/agentic.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="vendor/mobile.css">
+<script src="vendor/theme.js"></script>
+<link rel="alternate" type="application/json" href="apps.json" title="vpl app switcher manifest">
+</head>
+<body>
+
+<!-- ── the gate ───────────────────────────────────────────────────── -->
+<section id="gate" class="gate" hidden></section>
+
+<!-- ── the start page ─────────────────────────────────────────────── -->
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <a class="brand" href="#/" title="vpl · start">
+      <span class="brand-mark" aria-hidden="true">vpl</span>
+      <span class="brand-word">start</span>
+    </a>
+    <span class="grow"></span>
+    <span id="who" class="who"></span>
+    <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
+    <button id="btn-out" class="ghost" type="button" title="sign out">out</button>
+  </header>
+
+  <main class="start">
+    <h1 class="start-title">nine small apps, one account</h1>
+    <p class="start-lede">pick a circle — each one is one job, and the account is the same everywhere.</p>
+
+    <div id="wheel" class="wheel" aria-label="the apps"></div>
+
+    <p class="start-foot">
+      <a id="agent-link" href="https://vn.terg.hr/agent-manifest.json" target="_blank" rel="noopener">talk to the agent</a>
+      <span class="muted"> — the same nine published as an open agent network</span>
+    </p>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="vendor/forward.js"></script>
+<script src="config.local.js"></script>
+<script type="module" src="vendor/gate.js"></script>
+<script type="module" src="vendor/find.js"></script>
+<script type="module" src="vendor/agentic.js"></script>
+<script type="module" src="app.js"></script>
+<!-- the app switcher: one click from here to any of the nine (vendor/switcher.js) -->
+<script type="module" src="vendor/switcher.js"></script>
+<!-- the chosen language applies before the app paints -->
+<script type="module" src="vendor/i18n.js"></script>
+<dialog id="ai-dialog" class="dialog"></dialog>
+</body>
+</html>

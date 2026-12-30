@@ -1,47 +1,62 @@
 [
   {
+    "id": "vpl",
+    "name": "start",
+    "url": "https://vpl.terg.hr/",
+    "about": "this page: what each app is"
+  },
+  {
     "id": "vn",
     "name": "notes",
-    "url": "https://vn.terg.hr/"
+    "url": "https://vn.terg.hr/",
+    "about": "a tree of notes with a reader"
   },
   {
     "id": "vi",
     "name": "ideas",
-    "url": "https://vi.terg.hr/"
+    "url": "https://vi.terg.hr/",
+    "about": "an idea funnel: context, ideas, one choice"
   },
   {
     "id": "vr",
     "name": "requirements",
-    "url": "https://vr.terg.hr/"
+    "url": "https://vr.terg.hr/",
+    "about": "a sheet of testable sentences"
   },
   {
     "id": "vz",
     "name": "dictionary",
-    "url": "https://vz.terg.hr/"
+    "url": "https://vz.terg.hr/",
+    "about": "a dictionary of keys and values, publishable by link"
   },
   {
     "id": "vd",
     "name": "documents",
-    "url": "https://vd.terg.hr/"
+    "url": "https://vd.terg.hr/",
+    "about": "papers in, the document you have to write out"
   },
   {
     "id": "vc",
     "name": "compliance",
-    "url": "https://vc.terg.hr/"
+    "url": "https://vc.terg.hr/",
+    "about": "rules and proof in, a verdict per control"
   },
   {
     "id": "vp",
     "name": "keys & codes",
-    "url": "https://vp.terg.hr/"
+    "url": "https://vp.terg.hr/",
+    "about": "a key drawer and credit codes"
   },
   {
     "id": "va",
     "name": "architecture",
-    "url": "https://va.terg.hr/"
+    "url": "https://va.terg.hr/",
+    "about": "boxes and arrows, a job out of a canvas"
   },
   {
     "id": "vf",
     "name": "files",
-    "url": "https://vf.terg.hr/"
+    "url": "https://vf.terg.hr/",
+    "about": "folders of documents, sketches and zips"
   }
 ]
