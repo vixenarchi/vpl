@@ -20,6 +20,7 @@ export const LANGUAGES = [
   { id: 'en', label: 'English' },
   { id: 'hr', label: 'hrvatski' },
   { id: 'de', label: 'Deutsch' },
+  { id: 'ru', label: 'русский' },
 ];
 
 export const LANG_KEY = 'vpl.lang';

@@ -10,6 +10,8 @@ fix mean in these numbers is in
 
 ### Added
 
+- **Russian in the language picker** — `lang/ru.json` (623 labels, Cyrillic) and a `русский` entry
+  in `LANGUAGES`; the catalogue is now 623 labels (20 new from the template dialogs), hr/de/ru all full.
 - **The notices are rows now** — `vpl_notices` (`active`, `apps`, `tone`, `text`, `href`,
   `until`), read by the shell on boot with the anon key; select is public, every write is
   `is_team_owner()`. The code list stays as the seed/fallback. Turning an announcement on
