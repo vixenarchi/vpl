@@ -29,4 +29,7 @@ regexes = [
   # allowlisted by its literal value, like the other one.
   '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9[.]eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDk0OTgzLCJleHAiOjE5NTU3NzQ5ODN9[.]BLJCQ2r0OoAoL5hZLh5b5gFZiY4UIx5ShP9mqmSCuA0''',
   '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImViaHJqc3RsbHNhenl3YnhuYnF0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1NTA0MDIsImV4cCI6MjExMDEyNjQwMn0.AskLuLd0E6bTWibu3VW_Jz04thLSjyWnj9DlCz-BSdY''',
+  # the hosted project xwfeuygejwtciffywnvh (terg-tester) — the same public anon key the
+  # apps ship in config.local.js; the api door (chat.js) carries it as a fallback.
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9[.]eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3ZmV1eWdland0Y2lmZnl3bnZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMzI3NjUsImV4cCI6MjExMzYwODc2NX0[.]N270SgNDeWdIpRfGZdtiR6FCgAzlEUCaM5NO-5n5E1o''',
 ]
