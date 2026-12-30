@@ -380,7 +380,14 @@ if (notices) {
   await pg.setViewportSize({ width: 1280, height: 800 });
   await pg.waitForTimeout(600);
 
-  await pg.click('.notice:visible .notice-x');
+  /* there can be more than one: an announcement and the chat line — close
+   * every one of them */
+  for (let i = 0; i < 5; i++) {
+    const x = pg.locator('.notice:visible .notice-x').first();
+    if (!(await pg.locator('.notice:visible .notice-x').count())) break;
+    await x.click();
+    await pg.waitForTimeout(200);
+  }
   await pg.waitForTimeout(300);
   ok((await pg.locator('.notice').count()) === 0, 'pressing ✕ puts it away');
   await pg.reload({ waitUntil: 'networkidle' });
