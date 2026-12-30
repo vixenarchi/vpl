@@ -14,6 +14,9 @@ fix mean in these numbers is in
   `until`), read by the shell on boot with the anon key; select is public, every write is
   `is_team_owner()`. The code list stays as the seed/fallback. Turning an announcement on
   or off is no longer an edit and a deploy.
+- **vc library: a standard can be shared with the team** — `vc_standards.visibility`
+  (`private`|`team`), a `team_members` read policy, a tick in the library editor.
+  The template picker marks a shared template with `· team`.
 - **What to make is rows now (vd, vc)** — `vpl_templates` (app, label, about, needs, out,
   kind, system, task, shape, extra, visibility), the ＋ dialog in both apps, the ✕ for a
   template of your own, and a “share with the team” tick (the same `team_members` read
