@@ -8,6 +8,16 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+### Added
+
+- **The agent panel runs a network** — "ask this network" fetches the definition the manifest
+  names (`agents/vpl-network.json`), takes the front agent's instructions and asks it on the
+  caller's own model key (through the suite door). `./src/deploy` now carries `agents/`, and
+  `vn` and `vpl` publish `agent-manifest.json`.
+- **the api door speaks the hosted Supabase again** — `api.terg.hr` constants and its
+  `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` secrets pointed at the parked mini; with them the
+  door answered 401 to a valid hosted session.
+
 ## [0.24.0] - 2026-12-30
 
 ### Added
