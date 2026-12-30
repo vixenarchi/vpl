@@ -26,6 +26,7 @@
  * first paint, with no request and no flash of the wrong name; apps.json is
  * then read to pick up a name or url this file does not know about yet. */
 const SUITE = [
+  { id: 'vpl', name: 'start', url: 'https://vpl.terg.hr/' },
   { id: 'vn', name: 'notes', url: 'https://vn.terg.hr/' },
   { id: 'vi', name: 'ideas', url: 'https://vi.terg.hr/' },
   { id: 'vr', name: 'requirements', url: 'https://vr.terg.hr/' },
@@ -35,6 +36,7 @@ const SUITE = [
   { id: 'vp', name: 'keys & codes', url: 'https://vp.terg.hr/' },
   { id: 'va', name: 'architecture', url: 'https://va.terg.hr/' },
   { id: 'vf', name: 'files', url: 'https://vf.terg.hr/' },
+  { id: 'vm', name: 'chat & team', url: 'https://vm.terg.hr/' },
 ];
 
 /* The dev servers from test-chrome.sh, so the switcher does not send you to

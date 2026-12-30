@@ -37,7 +37,7 @@ function paintWheel() {
   const n = list.length || 1;
   const R = 36.5;                      /* % of the box from the centre */
   const first = -90;
-  const hub = `<div class="hub" id="wheel-hub"><span><b>vpl</b>nine small apps<br>one account</span></div>`;
+  const hub = `<div class="hub" id="wheel-hub"><span><b>vpl</b>ten small apps<br>one account</span></div>`;
   wheel.innerHTML = hub + list.map((a, i) => {
     const ang = ((first + (i * 360) / n) * Math.PI) / 180;
     const x = 50 + R * Math.cos(ang);

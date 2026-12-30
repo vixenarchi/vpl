@@ -186,6 +186,13 @@ export async function saveThemeToProfile(id) {
   } catch { return false; }
 }
 
+function applyProfileTheme(t) {
+  if (!t) return;
+  try { localStorage.setItem('vpl.theme', t); } catch {}
+  if (t === 'light') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+}
+
 /** At boot: load the remembered language, repaint, then let the account's own
  *  row win when there is a session. */
 export async function initI18n() {
@@ -196,12 +203,21 @@ export async function initI18n() {
   }).catch(() => {});
   /* the theme travels with the account too: the next app (its own origin) has
    * to open in the same paper/ink/comic */
-  themeFromProfile().then((t) => {
-    if (!t) return;
-    try { localStorage.setItem('vpl.theme', t); } catch {}
-    if (t === 'light') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
-  }).catch(() => {});
+  themeFromProfile().then(applyProfileTheme).catch(() => {});
+  /* …and this runs before the person has signed in, so there is no token yet.
+   * Wait for the session to appear and ask again, or the account's theme never
+   * reaches the screen in the app that was just opened. */
+  if (typeof document !== 'undefined' && !_token()) {
+    let tries = 0;
+    const wait = setInterval(() => {
+      tries += 1;
+      if (tries > 40) { clearInterval(wait); return; }
+      if (!_token()) return;
+      clearInterval(wait);
+      langFromProfile().then((l) => { if (l && l !== cur) setLang(l); }).catch(() => {});
+      themeFromProfile().then(applyProfileTheme).catch(() => {});
+    }, 800);
+  }
   return n;
 }
 

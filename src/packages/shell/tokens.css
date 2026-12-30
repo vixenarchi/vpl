@@ -233,7 +233,10 @@ dialog.settings .set-tabs [role='tab'][aria-selected='true'] {
 }
 /* one cell, four panels: the tallest decides the dialog's height and it stays
  * that height whichever tab is showing */
-dialog.settings .set-panels { display: grid; }
+/* the dialog keeps one height: a tab with ten team members must not stretch
+ * the box and shift every other tab's buttons under the hand */
+dialog.settings .set-panels { display: grid; max-height: min(56vh, 24rem); overflow-y: auto; overscroll-behavior: contain; }
+dialog.settings .set-panels > * { min-height: 0; }
 dialog.settings .set-panel { grid-area: 1 / 1; display: grid; gap: 0.15rem; padding: 0.15rem 0; }
 dialog.settings .set-panel.off { visibility: hidden; }
 dialog.settings .set-row {

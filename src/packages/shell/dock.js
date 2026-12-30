@@ -34,6 +34,7 @@ const KEEP = 4;              // two exchanges of history, so "shorter still" wor
  * this list. Local ports are the dev servers from test-chrome.sh; everywhere
  * else the public names answer. */
 const SUITE_APPS = [
+  { id: 'vpl', name: 'start', url: 'https://vpl.terg.hr/' },
   { id: 'vn', name: 'notes', url: 'https://vn.terg.hr/' },
   { id: 'vi', name: 'ideas', url: 'https://vi.terg.hr/' },
   { id: 'vr', name: 'requirements', url: 'https://vr.terg.hr/' },
@@ -43,6 +44,7 @@ const SUITE_APPS = [
   { id: 'vp', name: 'keys & codes', url: 'https://vp.terg.hr/' },
   { id: 'va', name: 'architecture', url: 'https://va.terg.hr/' },
   { id: 'vf', name: 'files', url: 'https://vf.terg.hr/' },
+  { id: 'vm', name: 'chat & team', url: 'https://vm.terg.hr/' },
 ];
 const LOCAL_PORTS = { vn: 8102, vi: 8100, vr: 8101, vz: 8103, vd: 8104, vc: 8105, vp: 8106, va: 8107, vf: 8109 };
 function appUrl(id) {
