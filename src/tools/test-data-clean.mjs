@@ -106,6 +106,21 @@ for (const t of TARGETS) {
  * account's own, oldest first. */
 {
   const keep = 60;
+  /* the account's live list is what the walks read: a note that sat in the bin
+   * was kept by the trim and still counted as "no notes" by listNotes (CI:
+   * churn-check read 1, click-check and payload-check skipped with no notes).
+   * The newest rows are put back on the list before the run starts. */
+  {
+    const r = await retry(() => fetch(`${URL_}/rest/v1/vn_notes?select=id&${MINE}&order=created_at.desc&limit=${keep}`, { headers: A }));
+    const rows = await r.json().catch(() => []);
+    const ids = (rows || []).map((x) => x.id).filter(Boolean);
+    if (ids.length) {
+      const back = await retry(() => fetch(`${URL_}/rest/v1/vn_notes?${MINE}&id=in.(${ids.join(',')})`, {
+        method: 'PATCH', headers: { ...A, 'Content-Type': 'application/json' }, body: JSON.stringify({ deleted_at: null }),
+      }));
+      console.log(`vn_notes restored to the list → ${ids.length} ${back.ok ? 'ok' : 'FAILED ' + back.status}`);
+    }
+  }
   const r = await retry(() => fetch(`${URL_}/rest/v1/vn_notes?select=created_at&${MINE}&order=created_at.desc&offset=${keep}&limit=1`, { headers: A }));
   const rows = await r.json().catch(() => []);
   const cutoff = rows && rows[0] && rows[0].created_at;

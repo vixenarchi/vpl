@@ -310,7 +310,11 @@ if (NAME === 'vn' || NAME === 'vi') {
 /* ── the notice ───────────────────────────────────────────────────── */
 /* It belongs to the chrome, not to the work: a line in the middle of the bar,
  * between ＋ and the person's name. The sheet keeps every row it had. */
-const notices = await pg.locator('.notice:visible').count();
+/* the notice is a row in vpl_notices now: mountNotice waits for the answer
+ * before it draws, so the line arrives a few ms after the rest of the chrome */
+const notices = await until(async () => (await pg.locator('.notice:visible').count()) || 0, 15000)
+  .then((n) => (typeof n === 'number' && n > 0 ? n : 0))
+  .catch(() => 0);
 ok(notices >= 1, 'a notice is in the bar');
 if (notices) {
   const tone = (await pg.textContent('.notice .notice-tone').catch(() => '') || '').trim();
