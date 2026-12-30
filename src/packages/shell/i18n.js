@@ -55,30 +55,48 @@ export function t(text) {
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA']);
 
+/* The English key of a text node, remembered the first time it is translated:
+ * once the node says “postavke” the dict can no longer tell that it was
+ * “settings” — and a second language (de after hr) then found nothing to
+ * translate, which is the mixture the settings dialog showed. */
+const ORIG_KEY = new WeakMap();
+const ORIG_ATTR = new WeakMap();
+
 /** Swap the labels already on the page; returns how many changed. */
 export function applyI18n(root = document.body) {
-  if (!root || cur === 'en' || !Object.keys(dict).length) return 0;
+  if (!root) return 0;
+  const has = Object.keys(dict).length > 0;
   let n = 0;
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const hits = [];
   for (let node = walk.nextNode(); node; node = walk.nextNode()) {
     const el = node.parentElement;
     if (!el || SKIP.has(el.tagName)) continue;
     const raw = node.nodeValue || '';
-    const key = raw.replace(/\s+/g, ' ').trim();
-    if (!key || dict[key] === undefined) continue;
-    hits.push([node, raw, key]);
-  }
-  for (const [node, raw, key] of hits) {
+    let key = ORIG_KEY.get(node);
+    if (!key) {
+      const k = raw.replace(/\s+/g, ' ').trim();
+      if (!k || !has || dict[k] === undefined) continue;
+      ORIG_KEY.set(node, k);
+      key = k;
+    }
     const lead = (raw.match(/^\s*/) || [''])[0];
     const tail = (raw.match(/\s*$/) || [''])[0];
-    node.nodeValue = lead + dict[key] + tail;
-    n++;
+    const want = cur === 'en' ? key : (dict[key] ?? key);
+    const next = lead + want + tail;
+    if (node.nodeValue !== next) { node.nodeValue = next; n++; }
   }
   for (const el of root.querySelectorAll('[placeholder],[title],[aria-label]')) {
+    let seen = ORIG_ATTR.get(el);
+    if (!seen) { seen = {}; ORIG_ATTR.set(el, seen); }
     for (const at of ['placeholder', 'title', 'aria-label']) {
       const v = el.getAttribute(at);
-      if (v && dict[v] !== undefined) { el.setAttribute(at, dict[v]); n++; }
+      if (!v) continue;
+      if (seen[at] === undefined) {
+        if (!has || dict[v] === undefined) continue;
+        seen[at] = v;
+      }
+      const want = cur === 'en' ? seen[at] : (dict[seen[at]] ?? seen[at]);
+      if (v !== want) { el.setAttribute(at, want); n++; }
     }
   }
   document.documentElement.lang = cur;

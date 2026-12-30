@@ -74,7 +74,11 @@ function walk(dir, ext) {
 const files = walk(APPS, '.html');
 // gate.js draws the sign-in form from a template literal, not from an app's
 // HTML — the gate is the same thirty lines in every app, so its labels live here
-const shellHtml = [path.join(ROOT, 'src/packages/shell/gate.js')];
+const shellHtml = [
+  path.join(ROOT, 'src/packages/shell/gate.js'),
+  // the settings dialog is built in a template literal too — same labels
+  path.join(ROOT, 'src/packages/shell/settings.js'),
+];
 const set = new Set();
 for (const f of [...files, ...shellHtml]) for (const t of labelsFromHtml(f)) set.add(t);
 for (const f of [...files, ...shellHtml]) for (const t of labelsFromAttrs(f)) set.add(t);
@@ -86,6 +90,11 @@ if (fs.existsSync(codeFile)) {
   for (const k of Object.keys(JSON.parse(fs.readFileSync(codeFile, 'utf8')))) set.add(k);
 }
 
+// a label added by hand (a theme name, a phrase) stays: the catalogue is a
+// union, never silently smaller than yesterday
+if (fs.existsSync(OUT)) {
+  for (const k of Object.keys(JSON.parse(fs.readFileSync(OUT, 'utf8')))) set.add(k);
+}
 const labels = [...set].sort((a, b) => a.localeCompare(b, 'en'));
 const doc = {};
 for (const l of labels) doc[l] = l;
