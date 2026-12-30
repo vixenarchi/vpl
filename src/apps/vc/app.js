@@ -79,6 +79,13 @@ const S = {
 const H = {
   loadJob,
   aiHooks: { onSaved: () => paintSpec() },
+  /* the person's own templates are rows (vpl_templates, app 'vc'); the
+   * built-ins in templates.js stay, and a row borrows the default nouns */
+  beforeProjects: async () => {
+    const rows = await db.listTemplates().catch(() => []);
+    const nouns = TEMPLATES[0]?.nouns;
+    for (const r of rows) if (!TEMPLATES.some((x) => x.id === r.id)) TEMPLATES.push({ ...r, nouns });
+  },
   /* the library drawer is small and private: it comes with the account, so an
    * input can always say which standard it was copied from */
   afterWireAi: () => { loadLibrary().catch(() => {}); },
@@ -185,6 +192,77 @@ async function loadJob(id, p) {
       selT: new Set(), selStd: new Set(), selEv: new Set(),
       tArtifacts, bin, outputs,
     },
+  };
+}
+
+/* ── what to make: your own templates ─────────────────────────────── */
+let tplOwn = [];
+
+function tplOwners() { return new Set(tplOwn.map((t) => t.id)); }
+
+function paintTplDel() {
+  const el = $('#tpl-del');
+  if (!el) return;
+  const id = S.project?.template || $('#template')?.value || '';
+  el.hidden = !(S.role === 'owner' && tplOwners().has(id));
+}
+
+async function refreshTemplates() {
+  const rows = await db.listTemplates().catch(() => []);
+  const nouns = TEMPLATES[0]?.nouns;
+  tplOwn = rows;
+  for (const r of rows) if (!TEMPLATES.some((x) => x.id === r.id)) TEMPLATES.push({ ...r, nouns });
+  const sel = $('#template');
+  if (sel) sel.dataset.for = '';
+  paintSpec();
+  paintTplDel();
+}
+
+if ($('#tpl-add')) {
+  $('#tpl-add').onclick = () => {
+    if (S.role !== 'owner') return;
+    for (const id of ['#tpl-name', '#tpl-about', '#tpl-task', '#tpl-shape', '#tpl-system']) $(id).value = '';
+    if ($('#tpl-team')) $('#tpl-team').checked = false;
+    msg('#tpl-msg', '', '');
+    $('#tpl-dialog').showModal();
+    $('#tpl-name').focus();
+  };
+  $('#tpl-x').onclick = () => $('#tpl-dialog').close();
+  $('#tpl-cancel').onclick = () => $('#tpl-dialog').close();
+  $('#tpl-save').onclick = async () => {
+    const label = $('#tpl-name').value.trim();
+    const task = $('#tpl-task').value.trim();
+    if (!label) return msg('#tpl-msg', 'give it a name — the picker has to say something', 'bad');
+    if (task.length < 8) return msg('#tpl-msg', 'the task is the prompt: say what the model should do with the pile', 'bad');
+    try {
+      const row = await db.addTemplate({
+        label, about: $('#tpl-about').value, task,
+        shape: $('#tpl-shape').value, system: $('#tpl-system').value,
+        visibility: $('#tpl-team')?.checked ? 'team' : 'private',
+      });
+      await refreshTemplates();
+      $('#tpl-dialog').close();
+      if (S.project) {
+        S.project = await db.updateProject(S.project.id, { template: row.id });
+        const r = S.projects.find((p) => p.id === S.project.id);
+        if (r) Object.assign(r, { template: row.id });
+      }
+      paintSpec(); renderRail();
+      toast('“' + label + '” is in the list, and this job uses it');
+    } catch (err) { msg('#tpl-msg', err.message, 'bad'); }
+  };
+  $('#tpl-del').onclick = async () => {
+    const id = S.project?.template;
+    if (!id || !tplOwners().has(id) || S.role !== 'owner') return;
+    try {
+      await db.removeTemplate(id);
+      await refreshTemplates();
+      S.project = await db.updateProject(S.project.id, { template: DEFAULT_TEMPLATE });
+      const r = S.projects.find((p) => p.id === S.project.id);
+      if (r) Object.assign(r, { template: DEFAULT_TEMPLATE });
+      paintSpec(); renderRail();
+      toast('template removed; this job is back to ' + DEFAULT_TEMPLATE);
+    } catch (err) { msg('#gen-msg', err.message, 'bad'); }
   };
 }
 

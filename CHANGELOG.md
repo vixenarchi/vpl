@@ -14,6 +14,10 @@ fix mean in these numbers is in
   `until`), read by the shell on boot with the anon key; select is public, every write is
   `is_team_owner()`. The code list stays as the seed/fallback. Turning an announcement on
   or off is no longer an edit and a deploy.
+- **What to make is rows now (vd, vc)** — `vpl_templates` (app, label, about, needs, out,
+  kind, system, task, shape, extra, visibility), the ＋ dialog in both apps, the ✕ for a
+  template of your own, and a “share with the team” tick (the same `team_members` read
+  policy as va). The built-ins stay in `templates.js`.
 - **va: a template can be shared with the team** — `va_templates.visibility`
   (`private` | `team`), a `team_members`-scoped read policy, a “share with the team”
   checkbox in *what to make*, and a `· team` mark on templates somebody else shared.
