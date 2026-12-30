@@ -31,7 +31,7 @@ RUN rm -rf /srv/vpl/apps/*/test /srv/vpl/apps/*/config.local.js
 # vendor/ is git-ignored, so an image built from the repository has none of it
 # unless we copy it here. Without this every app is HTML with no CSS and no JS.
 COPY src/packages/shell/ /tmp/shell/
-RUN for a in vn vi vr vz vd vc vp va vf; do \
+RUN for a in vn vi vr vz vd vc vp va vf vpl; do \
       mkdir -p /srv/vpl/apps/$a/vendor/lang; \
       cp /tmp/shell/*.css /tmp/shell/*.js /srv/vpl/apps/$a/vendor/ 2>/dev/null || true; \
       cp /tmp/shell/lang/*.json /srv/vpl/apps/$a/vendor/lang/ 2>/dev/null || true; \
