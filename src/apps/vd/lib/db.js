@@ -17,6 +17,47 @@ const A = 'id,project_id,user_id,kind,title,text,file_path,file_name,file_size,f
 const R = 'id,project_id,user_id,template,model,notes,prompt,status,error,took_ms,created_at';
 const O = 'id,project_id,run_id,user_id,kind,title,body,pos,created_at,updated_at';
 
+
+/* ── what to make: the person's own templates (vpl_templates, app 'vd') ──
+ * The three built-ins stay in templates.js; these are rows, so a person can
+ * write one and share it with the team (the policy reads team_members). */
+const TPL = 'id,label,about,needs,out,kind,system,task,shape,visibility,owner_id,deleted_at,created_at';
+
+export async function listTemplates() {
+  const db = await client();
+  const s = await session();
+  if (!s) return [];
+  const { data, error } = await db.from('vpl_templates')
+    .select(TPL).eq('app', 'vd').is('deleted_at', null)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function addTemplate({ label, about, needs, task, shape, system, visibility }) {
+  const db = await client();
+  const s = await session();
+  const { data, error } = await db.from('vpl_templates').insert({
+    app: 'vd', owner_id: s.user.id,
+    label: String(label || '').trim().slice(0, 80),
+    about: String(about || '').trim().slice(0, 200),
+    needs: String(needs || '').trim().slice(0, 200),
+    task: String(task || '').trim().slice(0, 20000),
+    shape: String(shape || '').trim().slice(0, 20000),
+    system: String(system || '').trim().slice(0, 4000),
+    visibility: visibility === 'team' ? 'team' : 'private',
+  }).select(TPL).single();
+  if (error) throw error;
+  return data;
+}
+
+export async function removeTemplate(id) {
+  const db = await client();
+  const { error } = await db.from('vpl_templates')
+    .update({ deleted_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
+}
+
 /* ── the desk ─────────────────────────────────────────────────────── */
 const desk = deskKit({
   prefix: 'vd',

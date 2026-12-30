@@ -60,6 +60,12 @@ const S = {
 const H = {
   loadJob,
   aiHooks: { onSaved: () => paintSpec() },
+  /* the person's own templates arrive as rows (vpl_templates, app 'vd'); the
+   * three built-ins in templates.js stay where they are */
+  beforeProjects: async () => {
+    const rows = await db.listTemplates().catch(() => []);
+    for (const r of rows) if (!TEMPLATES.some((x) => x.id === r.id)) TEMPLATES.push({ ...r });
+  },
 };
 const D = deskScreen({
   S, db,
@@ -69,6 +75,10 @@ const D = deskScreen({
   TEMPLATES, DEFAULT_TEMPLATE, templateById,
   tplLabel: (t) => t.label,
   screen: {
+    pickExtra: `<button id="tpl-add" class="ghost tpl-btn" type="button"
+                title="write your own template — a name and a prompt" aria-label="new template">＋</button>
+        <button id="tpl-del" class="ghost tpl-btn" type="button" hidden
+                title="remove this template from the list" aria-label="delete this template">✕</button>`,
     word: 'documents',
     railLabel: 'jobs',
     briefPlaceholder: 'what is asked of this job — a sentence is enough',
@@ -171,9 +181,85 @@ $('#template').addEventListener('change', async () => {
     if (row) Object.assign(row, S.project);
     renderRail();
     paintSpec();
+    paintTplDel();
     toast('the next document follows the new template');
   } catch (err) { msg('#gen-msg', err.message, 'bad'); }
 });
+
+/* ── what to make: your own templates ───────────────────────────────
+ * A template is a name and a prompt (plus an optional shape and voice), so it
+ * is the person's to write and to share. The built-ins stay in code. */
+let tplOwn = [];   // the rows this screen added to TEMPLATES (to mark + delete)
+
+function tplOwners() {
+  return new Set(tplOwn.map((t) => t.id));
+}
+
+/* the ✕ belongs to a row of your own, never to a built-in */
+function paintTplDel() {
+  const el = $('#tpl-del');
+  if (!el) return;
+  const id = S.project?.template || $('#template')?.value || '';
+  el.hidden = !(S.role === 'owner' && tplOwners().has(id));
+}
+
+async function refreshTemplates() {
+  const rows = await db.listTemplates().catch(() => []);
+  tplOwn = rows;
+  for (const r of rows) if (!TEMPLATES.some((x) => x.id === r.id)) TEMPLATES.push({ ...r });
+  const sel = $('#template');
+  if (sel) sel.dataset.for = '';
+  paintSpec();
+  paintTplDel();
+}
+
+if ($('#tpl-add')) {
+  $('#tpl-add').onclick = () => {
+    if (S.role !== 'owner') return;
+    for (const id of ['#tpl-name', '#tpl-about', '#tpl-task', '#tpl-shape', '#tpl-system']) $(id).value = '';
+    if ($('#tpl-team')) $('#tpl-team').checked = false;
+    msg('#tpl-msg', '', '');
+    $('#tpl-dialog').showModal();
+    $('#tpl-name').focus();
+  };
+  $('#tpl-x').onclick = () => $('#tpl-dialog').close();
+  $('#tpl-cancel').onclick = () => $('#tpl-dialog').close();
+  $('#tpl-save').onclick = async () => {
+    const label = $('#tpl-name').value.trim();
+    const task = $('#tpl-task').value.trim();
+    if (!label) return msg('#tpl-msg', 'give it a name — the picker has to say something', 'bad');
+    if (task.length < 8) return msg('#tpl-msg', 'the task is the prompt: say what the model should do with the pile', 'bad');
+    try {
+      const row = await db.addTemplate({
+        label, about: $('#tpl-about').value, task,
+        shape: $('#tpl-shape').value, system: $('#tpl-system').value,
+        visibility: $('#tpl-team')?.checked ? 'team' : 'private',
+      });
+      await refreshTemplates();
+      $('#tpl-dialog').close();
+      if (S.project) {
+        S.project = await db.updateProject(S.project.id, { template: row.id });
+        const r = S.projects.find((p) => p.id === S.project.id);
+        if (r) Object.assign(r, { template: row.id });
+      }
+      paintSpec(); renderRail();
+      toast('“' + label + '” is in the list, and this job uses it');
+    } catch (err) { msg('#tpl-msg', err.message, 'bad'); }
+  };
+  $('#tpl-del').onclick = async () => {
+    const id = S.project?.template;
+    if (!id || !tplOwners().has(id) || S.role !== 'owner') return;
+    try {
+      await db.removeTemplate(id);
+      await refreshTemplates();
+      S.project = await db.updateProject(S.project.id, { template: DEFAULT_TEMPLATE });
+      const r = S.projects.find((p) => p.id === S.project.id);
+      if (r) Object.assign(r, { template: DEFAULT_TEMPLATE });
+      paintSpec(); renderRail();
+      toast('template removed; this job is back to ' + DEFAULT_TEMPLATE);
+    } catch (err) { msg('#gen-msg', err.message, 'bad'); }
+  };
+}
 
 /* ── the pile of inputs ───────────────────────────────────────────── */
 
