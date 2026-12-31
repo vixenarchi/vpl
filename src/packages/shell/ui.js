@@ -6,6 +6,7 @@
  * vendor/ui.js like the rest of the shell — copied, never imported across app
  * folders.
  */
+import { flipTheme } from './i18n.js';
 import * as who from './who.js';
 import { plainAuthError, toAuthEmail } from './words.js';
 export { toAuthEmail };
@@ -80,10 +81,7 @@ if (typeof document !== 'undefined') {
 }
 
 export function applyTheme() {
-  const now = document.documentElement.dataset.theme;
-  const next = now === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('vpl.theme', next); } catch { /* private mode */ }
+  flipTheme();
 }
 
 /* TREE-01: a click on ordinary content outside a rail asks the rail to

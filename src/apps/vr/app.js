@@ -10,6 +10,8 @@
 
 import * as db from './lib/db.js';
 import * as who from './vendor/who.js';
+import { flipTheme } from './vendor/i18n.js';
+
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
  * for the signed-in screen: a person on the gate has nothing to ask about and no
@@ -123,7 +125,7 @@ function saveTheme(t) {
   try { localStorage.setItem('vpl.theme', t); } catch {}
 }
 function toggleTheme() {
-  saveTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  saveTheme(flipTheme());
 }
 
 /* The name in the corner is the suite's, not this app's (vendor/who.js):

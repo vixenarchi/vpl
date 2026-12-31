@@ -736,9 +736,10 @@ body.dock-fixed { padding-bottom: calc(var(--dock-h) + 1px); }
 /* ── the theme, in the settings dialog ────────────────────────────────
  * ◐ sits next to the word "settings" and means one thing: dark or normal, in
  * one press. The palette tab underneath is where a person goes to choose. */
-/* the ✕ is pinned in the corner (it is in every dialog), so the head keeps a
- * strip clear of it: the ◐ sat under the ✕ and could not be pressed */
-dialog.settings .set-head { gap: 0.4rem; padding-right: 2.3rem; }
+/* ◐ and ✕ sit in the head's flex row, flush with the dialog's right edge —
+ * a padding-right kept them a finger's width in from the corner in every app
+ * but the chat, where it was missing */
+dialog.settings .set-head { gap: 0.4rem; padding-right: 0; margin-right: -0.5rem; }
 dialog.settings .set-head h2 { margin-right: auto; }
 dialog.settings .set-mode {
   border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2);

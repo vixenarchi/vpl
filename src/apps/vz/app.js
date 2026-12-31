@@ -1,3 +1,4 @@
+import { flipTheme } from './vendor/i18n.js';
 import * as who from './vendor/who.js';
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
@@ -77,10 +78,7 @@ function msg(el, text, state = '') {
 }
 
 function applyTheme() {
-  const now = document.documentElement.dataset.theme;
-  const next = now === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('vpl.theme', next); } catch { /* private mode */ }
+  flipTheme();
 }
 
 /* Phones capitalise the first letter of a field and computers do not. Names and

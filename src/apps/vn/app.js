@@ -13,6 +13,8 @@ import * as db from './lib/supabase.js';
 import { render as renderMd, hint, cleanHtml, safeEditorHtml, primeSanitizer } from './lib/markdown.js';
 import { mdToHtml, htmlToMd, wrapInBox } from './lib/editor.js';
 import * as who from './vendor/who.js';
+import { flipTheme } from './vendor/i18n.js';
+
 import { mountRail } from './vendor/rail.js';
 
 /* ── what the sign-in screen does not need ───────────────────────────
@@ -274,9 +276,7 @@ const MODES = ['write', 'view'];
  * and the public reader. One saved answer, so a link you open is not a
  * different colour from the app you opened it out of. */
 function toggleTheme() {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  document.documentElement.dataset.theme = dark ? 'light' : 'dark';
-  try { localStorage.setItem('vpl.theme', dark ? 'light' : 'dark'); } catch {}
+  flipTheme();   /* dark/light, remembered on the account too */
   paintThemeButtons();
   if (S.current && S.mode === 'view') void paintView(S.current);
 }

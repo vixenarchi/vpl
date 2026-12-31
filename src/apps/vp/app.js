@@ -1,4 +1,6 @@
 import * as who from './vendor/who.js';
+import { flipTheme } from './vendor/i18n.js';
+
 /* ── what the sign-in screen does not need ───────────────────────────
  * The dock (with the model's own `ai.js` behind it) and the notice banner are
  * for the signed-in screen: a person on the gate has nothing to ask about and no
@@ -93,10 +95,7 @@ function displayName(session) {
 
 /* ── theme ────────────────────────────────────────────────────────── */
 function applyTheme() {
-  const root = document.documentElement;
-  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  root.dataset.theme = next;
-  try { localStorage.setItem('vpl.theme', next); } catch {}
+  flipTheme();
 }
 
 /* ── the gate ─────────────────────────────────────────────────────── */

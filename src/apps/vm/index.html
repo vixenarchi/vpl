@@ -18,7 +18,14 @@
   aside { border-right: 1px solid var(--line); padding: 12px; overflow: auto; background: var(--paper-2); }
   aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .55; margin: 14px 0 6px; }
   .ch { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
-  .ch:hover { background: var(--paper-3); } .ch.on { background: var(--ink); color: var(--paper); }
+  .ch:hover { background: var(--paper-3); }
+    .ch-r { display: flex; align-items: center; gap: 4px; }
+    .ch-x { border: none; background: none; color: inherit; cursor: pointer; opacity: .55; font-size: 11px; padding: 0 3px; }
+    .ch-x:hover { opacity: 1; }
+    #ch-new { border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2); border-radius: 6px; cursor: pointer; font-size: 11px; padding: 1px 6px; margin-left: 4px; }
+    #chform { display: flex; gap: 4px; margin: 4px 0; }
+    #ch-more { font-size: 11px; margin: 4px 0; }
+    #ch-more button { border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2); border-radius: 6px; cursor: pointer; font-size: 11px; padding: 1px 5px; } .ch.on { background: var(--ink); color: var(--paper); }
   .badge { min-width: 20px; text-align: center; border-radius: 10px; background: var(--danger); color: var(--paper); font-size: 11px; padding: 1px 5px; }
   .ch.on .badge { background: var(--paper); color: var(--ink); }
   main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -123,8 +130,13 @@
 </section>
 <div id="app" class="wrap" hidden>
   <aside>
-    <h3>channels</h3>
+    <h3>channels <button id="ch-new" type="button" title="a channel of your own">＋</button></h3>
+    <form id="chform" hidden>
+      <input id="ch-id" type="text" placeholder="channel-name" required>
+      <button type="submit">make it</button>
+    </form>
     <div id="channels"></div>
+    <div id="ch-more"></div>
     <h3>team</h3>
     <div id="members"></div>
     <form id="teamform">

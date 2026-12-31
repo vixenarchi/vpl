@@ -27,6 +27,7 @@ import * as who from './vendor/who.js';
 import { mountRail } from './vendor/rail.js';
 import { plainAuthError, guestLine, toAuthEmail } from './vendor/words.js';
 import { clickAwayRefresh } from './vendor/ui.js';
+import { applyTheme, currentTheme } from './vendor/settings.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -1484,9 +1485,9 @@ el['gate-theme'].addEventListener('click', () => toggleTheme());
 el['reader-theme'].addEventListener('click', () => toggleTheme());
 
 function toggleTheme() {
-  const now = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = now;
-  try { localStorage.setItem('vpl.theme', now); } catch { /* private mode */ }
+  /* the shared one: it also saves the choice to this account, so the next
+   * app opens in the same paper or ink (vf used to keep it to itself) */
+  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
 }
 
 async function doAuth(kind) {

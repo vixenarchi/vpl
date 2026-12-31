@@ -4,7 +4,7 @@ import { extractFile } from './ingest.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let db, me, channels = [], members = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
+let db, me, channels = [], members = [], hidden = [], active = localStorage.getItem('vpl-chat-channel') || 'team';
 let timer = null, loading = false, again = false, painted = '';
 let seen = new Set(), newCount = 0, forceBottom = true;
 const ORDER_KEY = 'vpl-chat-order';
@@ -31,13 +31,57 @@ async function rows(table, query = '') {
   return data || [];
 }
 
+/* A channel is mine when I made it (owner_id). Mine gets a ✕ that deletes the
+ * room; anyone else's gets a − that puts it away from my own list only
+ * (chat_hidden) and can be brought back from the line under the list. */
 function paintChannels(unread) {
   const map = new Map((unread || []).map((u) => [u.channel, Number(u.unread || 0)]));
-  $('#channels').innerHTML = channels.map((c) => {
+  const shown = channels.filter((c) => !hidden.includes(c.id));
+  $('#channels').innerHTML = shown.map((c) => {
     const n = map.get(c.id) || 0;
+    const mine = c.owner_id && me && c.owner_id === me.id;
+    const ctl = mine
+      ? `<button class="ch-x" type="button" data-del="${esc(c.id)}" title="delete this channel">✕</button>`
+      : `<button class="ch-x" type="button" data-hide="${esc(c.id)}" title="unsubscribe from this channel">−</button>`;
     return `<div class="ch ${c.id === active ? 'on' : ''}" id="ch-${esc(c.id)}" data-ch="${esc(c.id)}">
-      <span># ${esc(c.id)}</span>${n ? `<span class="badge">${n}</span>` : ''}</div>`;
+      <span># ${esc(c.id)}</span>
+      <span class="ch-r">${n ? `<span class="badge">${n}</span>` : ''}${ctl}</span></div>`;
   }).join('');
+  const away = channels.filter((c) => hidden.includes(c.id));
+  const more = $('#ch-more');
+  if (more) more.innerHTML = away.length
+    ? `<span class="muted">put away:</span> ${away.map((c) => `<button type="button" data-show="${esc(c.id)}" title="subscribe again"># ${esc(c.id)}</button>`).join(' ')}`
+    : '';
+  for (const b of document.querySelectorAll('[data-del]')) {
+    b.onclick = async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.del;
+      if (!confirm(`Delete the channel #${id} and its messages?`)) return;
+      const { error } = await db.from('chat_channels').delete().eq('id', id);
+      if (error) return sayErr(error.message);
+      if (active === id) active = 'team';
+      await load();
+    };
+  }
+  for (const b of document.querySelectorAll('[data-hide]')) {
+    b.onclick = async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.hide;
+      const { error } = await db.from('chat_hidden').insert({ channel: id, member: me.email });
+      if (error) return sayErr(error.message);
+      if (active === id) active = channels.find((c) => c.id !== id && !hidden.includes(c.id))?.id || 'team';
+      await load();
+    };
+  }
+  for (const b of document.querySelectorAll('[data-show]')) {
+    b.onclick = async (e) => {
+      e.stopPropagation();
+      const id = b.dataset.show;
+      const { error } = await db.from('chat_hidden').delete().eq('channel', id).eq('member', me.email);
+      if (error) return sayErr(error.message);
+      await load();
+    };
+  }
   for (const row of document.querySelectorAll('.ch')) {
     row.onclick = async () => {
       active = row.dataset.ch;
@@ -49,6 +93,27 @@ function paintChannels(unread) {
       await load();
     };
   }
+}
+
+/* ＋ beside the word "channels": a channel of my own (owner_id = me) */
+function wireNewChannel() {
+  const btn = $('#ch-new');
+  const form = $('#chform');
+  if (!btn || !form) return;
+  btn.onclick = () => { form.hidden = !form.hidden; if (!form.hidden) $('#ch-id').focus(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const raw = ($('#ch-id').value || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!raw) return;
+    if (channels.some((c) => c.id === raw)) return sayErr('that channel already exists');
+    const { error } = await db.from('chat_channels').insert({ id: raw, name: raw, owner_id: me.id });
+    if (error) return sayErr(error.message);
+    active = raw;
+    localStorage.setItem('vpl-chat-channel', active);
+    $('#ch-id').value = '';
+    form.hidden = true;
+    await load();
+  };
 }
 
 function memberOf(email) {
@@ -201,11 +266,13 @@ async function load() {
   if (loading) { again = true; return; }
   loading = true;
   try {
-    const [ch, tm, un, rec] = await Promise.all([
+    const [ch, tm, un, rec, hid] = await Promise.all([
       rows('chat_channels'), rows('team_members'), rpc('chat_unread', { p_member: me.email }),
       rpc('chat_recording_state', { p_channel: active }).catch(() => ({ enabled: false })),
+      rows('chat_hidden').catch(() => []),
     ]);
     channels = ch.sort((a, b) => a.id.localeCompare(b.id));
+    hidden = (hid || []).filter((h) => h.member === me.email).map((h) => h.channel);
     members = tm.sort((a, b) => (a.member === me.email ? -1 : b.member === me.email ? 1 : a.member.localeCompare(b.member)));
     if (!channels.some((c) => c.id === active)) active = channels[0]?.id || 'team';
     paintChannels(un);
@@ -291,6 +358,7 @@ async function enter() {
   $('#gate').hidden = true; $('#app').hidden = false; $('#btn-out').hidden = false;
   $('#who').textContent = me.email || me.id;
   wireSettings();
+  wireNewChannel();
   applyOrder();
   forceBottom = true;
   await load();

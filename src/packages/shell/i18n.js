@@ -211,6 +211,17 @@ function applyProfileTheme(t) {
   else document.documentElement.dataset.theme = t;
 }
 
+/** One press in an app's own corner: dark and light, remembered here and, when
+ *  signed in, on the account as well — so the next app opens the same way.
+ *  Every app carried its own two lines and none of them saved it. */
+export function flipTheme() {
+  const now = document.documentElement.dataset.theme;
+  const next = (now === 'dark' || now === 'vi') ? 'light' : 'dark';
+  applyProfileTheme(next);
+  try { saveThemeToProfile(next).catch(() => {}); } catch { /* no session yet */ }
+  return next;
+}
+
 /** At boot: load the remembered language, repaint, then let the account's own
  *  row win when there is a session. */
 export async function initI18n() {
