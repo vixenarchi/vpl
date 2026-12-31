@@ -107,12 +107,20 @@ const boxed = (await pg.textContent('.bar .brand-mark') || '').trim().toLowerCas
 ok(boxed === NAME, 'the box says which app this is (' + boxed + ')');
 ok(await pg.locator('.bar #btn-theme').count() === 0, 'the theme is not a fourth button in the bar');
 
+/* the list is apps.json, not a number in this file: chat arrived as the
+ * eleventh and a hard-counted nine failed on a correct page */
+const appCount = await pg.evaluate(async () => {
+  const all = await (await fetch('apps.json', { cache: 'no-store' })).json();
+  return Array.isArray(all) ? all.length : 0;
+});
+
 /* ── VPL-UX-03 header switcher, VPL-UX-01 find entry, VPL-UX-04 empty state ── */
 const headerSw = pg.locator('.bar .vpl-sw-btn, .vpl-sw-btn');
 ok(await headerSw.first().isVisible(), 'the header has an app switcher (VPL-UX-03)');
 await headerSw.first().click();
 ok(await until(async () => pg.locator('.vpl-sw-panel').first().isVisible(), 3000), 'it opens the nine doors');
-ok((await pg.locator('.vpl-sw-panel .vpl-sw-item').count()) === 9, 'and lists all nine apps');
+ok((await pg.locator('.vpl-sw-panel .vpl-sw-item').count()) === appCount,
+  'and lists every app in apps.json', appCount + ' apps');
 ok((await pg.locator('.vpl-sw-panel .vpl-sw-item[aria-current="page"]').count()) === 1, 'with the current app marked');
 await pg.keyboard.press('Escape');
 ok(await until(async () => !(await pg.locator('.vpl-sw-panel').first().isVisible()), 2000), 'Escape closes the header switcher');
@@ -179,12 +187,13 @@ ok(await swBtn.isVisible(), 'the dock has an app switcher');
 await swBtn.click();
 const swPanel = pg.locator('#dock .app-switch');
 ok(await until(async () => await swPanel.isVisible(), 3000), 'it opens the list of apps');
-ok((await pg.locator('#dock .app-switch-item').count()) === 9, 'it lists all nine apps');
+ok((await pg.locator('#dock .app-switch-item').count()) === appCount,
+  'it lists every app in apps.json', appCount + ' apps');
 ok((await pg.locator(`#dock .app-switch-item[data-app="${NAME}"]`).getAttribute('aria-current')) === 'page',
   'and marks the current app');
 const swHref = await pg.locator('#dock .app-switch-item[data-app="vp"]').getAttribute('href');
 ok(/^https?:\/\//.test(swHref || ''), 'each app is a link to its own address', swHref || '');
-await pg.fill('#dock .app-switch-input', 'vp');
+await pg.fill('#dock .app-switch-input', 'vd');
 ok(await until(async () => (await pg.locator('#dock .app-switch-item:visible').count()) === 1, 2000),
   'typing two letters narrows to one app');
 await pg.keyboard.press('Escape');
