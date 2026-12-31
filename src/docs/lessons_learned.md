@@ -312,3 +312,26 @@ asserted**.
 **The lesson:** a screen can look right while the stored text is not the text
 anyone reads. Test the round trip — converter in, markdown out, and back — and
 test the export path with one leaf and one parent.
+
+## The model route (31.12.2026) — what bit us
+
+- **Cloudflare cuts the connection at ~100 s.** The router had `timeout: 120`
+  per provider and a chain of three: one slow call could run 360 s, so the
+  worker saw `502 origin_bad_gateway` while the router was still working. The
+  per-provider timeout is **45 s** now: the router answers (or fails over)
+  before Cloudflare gives up.
+- **A stuck queue looks like an outage.** vrouter's freepi bucket queue is a
+  table in `/srv/vrouter/queue.db`; rows stay `pending` forever if nobody takes
+  them, and `/health` shows `queue_depth: 25`. Flush with
+  `delete from queue where state='pending'` — a restart does not.
+- **deepseek on freepi leaks tool-call markup** (`<|DSML|> invoke…`). A `strong`
+  route falls back gemini → freepi → openrouter, so when gemini answers 429 the
+  output comes from deepseek and the harness cannot parse it. `lab/x` is a
+  route without freepi (gemini → openrouter).
+- **The pi harness sends `content` as a list of parts**, not a string. vrouter's
+  `is_large()` did `"".join(m["content"])` → `TypeError: sequence item 1:
+  expected str instance, list found` → the request thread died → 502. Accept
+  both shapes.
+- **The free Gemini quota is shared.** `gemini-3.5-flash-lite`: 15 rpm,
+  250k tpm, 500 rpd — and Klica sits on the same key, so the swarm's tasks hit
+  429 while small pings pass. Give workers their own route or their own key.
