@@ -8,6 +8,31 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-30
+
+### Added
+
+- **The theme rides with the account** (`user_settings.theme`): pick paper, ink or comic in any
+  app and the other ten open in it too; read at boot and saved on change.
+- **`vm` (chat) gets the settings gear** — the same dialog, the same six tabs, and the app
+  switcher in its bar (it was the one app without a way out).
+- **The settings dialog's labels are in the catalogue** — 669 labels now cover the dialog
+  itself (tabs, buttons, theme notes, placeholders); `en.json` is a union, a hand-added label
+  never disappears.
+
+### Fixed
+
+- **Changing the language repaints at once** — the catalogue remembers the English key a node
+  was translated from, so hr → de → en each work without a reload (it used to need F5, and
+  the second language found nothing left to translate — the mixture seen in settings).
+- **the settings dialog is the same in every app**: its own ✕ is neutral (no browser-default
+  box in apps that never styled it), `.set-panels` has one fixed height with an inner scroll,
+  and no sideways scrollbar.
+- a fresh database seeds the team channel (the app-events trigger writes into it).
+- `chat_unread` no longer times out on a channel with hundreds of thousands of messages.
+- the switcher and the dock list **every app in `apps.json`** (eleven, chat included) — the
+  checks now read the file instead of counting to nine.
+
 ## [0.26.0] - 2026-12-30
 
 ### Added
