@@ -235,7 +235,9 @@ dialog.settings .set-tabs [role='tab'][aria-selected='true'] {
  * that height whichever tab is showing */
 /* the dialog keeps one height: a tab with ten team members must not stretch
  * the box and shift every other tab's buttons under the hand */
-dialog.settings .set-panels { display: grid; max-height: min(56vh, 24rem); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+/* one height for all six tabs (the team tab used to add 26px) — the panels
+ * scroll inside it; 18rem is the tallest tab's content */
+dialog.settings .set-panels { display: grid; height: 18rem; max-height: 56vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 /* the dialog's own ✕, whatever an app's own dialog rules say about .dialog-x */
 dialog.settings .dialog-x {
   border: none; background: none; color: var(--ink-3); font-size: 0.95rem; cursor: pointer;

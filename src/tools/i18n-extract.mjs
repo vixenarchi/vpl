@@ -78,6 +78,8 @@ const shellHtml = [
   path.join(ROOT, 'src/packages/shell/gate.js'),
   // the settings dialog is built in a template literal too — same labels
   path.join(ROOT, 'src/packages/shell/settings.js'),
+  // the notices' sentences live in the same kind of literal
+  path.join(ROOT, 'src/packages/shell/notices.js'),
 ];
 const set = new Set();
 for (const f of [...files, ...shellHtml]) for (const t of labelsFromHtml(f)) set.add(t);
