@@ -16,9 +16,16 @@ fix mean in these numbers is in
   app and the other ten open in it too; read at boot and saved on change.
 - **`vm` (chat) gets the settings gear** — the same dialog, the same six tabs, and the app
   switcher in its bar (it was the one app without a way out).
-- **The settings dialog's labels are in the catalogue** — 669 labels now cover the dialog
+- **The settings dialog's labels are in the catalogue** — 683 labels now cover the dialog
   itself (tabs, buttons, theme notes, placeholders); `en.json` is a union, a hand-added label
   never disappears.
+- **MCP connections** — settings → **apps**: a name and `connect` makes a `vplmcp_…` token
+  (shown once, revokable there); the hosted door `POST https://api.terg.hr/mcp` speaks
+  JSON-RPC 2.0 (initialize, tools/list, tools/call) with `whoami`, `notes_list`,
+  `notes_search`, `notes_read`, `notes_write`. Tokens live in `vpl_mcp_tokens` as sha256, and
+  `vpl_mcp_call()` does the work as the owner — no service key in the door.
+- **VOTE-01 — a decision can be voted on** — `vpl_votes` (one row per person per decision) and
+  a ▲/▼ box beside the answer in vd and vc; a second press takes the vote back.
 
 ### Fixed
 
@@ -28,6 +35,11 @@ fix mean in these numbers is in
 - **the settings dialog is the same in every app**: its own ✕ is neutral (no browser-default
   box in apps that never styled it), `.set-panels` has one fixed height with an inner scroll,
   and no sideways scrollbar.
+- **the notice's sentence follows the language** — it is a row in `vpl_notices` (its English
+  text is the key) and the banner now goes through `t()`; the texts are in `lang/code.json`
+  (683 labels, hr/de/ru/pl).
+- **settings: one height for all six tabs** — `.set-panels` is a fixed 18rem with the scroll
+  inside (the team tab used to add 26px); ✕ and ◐ sit 5px from the dialog's right edge.
 - a fresh database seeds the team channel (the app-events trigger writes into it).
 - `chat_unread` no longer times out on a channel with hundreds of thousands of messages.
 - the switcher and the dock list **every app in `apps.json`** (eleven, chat included) — the
