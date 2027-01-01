@@ -16,6 +16,8 @@
  * Copied into src/apps/<name>/vendor/ by src/tools/stage.sh.
  */
 
+import { t } from './i18n.js';
+
 /* The list. `on: false` keeps a sentence written and silent — which is what
  * "it may or may not be visible" means when the switch has to be honest.
  *
@@ -221,6 +223,9 @@ export async function mountNotice(opts = {}) {
   const els = boxes.map((b) => b.el);
 
   const paint = (n) => {
+    /* the sentence is a row in vpl_notices (its text is the English key);
+     * t() looks it up in the catalogue, so the banner follows the language */
+    const say = t(n.text);
     for (const b of boxes) {
       b.el.dataset.tone = n.tone || 'notice';
       b.word.textContent = TONE_WORD[n.tone] || TONE_WORD.notice;
@@ -228,10 +233,10 @@ export async function mountNotice(opts = {}) {
       if (n.href) {
         const a = document.createElement('a');
         a.href = n.href;
-        a.textContent = n.text;
+        a.textContent = say;
         b.text.append(a);
       } else {
-        b.text.textContent = n.text;
+        b.text.textContent = say;
       }
     }
   };

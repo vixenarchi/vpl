@@ -670,5 +670,7 @@
   "vm · chat &amp; team": "vm · chat i tim",
   "a channel of your own": "vlastiti kanal",
   "channel-name": "ime kanala",
-  "make it": "izradi ga"
+  "make it": "izradi ga",
+  "Production is coming: anonymous sign-in ends and every account will confirm its e-mail.": "Dolazi produkcija: anonimna prijava se ukida i svaki će račun morati potvrditi svoju e-adresu.",
+  "Test system — data is dumped once an hour, and nothing here is production yet.": "Testni sustav — podaci se brišu jednom na sat, i ovdje još ništa nije u produkciji."
 }

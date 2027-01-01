@@ -670,5 +670,7 @@
   "vm · chat &amp; team": "vm · czat i zespół",
   "a channel of your own": "twój własny kanał",
   "channel-name": "nazwa kanału",
-  "make it": "utwórz go"
+  "make it": "utwórz go",
+  "Production is coming: anonymous sign-in ends and every account will confirm its e-mail.": "Nadchodzi produkcja: logowanie anonimowe zostanie wyłączone, a każde konto będzie musiało potwierdzić swój adres e-mail.",
+  "Test system — data is dumped once an hour, and nothing here is production yet.": "System testowy — dane są usuwane co godzinę i nic tutaj nie jest jeszcze środowiskiem produkcyjnym."
 }

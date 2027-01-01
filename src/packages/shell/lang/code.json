@@ -10,5 +10,7 @@
   "the name, sharing and the bin stay with the owner": "",
   "a copy can become yours; it never writes back": "",
   "nothing you do here is saved; copy takes it as text": "",
-  "nothing you do here is saved": ""
+  "nothing you do here is saved": "",
+  "Test system — data is dumped once an hour, and nothing here is production yet.": "",
+  "Production is coming: anonymous sign-in ends and every account will confirm its e-mail.": ""
 }
