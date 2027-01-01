@@ -672,5 +672,14 @@
   "channel-name": "Kanalname",
   "make it": "erstellen",
   "Production is coming: anonymous sign-in ends and every account will confirm its e-mail.": "Die Produktion steht bevor: Anonyme Anmeldungen werden beendet und jedes Konto muss seine E-Mail-Adresse bestätigen.",
-  "Test system — data is dumped once an hour, and nothing here is production yet.": "Testsystem — die Daten werden stündlich zurückgesetzt, und hier ist noch nichts produktiv."
+  "Test system — data is dumped once an hour, and nothing here is production yet.": "Testsystem — die Daten werden stündlich zurückgesetzt, und hier ist noch nichts produktiv.",
+  "`).join('') || '": "`).join('') || '",
+  "an AI client of yours (Codex, Claude Code, any MCP client) can speak for this account with a token of its own. the door:": "Ein KI-Client von Ihnen (Codex, Claude Code, jeder MCP-Client) kann mit einem eigenen Token für dieses Konto sprechen. Die Tür:",
+  "apps": "Apps",
+  "connect": "Verbinden",
+  "could not read the list": "Die Liste konnte nicht gelesen werden",
+  "my laptop": "Mein Laptop",
+  "no clients connected yet": "Noch keine Clients verbunden",
+  "revoke": "Widerrufen",
+  "sign in to connect a client": "Melden Sie sich an, um einen Client zu verbinden"
 }

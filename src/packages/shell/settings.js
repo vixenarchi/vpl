@@ -24,6 +24,7 @@ import {
   accountAi, saveAccountAi, forgetAccountAi, proxyFetch,
 } from './ai.js';
 import { LANGUAGES, currentLang, setLang, initI18n, saveLangToProfile, saveThemeToProfile } from './i18n.js';
+import { client as shellClient, session as shellSession } from './db.js';
 
 /* The language is a setting like the theme: chosen once, remembered per person.
  * settings.js is the one module every app imports, so the boot call lives here
@@ -96,6 +97,7 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
       <button type="button" role="tab" data-tab="theme">theme</button>
       ${account ? '<button type="button" role="tab" data-tab="you">you</button>' : ''}
       ${team ? '<button type="button" role="tab" data-tab="team">team</button>' : ''}
+      ${account ? '<button type="button" role="tab" data-tab="apps">apps</button>' : ''}
     </div>
 
     <div class="set-panels">
@@ -193,6 +195,19 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
       <p class="set-note" id="set-team-line">\u2026</p>
       <ul id="set-team" class="set-team"></ul>
     </section>` : ''}
+    ${account ? `<section class="set-panel" data-panel="apps">
+      <p class="set-note">an AI client of yours (Codex, Claude Code, any MCP client) can speak for this
+        account with a token of its own. the door: <code>https://api.terg.hr/mcp</code></p>
+      <div class="set-row">
+        <label for="set-apps-name">name</label>
+        <input id="set-apps-name" type="text" spellcheck="false" autocomplete="off" placeholder="my laptop">
+      </div>
+      <div class="set-apps-bar">
+        <button type="button" class="set-act" data-a="apps-add">connect</button>
+      </div>
+      <pre id="set-apps-token" class="set-apps-token" hidden></pre>
+      <ul id="set-apps" class="set-team"></ul>
+    </section>` : ''}
     </div>
 
     <p class="set-msg" aria-live="polite"></p>
@@ -221,6 +236,7 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
     /* Every panel keeps its place and its height, and the one that is not
      * showing is made invisible instead of removed: a dialog that resized
      * itself on every tab weighed the settings, not the setting. */
+    if (tab === 'apps') paintApps().catch(() => {});
     dialog.querySelectorAll('[data-panel]').forEach((p) => {
       const active = p.dataset.panel === tab;
       /* not the `hidden` attribute: that one is `display: none !important` in
@@ -630,7 +646,58 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
    * `[data-theme]`: <html> itself carries data-theme once a theme is applied,
    * so `closest('[data-theme]')` matched the page for every click in the dialog
    * and swallowed save, forget and close. */
-  dialog.addEventListener('click', (e) => {
+  /* ── connected apps: a token an AI client (Codex, Claude Code, any MCP
+   * client) uses against https://api.terg.hr/mcp, in this account's name.
+   * The token is shown once; the database keeps its sha256. */
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  async function appsDb() {
+    const db = await shellClient();
+    const s = await shellSession().catch(() => null);
+    return { db, uid: s && s.user ? s.user.id : null };
+  }
+
+  async function paintApps() {
+    const ul = dialog.querySelector('#set-apps');
+    if (!ul) return;
+    const { db, uid } = await appsDb();
+    if (!db || !uid) { ul.innerHTML = '<li class="muted">sign in to connect a client</li>'; return; }
+    const { data, error } = await db.from('vpl_mcp_tokens')
+      .select('id,name,created_at,last_used_at').is('revoked_at', null).order('created_at', { ascending: false });
+    if (error) { ul.innerHTML = '<li class="muted">could not read the list</li>'; return; }
+    ul.innerHTML = (data || []).map((r) => `<li data-id="${esc(r.id)}">
+      <span>${esc(r.name)}</span>
+      <span class="muted">${r.last_used_at ? 'used ' + esc(String(r.last_used_at).slice(0, 10)) : 'never used'}</span>
+      <button type="button" class="set-act danger" data-apps-revoke="${esc(r.id)}">revoke</button>
+    </li>`).join('') || '<li class="muted">no clients connected yet</li>';
+    for (const b of ul.querySelectorAll('[data-apps-revoke]')) {
+      b.onclick = async () => {
+        await db.from('vpl_mcp_tokens').update({ revoked_at: new Date().toISOString() }).eq('id', b.dataset.appsRevoke);
+        await paintApps();
+      };
+    }
+  }
+
+  async function addApp() {
+    const { db, uid } = await appsDb();
+    if (!db || !uid) return say('sign in first', 'bad');
+    const name = (dialog.querySelector('#set-apps-name')?.value || '').trim() || 'my client';
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    const token = 'vplmcp_' + hex(bytes);
+    const hash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+    const { error } = await db.from('vpl_mcp_tokens').insert({ user_id: uid, name, token_hash: hash });
+    if (error) return say('could not make the token: ' + error.message, 'bad');
+    const pre = dialog.querySelector('#set-apps-token');
+    if (pre) {
+      pre.hidden = false;
+      pre.textContent = `token (shown once):\n${token}\n\ndoor: https://api.terg.hr/mcp\nheader: Authorization: Bearer ${token}`;
+    }
+    dialog.querySelector('#set-apps-name').value = '';
+    await paintApps();
+  }
+
+    dialog.addEventListener('click', (e) => {
     const tabHit = e.target.closest('[data-tab]');
     if (tabHit) return setTab(tabHit.dataset.tab);
     const themeHit = e.target.closest('.set-theme');
@@ -651,6 +718,7 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
     if (a === 'rename') return renameMe();
     if (a === 'password') return changeMyPassword();
     if (a === 'destroy') return destroyMe();
+    if (a === 'apps-add') return addApp();
   });
 
   return {

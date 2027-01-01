@@ -150,8 +150,8 @@ for (let i = 0; i < 6 && !settingsOpen; i++) {
   if (!settingsOpen) await pg.waitForTimeout(500);
 }
 ok(settingsOpen, 'it opens the shared settings');
-ok((await pg.locator('#ai-dialog [role=tab]').allTextContents()).join(',') === 'model,search,key,theme,you,team',
-  'and it is the same six tabs (team last, SHARE-01)');
+ok((await pg.locator('#ai-dialog [role=tab]').allTextContents()).join(',') === 'model,search,key,theme,you,team,apps',
+  'and it is the same seven tabs (team, then the connected apps)');
 const mode = await pg.locator('#ai-dialog [data-a=mode]').count();
 ok(mode === 1, 'and one press next to the word switches dark or normal');
 

@@ -672,5 +672,14 @@
   "channel-name": "название канала",
   "make it": "создать",
   "Production is coming: anonymous sign-in ends and every account will confirm its e-mail.": "Скоро в продакшн: анонимный вход будет отключен, и каждая учетная запись должна будет подтвердить свой e-mail.",
-  "Test system — data is dumped once an hour, and nothing here is production yet.": "Тестовая система — данные сбрасываются раз в час, и здесь пока нет ничего рабочего."
+  "Test system — data is dumped once an hour, and nothing here is production yet.": "Тестовая система — данные сбрасываются раз в час, и здесь пока нет ничего рабочего.",
+  "`).join('') || '": "`).join('') || '",
+  "an AI client of yours (Codex, Claude Code, any MCP client) can speak for this account with a token of its own. the door:": "ваш ИИ-клиент (Codex, Claude Code, любой MCP-клиент) может действовать от имени этой учетной записи с помощью собственного токена. дверь:",
+  "apps": "приложения",
+  "connect": "подключить",
+  "could not read the list": "не удалось прочитать список",
+  "my laptop": "мой ноутбук",
+  "no clients connected yet": "еще нет подключенных клиентов",
+  "revoke": "отозвать",
+  "sign in to connect a client": "войдите в систему, чтобы подключить клиента"
 }
