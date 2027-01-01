@@ -89,7 +89,16 @@ export async function onRequestPost({ request }) {
   if (method === 'notifications/initialized' || method === 'ping') {
     return id === null ? new Response(null, { status: 202 }) : reply({});
   }
-  if (method === 'tools/list') return reply({ tools: TOOLS });
+  /* the token is checked before the tool list too: a list is small, but a
+   * door that answers a revoked token is not a door */
+  if (method === 'tools/list' || method === 'tools/call') {
+    const hash = await sha256hex(auth);
+    const who = await callTool(hash, 'whoami', {});
+    if (!who || who.error) {
+      return json({ error: 'bad or revoked token' }, 401, request);
+    }
+    if (method === 'tools/list') return reply({ tools: TOOLS });
+  }
 
   if (method === 'tools/call') {
     const name = String(params.name || '');
