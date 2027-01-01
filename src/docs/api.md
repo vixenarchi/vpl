@@ -416,3 +416,16 @@ node src/tools/vpl-bundle.mjs paths --from "TERG docs"     # what would travel
 folder, imports it below a note it makes, exports it, compares the two byte for
 byte, re-imports and expects `unchanged`, checks that a binned note is skipped, and
 bins everything it made.
+
+## The hosted MCP door (1.1.2027)
+
+`POST https://api.terg.hr/mcp` — JSON-RPC 2.0 (`initialize`, `tools/list`,
+`tools/call`) over HTTP, with `Authorization: Bearer vplmcp_…`.
+
+The token is made in **settings → apps** (any app, signed in): a name, then
+`connect`; it is shown **once** and can be revoked there. The database keeps
+its sha256 (`vpl_mcp_tokens`), and one security-definer call
+(`vpl_mcp_call`) does the work as that person — the door holds no service key.
+
+Tools: `whoami`, `notes_list`, `notes_search`, `notes_read`, `notes_write`.
+The token is checked before `tools/list` as well: a revoked token gets 401.
