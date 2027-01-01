@@ -901,6 +901,21 @@ async function refreshTree(force = false) {
 
 /* ── the tree ─────────────────────────────────────────────────────── */
 
+/* A new account starts with one note, not with an empty screen: how the suite
+ * works, in English, and they may delete it (the same text is a public link, so
+ * it can be brought back). */
+async function seedStartHere(all) {
+  if (all.length) return false;
+  try { if (localStorage.getItem('vpl.starthere') === 'done') return false; } catch { /* private */ }
+  try {
+    const md = await fetch('./start-here.md', { cache: 'force-cache' }).then((r) => (r.ok ? r.text() : ''));
+    if (!md) return false;
+    await db.createNote({ title: 'Start here — how vpl works', body: md });
+    try { localStorage.setItem('vpl.starthere', 'done'); } catch { /* private */ }
+    return true;
+  } catch { return false; }
+}
+
 async function loadNotes() {
   /* Warm the sanitiser beside the notes, not before the gate: this is the first
    * moment a note could be shown, and the two fetches are parallel. */
@@ -910,6 +925,7 @@ async function loadNotes() {
       db.listNotes(),
       db.listShares().catch(() => []),   // a share failure must not hide the notes
     ]);
+    if (await seedStartHere(all)) { await loadNotes(); return; }
 
     S.shares = shares;
     indexShares();
