@@ -10,6 +10,7 @@
  */
 
 import * as db from './lib/db.js';
+import { mountVote } from './vendor/vote.js';
 import { $, esc, toast, msg, debounce } from '../vendor/ui.js';
 import { jobDesk } from '../vendor/jobdesk.js';
 import { deskScreen } from '../vendor/desk.js';
@@ -59,6 +60,8 @@ const S = {
  * holder, which the desk reads when it calls them. */
 const H = {
   loadJob,
+  /* VOTE-01: the answer on the desk can be voted on */
+  afterOutput: (o) => { mountVote(document.querySelector('#out-vote'), { kind: 'vd_output', target: o.id }).catch(() => {}); },
   aiHooks: { onSaved: () => paintSpec() },
   /* the person's own templates arrive as rows (vpl_templates, app 'vd'); the
    * three built-ins in templates.js stay where they are */
@@ -474,3 +477,13 @@ let aiAccount = null;
 
 /* the page is wired and started once every function above exists */
 start();
+
+/* VOTE-01 — the vote box follows the answer on the desk (the desk repaints the
+ * output through more than one path, so watch the id instead of a hook) */
+setInterval(() => {
+  const o = currentOutput();
+  const box = document.querySelector('#out-vote');
+  if (!o || !box || box.dataset.for === o.id) return;
+  box.dataset.for = o.id;
+  mountVote(box, { kind: 'vd_output', target: o.id }).catch(() => {});
+}, 800);

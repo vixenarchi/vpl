@@ -18,6 +18,7 @@ import {
 } from './ui.js';
 import * as who from './who.js';
 import { mountRail } from './rail.js';
+import { mountVote } from './vote.js';
 
 /* ── the screen the desk apps share (vd, va; vc brings its own) ──────
  * The bar, the rail of jobs, the two sides of the desk and the welcome card
@@ -135,6 +136,7 @@ export function renderDesk(options = {}) {
           <div class="side-head">
             <h2>${attr(options.answerHead, 'output')}</h2>
             <span id="out-meta" class="count muted"></span>
+            <span id="out-vote" class="vote"></span>
             <span class="grow"></span>
             <select id="out-versions" class="versions" aria-label="earlier versions" hidden></select>${options.outputHeadExtra || ''}
           </div>
@@ -658,6 +660,8 @@ export function deskScreen({
       body.hidden = true;
       versions.hidden = true;
       $('#out-meta').textContent = '';
+      const vb = document.querySelector('#out-vote');
+      if (vb) vb.replaceChildren();
       body.value = '';
       if (hooks.emptyOutput) hooks.emptyOutput();
       return;
@@ -676,7 +680,13 @@ export function deskScreen({
     }).join('');
     versions.value = o.id;
     $('#out-meta').textContent = `${shell.engine.countWords(o.body).toLocaleString()} words · ${shell.engine.when(o.created_at)}`;
-    if (hooks.afterOutput) hooks.afterOutput(o);
+    if (hooks.afterOutput) { try { hooks.afterOutput(o); } catch { /* the desk keeps painting */ } }
+    /* VOTE-01: a decision on the desk can be voted on */
+    if (hooks.vote !== false) {
+      mountVote(document.querySelector('#out-vote'), {
+        kind: hooks.voteKind || (options.app || 'vpl') + '_output', target: o.id,
+      }).catch(() => {});
+    }
   }
 
   async function generate() {

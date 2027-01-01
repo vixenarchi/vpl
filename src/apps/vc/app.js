@@ -7,6 +7,7 @@
  * strip, nothing else.
  */
 
+import { mountVote } from './vendor/vote.js';
 import * as db from './lib/db.js';
 import { $, esc, toast, msg, debounce } from '../vendor/ui.js';
 import { jobDesk } from '../vendor/jobdesk.js';
@@ -101,6 +102,7 @@ const H = {
   afterAnswer,
   emptyOutput: () => { $('#findings').hidden = true; },
   afterOutput: (o) => paintFindings(o.body),
+  voteKind: 'vc_output',
 };
 const D = deskScreen({
   S, db,
@@ -1357,3 +1359,13 @@ $('#btn-refresh').onclick = async () => {
 
 /* the page is wired and started once every function above exists */
 start();
+
+/* VOTE-01 — the vote box follows the answer on the desk (the desk repaints the
+ * output through more than one path, so watch the id instead of a hook) */
+setInterval(() => {
+  const o = currentOutput();
+  const box = document.querySelector('#out-vote');
+  if (!o || !box || box.dataset.for === o.id) return;
+  box.dataset.for = o.id;
+  mountVote(box, { kind: 'vc_output', target: o.id }).catch(() => {});
+}, 800);

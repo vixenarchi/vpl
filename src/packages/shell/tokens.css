@@ -817,3 +817,13 @@ button[aria-busy="true"], a[aria-busy="true"], input[aria-busy="true"] {
 }
 .dock-context-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.78rem; line-height: 1.4; color: var(--ink-2); }
 .dock-context-forget { margin-top: 0.4rem; font-size: 0.72rem; padding: 0.18rem 0.45rem; }
+
+/* VOTE-01 — a decision can be voted on: two small buttons and their tally */
+.vote { display: inline-flex; gap: 0.3rem; align-items: center; }
+.vote-b {
+  border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2);
+  border-radius: 999px; font-size: 0.72rem; padding: 0.05rem 0.45rem; cursor: pointer;
+  min-height: 1.5rem;
+}
+.vote-b:hover { border-color: var(--line-strong); color: var(--ink); }
+.vote-b.on { border-color: var(--ink); color: var(--ink); background: var(--paper-3); }
