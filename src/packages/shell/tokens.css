@@ -248,17 +248,29 @@ dialog.settings .set-panels > * { min-height: 0; }
 dialog.settings .set-panel { grid-area: 1 / 1; display: grid; gap: 0.15rem; padding: 0.15rem 0; }
 dialog.settings .set-panel.off { visibility: hidden; }
 dialog.settings .set-row {
-  display: grid; grid-template-columns: 5.2rem 1fr; gap: 0.4rem; align-items: center;
+  /* label, field, and — on the you tab — the button beside them: one line */
+  display: grid; grid-template-columns: 5.2rem 1fr auto; gap: 0.4rem; align-items: center;
 }
 dialog.settings .set-row label {
   font-size: 0.68rem; color: var(--ink-3); letter-spacing: 0.03em; text-transform: lowercase;
 }
 dialog.settings .set-row input,
 dialog.settings .set-row select {
-  width: 100%; font-size: 0.76rem; line-height: 1.25; padding: 0.15rem 0.35rem;
+  width: 100%; font-size: 0.74rem; line-height: 1.25;
+  /* inside the dialog a field is compact: creative.css gives every body input
+   * a 2.25rem floor (a form field on a page), and that floor does not belong
+   * in a line of settings — hence the !important on the two sizes */
+  padding: 0.15rem 0.35rem !important;
+  height: 1.55rem !important; min-height: 0 !important;
   border: 1px solid var(--line); border-radius: 4px; background: var(--paper);
   color: var(--ink); text-align: left;
 }
+/* the dialog's own buttons are small: a settings line is read, not hunted */
+dialog.settings .set-act {
+  min-height: 1.55rem; height: 1.55rem; line-height: 1; font-size: 0.7rem;
+  padding: 0 0.5rem; white-space: nowrap;
+}
+dialog.settings .set-theme { min-height: 0; padding: 0.2rem 0.45rem; }
 dialog.settings .set-row input:focus,
 dialog.settings .set-row select:focus { outline: 2px solid var(--mark); outline-offset: 0; }
 dialog.settings .set-note {

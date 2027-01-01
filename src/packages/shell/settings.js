@@ -175,15 +175,15 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
         <label for="set-you-name">name</label>
         <input id="set-you-name" type="text" autocomplete="name"
                placeholder="at least 6 characters">
-      </div>
-      <button type="button" class="set-act" data-a="rename">save the name</button>` : ''}
+        <button type="button" class="set-act" data-a="rename">save the name</button>
+      </div>` : ''}
       ${account.password ? `
       <div class="set-row">
         <label for="set-you-pass">new password</label>
         <input id="set-you-pass" type="password" autocomplete="new-password"
                placeholder="at least 6 characters">
-      </div>
-      <button type="button" class="set-act" data-a="password">change the password</button>` : ''}
+        <button type="button" class="set-act" data-a="password">change the password</button>
+      </div>` : ''}
       ${account.destroy ? `
       <div class="set-danger">
         <p class="set-note" id="set-you-what"></p>
