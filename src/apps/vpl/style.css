@@ -201,3 +201,17 @@
   margin-top: 0.5rem; background: var(--paper); font-size: 0.82rem;
 }
 .gate-fine { font-size: 0.72rem; color: var(--ink-3); text-align: left; margin: 0.8rem 0 0; }
+
+/* ── the public directory on the start page ─────────────────────────── */
+.dir { margin: 2.2rem auto 0; width: min(46rem, 92vw); text-align: left; }
+.dir-title { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: lowercase; margin: 0 0 0.5rem; color: var(--ink-2); }
+.dir-bar { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
+.dir-bar input { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; padding: 0.2rem 0.4rem !important; height: 1.9rem !important; }
+.dir-bar select { flex: 0 0 auto; font-size: 0.78rem; height: 1.9rem !important; min-height: 0 !important; padding: 0.2rem 0.4rem !important; }
+.dir-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.dir-list li { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.78rem;
+  border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; background: var(--paper-2); }
+.dir-list .dir-app { font-size: 0.62rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-3); }
+.dir-list .dir-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-list .dir-owner { font-size: 0.66rem; color: var(--ink-3); }
+.dir-list button { font-size: 0.68rem; padding: 0.1rem 0.4rem; }

@@ -41,6 +41,20 @@
       <a id="agent-link" href="https://vn.terg.hr/agent-manifest.json" target="_blank" rel="noopener">talk to the agent</a>
       <span class="muted"> — the same ten published as an open agent network</span>
     </p>
+
+    <section class="dir" aria-label="public directory">
+      <h2 class="dir-title">public directory</h2>
+      <div class="dir-bar">
+        <input id="dir-q" type="search" placeholder="search what people published…" spellcheck="false">
+        <select id="dir-app" aria-label="which app">
+          <option value="">all apps</option>
+          <option value="vn">notes</option>
+          <option value="vz">dictionary</option>
+        </select>
+      </div>
+      <ul id="dir-list" class="dir-list"></ul>
+      <p id="dir-empty" class="muted" hidden>nothing is public yet — publish something from its share dialog.</p>
+    </section>
   </main>
 
   <div id="toast" role="status" aria-live="polite"></div>

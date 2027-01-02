@@ -173,3 +173,60 @@ boot().catch((e) => {
   $('#app').hidden = false;
   console.error(e);
 });
+
+/* ── the public directory ─────────────────────────────────────────────
+ * Row level security decides what is here: the view carries only rows flagged
+ * public, and reading it needs no account. "add to mine" is a copy (an RPC in
+ * the database), never a grant — the original stays the author's. */
+async function loadDirectory() {
+  const list = $('#dir-list');
+  if (!list) return;
+  const c = window.__VPL_CONFIG__ || {};
+  const q = ($('#dir-q')?.value || '').trim();
+  const app = $('#dir-app')?.value || '';
+  const params = new URLSearchParams({ select: '*', order: 'listed_at.desc', limit: '60' });
+  if (app) params.set('app', 'eq.' + app);
+  if (q) params.set('or', `(title.ilike.*${q}*,preview.ilike.*${q}*)`);
+  let rows = [];
+  try {
+    const r = await fetch(`${c.url}/rest/v1/vpl_directory?${params}`, {
+      headers: { apikey: c.anon, Authorization: 'Bearer ' + c.anon },
+    });
+    if (r.ok) rows = await r.json();
+  } catch { /* the directory is not the page */ }
+  const empty = $('#dir-empty');
+  if (empty) empty.hidden = rows.length > 0;
+  list.innerHTML = rows.map((r) => `<li data-app="${esc(r.app)}" data-id="${esc(r.id)}">
+      <span class="dir-app">${esc(r.app)}</span>
+      <span class="dir-t" title="${esc(r.preview || '')}">${esc(r.title)}</span>
+      <span class="dir-owner">${esc(r.owner || '')}</span>
+      <a href="${esc(linkOf(r))}" target="_blank" rel="noopener">open</a>
+      <button type="button" data-copy="${esc(r.id)}">add to mine</button>
+    </li>`).join('');
+  for (const b of list.querySelectorAll('[data-copy]')) {
+    b.onclick = async () => {
+      const row = b.closest('li');
+      const db = await import('./vendor/db.js');
+      const cl = await db.client();
+      const { data, error } = await cl.rpc('vpl_directory_copy', { p_app: row.dataset.app, p_id: b.dataset.copy });
+      if (error) { toast(error.message || 'could not copy it'); return; }
+      toast('copied into your notes');
+      window.open(`https://vn.terg.hr/?n=${data}`, '_blank', 'noopener');
+    };
+  }
+}
+
+function linkOf(r) {
+  if (r.app === 'vn') return `https://vn.terg.hr/?n=${r.id}`;
+  if (r.app === 'vz') return `https://vz.terg.hr/?p=${r.id}`;
+  return '#';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const q = $('#dir-q'), a = $('#dir-app');
+  if (!q) return;
+  let t = null;
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadDirectory, 250); });
+  a.addEventListener('change', loadDirectory);
+  loadDirectory();
+});
