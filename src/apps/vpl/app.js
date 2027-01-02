@@ -6,6 +6,7 @@
  * one door everything else already has: the same gate, the same settings, the
  * same notice, the same dock.
  */
+import { toast } from './vendor/ui.js';
 import * as db from './vendor/db.js';
 import * as who from './vendor/who.js';
 import { plainAuthError } from './vendor/words.js';
