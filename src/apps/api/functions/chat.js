@@ -47,6 +47,9 @@ const ALLOWED = [
    * key its own proxy refuses, and every app works locally and fails
    * deployed. That was a real difference between src/serve.py and this file. */
   'api.terg.hr',
+  /* the lab's router (vrouter v3): the key is the caller's own and it is what
+   * the tester sandbox and the chat agent point at */
+  'vrouter.terg.hr',
   /* FreePi hosted models — the lab's DeepSeek/Qwen/GLM endpoint. It is an
    * ordinary OpenAI-compatible provider with the caller's own JWT; without
    * this entry a person pointing the suite at it got "the vpl proxy will not
