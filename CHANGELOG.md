@@ -8,7 +8,7 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
-## [0.27.0] - 2026-12-30
+## [0.27.0] - 2027-01-02
 
 ### Added
 
@@ -26,6 +26,21 @@ fix mean in these numbers is in
   `vpl_mcp_call()` does the work as the owner — no service key in the door.
 - **VOTE-01 — a decision can be voted on** — `vpl_votes` (one row per person per decision) and
   a ▲/▼ box beside the answer in vd and vc; a second press takes the vote back.
+- **The public directory** — one view over what people published (`vpl_directory`: notes with
+  `is_public`, dictionary entries with `published`), a search box and an app filter on the
+  start page, and **add to mine** (a copy into your own space, never a grant:
+  `vpl_directory_copy`). `visibility` on `vc_standards` / `va_templates` / `vpl_templates`
+  now knows `public` too.
+- **The chat agent** — in `vm` a message `!do <sentence>` asks the model for a list of steps
+  (`note` / `idea` / `requirement`) and runs them as the signed-in person, then says in the
+  room what it made. One sentence in, notes and ideas out.
+- **A new account starts with one note** — *Start here — how vpl works* (English, deletable);
+  the text is a module string, so the note never arrives as the page's HTML.
+- **Contextual help** — `?` in the settings head explains the tab you are on; `help` typed in
+  the chat explains the screen, in a small box.
+- **Klica speaks MCP** — the standalone client adds a server by URL and token (name, url,
+  token) and calls `vpl_*` tools through `https://api.terg.hr/mcp`; the download link sits in
+  the start-here note (a public `vf` folder).
 
 ### Fixed
 
@@ -40,6 +55,11 @@ fix mean in these numbers is in
   (683 labels, hr/de/ru/pl).
 - **settings: one height for all six tabs** — `.set-panels` is a fixed 18rem with the scroll
   inside (the team tab used to add 26px); ✕ and ◐ sit 5px from the dialog's right edge.
+- **toast and msg translate what the code builds** — 97 runtime strings are in the catalogue
+  (803 labels) and a sentence like "could not save: HTTP 500" is translated on its head
+  before the colon; "this deletes {notes} note(s) …" became keys with placeholders.
+- **the chat proxy allows `vm.terg.hr`, `vpl.terg.hr` and `vrouter.terg.hr`** — the two apps
+  were refused by origin and the lab's router by host, so the agent could not reach a model.
 - a fresh database seeds the team channel (the app-events trigger writes into it).
 - `chat_unread` no longer times out on a channel with hundreds of thousands of messages.
 - the switcher and the dock list **every app in `apps.json`** (eleven, chat included) — the
