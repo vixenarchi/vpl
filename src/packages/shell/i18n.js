@@ -244,15 +244,25 @@ export function flipTheme() {
 
 /** At boot: load the remembered language, repaint, then let the account's own
  *  row win when there is a session. */
+/* One answer from the account: the language and the theme, with a few retries
+ * — a single failed fetch left an app on the browser's old memory while its
+ * neighbours had already moved (the "it changes by itself" the person saw). */
+export async function applyProfileFromAccount(retries = 4) {
+  const l = await langFromProfile().catch(() => null);
+  if (l) {
+    if (l !== cur) await setLang(l);
+    else shareCookie('vpl_lang', l);
+  }
+  const t = await themeFromProfile().catch(() => null);
+  if (t) applyProfileTheme(t);
+  if (!l && retries > 0) setTimeout(() => { applyProfileFromAccount(retries - 1); }, 2500);
+  return { lang: l, theme: t };
+}
+
 export async function initI18n() {
   await loadLang();
   const n = applyI18n();
-  langFromProfile().then((l) => {
-    if (l && l !== cur) setLang(l);
-  }).catch(() => {});
-  /* the theme travels with the account too: the next app (its own origin) has
-   * to open in the same paper/ink/comic */
-  themeFromProfile().then(applyProfileTheme).catch(() => {});
+  applyProfileFromAccount().catch(() => {});
   /* …and this runs before the person has signed in, so there is no token yet.
    * Wait for the session to appear and ask again, or the account's theme never
    * reaches the screen in the app that was just opened. */
@@ -263,8 +273,7 @@ export async function initI18n() {
       if (tries > 40) { clearInterval(wait); return; }
       if (!_token()) return;
       clearInterval(wait);
-      langFromProfile().then((l) => { if (l && l !== cur) setLang(l); }).catch(() => {});
-      themeFromProfile().then(applyProfileTheme).catch(() => {});
+      applyProfileFromAccount().catch(() => {});
     }, 800);
   }
   return n;
