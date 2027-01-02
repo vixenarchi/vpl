@@ -8,6 +8,19 @@ fix mean in these numbers is in
 
 ## [Unreleased]
 
+## [0.27.1] - 2027-01-02
+
+### Fixed
+
+- **the theme and the language follow you between apps at once** — they now ride a cookie on
+  `.terg.hr` and are read before the first paint, so the next app no longer shows paper and
+  English until the account answers (each origin has its own `localStorage`).
+- **the chat bar goes away when you sign out** — it sat outside `#app`, so `out` left it on
+  the gate; it is hidden on the gate and back after signing in.
+- **the start page's ◐ works** — `gate.js` drew it and nothing wired it.
+- **the public directory's search field is a field again** — the `select` next to it was
+  100% wide and squeezed it to ten pixels.
+
 ## [0.27.0] - 2027-01-02
 
 ### Added

@@ -11,7 +11,7 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 ![made without a framework](https://img.shields.io/badge/framework-none-b4531f)
 ![no build step](https://img.shields.io/badge/build-none-0f7f7a)
 [license](https://img.shields.io/badge/license-Apache--2.0-1f1d1a)
-[![version](https://img.shields.io/badge/version-0.27.0-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.27.1-1f1d1a)](https://github.com/vixenarchi/vpl/blob/master/CHANGELOG.md)
 
 ---
 
@@ -46,7 +46,7 @@ one note**, *Start here — how vpl works*.
 demo login `vpl` / `vpl01!`), the no-install desktop build, or from zero on free Supabase +
 Cloudflare Pages / a free GCP e2-micro. Written for a person and for an agent.
 
-**Version 0.27.0** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
+**Version 0.27.1** — [what a version means here](src/docs/versioning.md) · [changelog](CHANGELOG.md).
 
 **What costs money:** nothing to start. The parts that talk to a model need a key — yours from any provider — or credits bought at [vp](https://vp.terg.hr), where one credit is one call whatever its size.
 
