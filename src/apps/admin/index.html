@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vpl · admin</title>
+<link rel="icon" href="icons/vpl.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/tokens.css">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/theme.js"></script>
+<meta name="robots" content="noindex">
+</head>
+<body>
+
+<!-- the gate: the same sign-in as every app -->
+<section id="gate" class="gate" hidden></section>
+
+<div id="app" class="adm" hidden>
+  <header class="bar">
+    <span class="brand">
+      <span class="brand-mark" aria-hidden="true">vpl</span>
+      <span class="brand-word">admin</span>
+    </span>
+    <span class="grow"></span>
+    <span id="who" class="who"></span>
+    <button id="btn-ai" class="icon" type="button" title="settings" aria-label="settings">⚙</button>
+    <button id="btn-out" class="ghost" type="button" title="sign out">out</button>
+  </header>
+
+  <main id="main">
+    <p id="denied" class="denied" hidden>this account is not an owner of the platform.</p>
+
+    <section id="overview" hidden>
+      <h1>the platform</h1>
+      <div id="cards" class="cards"></div>
+      <h2>rows</h2>
+      <ul id="rows-list" class="rows"></ul>
+
+      <h2>the janitor</h2>
+      <p class="note">a week is what the test system keeps. accounts of ours and the ones
+        that came in through Google stay; everything else older than the days below goes.</p>
+      <div class="form-row">
+        <label for="jan-days">days</label>
+        <input id="jan-days" type="number" min="1" value="7">
+        <button id="jan-sweep" type="button" class="primary">sweep</button>
+        <button id="jan-initial" type="button" class="ghost danger">initial sweep</button>
+      </div>
+      <pre id="jan-out" class="out" hidden></pre>
+    </section>
+
+    <section id="users" hidden>
+      <h1>accounts</h1>
+      <input id="user-q" type="search" placeholder="search by address…">
+      <table class="users">
+        <thead>
+          <tr><th>address</th><th>plan</th><th>files</th><th>size</th><th>of</th><th>owner</th><th>seen</th></tr>
+        </thead>
+        <tbody id="users-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<dialog id="ai-dialog" class="dialog"></dialog>
+
+<script src="vendor/forward.js"></script>
+<script src="config.local.js"></script>
+<script type="module" src="vendor/gate.js"></script>
+<script type="module" src="vendor/i18n.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

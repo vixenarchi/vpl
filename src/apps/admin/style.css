@@ -1,0 +1,23 @@
+/* vpl · admin — one screen, no wheel: cards, counts, an accounts table */
+.adm { max-width: 60rem; margin: 0 auto; padding: 0 1rem 3rem; }
+.adm h1 { font-size: 1rem; margin: 1.2rem 0 0.6rem; letter-spacing: 0.04em; text-transform: lowercase; }
+.adm h2 { font-size: 0.8rem; margin: 1.4rem 0 0.4rem; letter-spacing: 0.05em; text-transform: lowercase; color: var(--ink-2); }
+.adm .note { font-size: 0.72rem; color: var(--ink-3); margin: 0.2rem 0 0.6rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.4rem; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.6rem; background: var(--paper-2); display: grid; gap: 0.15rem; }
+.card b { font-size: 1.15rem; }
+.card span { font-size: 0.66rem; color: var(--ink-3); text-transform: lowercase; letter-spacing: 0.04em; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.rows li { display: flex; justify-content: space-between; font-size: 0.74rem; border-bottom: 1px solid var(--line); padding: 0.12rem 0.2rem; }
+.form-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.form-row label { font-size: 0.7rem; color: var(--ink-3); }
+.form-row input { width: 5rem; height: 1.7rem !important; min-height: 0 !important; font-size: 0.76rem; padding: 0.1rem 0.3rem !important; }
+.form-row button { font-size: 0.72rem; padding: 0.15rem 0.55rem; }
+.out { font-family: var(--mono, ui-monospace, monospace); font-size: 0.66rem; background: var(--paper-2);
+  border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.5rem; white-space: pre-wrap; max-height: 16rem; overflow: auto; }
+table.users { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+table.users th { text-align: left; font-weight: 500; font-size: 0.66rem; color: var(--ink-3); text-transform: lowercase; border-bottom: 1px solid var(--line); padding: 0.2rem 0.3rem; }
+table.users td { border-bottom: 1px solid var(--line); padding: 0.2rem 0.3rem; }
+.tag { font-size: 0.6rem; border: 1px solid var(--line); border-radius: 999px; padding: 0 0.3rem; color: var(--ink-3); }
+.denied { font-size: 0.8rem; color: var(--danger); padding: 1rem 0; }
+#user-q { width: 100%; max-width: 22rem; height: 1.7rem !important; min-height: 0 !important; font-size: 0.76rem; padding: 0.1rem 0.35rem !important; margin-bottom: 0.4rem; }
