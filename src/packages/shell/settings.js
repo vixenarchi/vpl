@@ -25,6 +25,7 @@ import {
 } from './ai.js';
 import { LANGUAGES, currentLang, setLang, initI18n, saveLangToProfile, saveThemeToProfile } from './i18n.js';
 import { client as shellClient, session as shellSession } from './db.js';
+import { showHelp } from './help.js';
 
 /* The language is a setting like the theme: chosen once, remembered per person.
  * settings.js is the one module every app imports, so the boot call lives here
@@ -85,6 +86,7 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
   dialog.innerHTML = `
     <div class="set-head">
       <h2>settings</h2>
+      <button class="set-mode" type="button" data-a="help" aria-label="what is this?" title="what is this?">?</button>
       <button class="set-mode" type="button" data-a="mode" aria-label="dark or normal"
               title="dark or normal — one press (the theme tab has all three)">◐</button>
       <button class="dialog-x" type="button" data-a="close" aria-label="close">✕</button>
@@ -720,6 +722,7 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
     const a = aHit ? aHit.dataset.a : '';
     if (!a) return;
     if (a === 'close') return dialog.close();
+    if (a === 'help') return showHelp('settings/' + tab, dialog.querySelector('[data-a=help]'));
     if (a === 'mode') return toggleMode();
     if (a === 'save') return save();
     if (a === 'test') return test();

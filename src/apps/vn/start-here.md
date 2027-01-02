@@ -63,3 +63,17 @@ and answers inside the job. No model button works until a model key is saved in 
 **Every number must come from your papers.** The model reads the pile you gave it and proposes; a
 number it made up is the one thing this suite cannot catch for you. Read the answer, change what
 is not true, then print or share it.
+
+## Letting your own AI client in (MCP)
+
+Your notes can be reached by an AI client of yours — Codex, Claude Code, Klica, any MCP client.
+
+1. **Settings → apps** → type a name → press **connect**. A token `vplmcp_…` appears
+   (it is shown once — copy it).
+2. In the client add an MCP server: URL **https://api.terg.hr/mcp**, header
+   **Authorization: Bearer <token>**. In **Klica** press *MCP servers*, fill name, url and
+   token, press *add*.
+3. You get `whoami`, `notes_list`, `notes_search`, `notes_read` and `notes_write`.
+   *revoke* in the same tab ends the token at once — a revoked token answers 401.
+
+The token speaks for you: it can read and write what this account can, and nothing else.

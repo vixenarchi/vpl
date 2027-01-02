@@ -864,3 +864,18 @@ dialog.settings .set-apps-token {
   background: var(--paper-2); border: 1px solid var(--line); border-radius: 5px;
   padding: 0.3rem 0.45rem; margin: 0.3rem 0 0;
 }
+
+/* ── the help bubble: one short paragraph near the question mark ────── */
+.help-b {
+  border: 1px solid var(--line); background: var(--paper-2); color: var(--ink-2);
+  border-radius: 999px; min-width: 1.4rem; min-height: 1.4rem; line-height: 1;
+  font-size: 0.7rem; cursor: pointer; padding: 0 0.3rem;
+}
+.help-b:hover { border-color: var(--line-strong); color: var(--ink); }
+.help-bubble {
+  position: fixed; z-index: 9999; max-width: min(24rem, 80vw);
+  padding: 0.55rem 0.7rem; border-radius: 8px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  font-size: 0.76rem; line-height: 1.4;
+}

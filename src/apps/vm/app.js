@@ -1,3 +1,4 @@
+import { showHelp } from './vendor/help.js';
 import { client, session, signIn, signInWithGoogle, signOut, setAccount, teamList } from './vendor/db.js';
 import { mountSettings } from './vendor/settings.js';
 import { extractFile } from './ingest.js';
@@ -428,6 +429,13 @@ $('#send').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = $('#body').value.trim();
   if (!body || !me) return;
+  /* help in the chat: a small box beside the send button says how this screen
+   * works, and the message does not go into the channel */
+  if (/^help\??$/i.test(body)) {
+    $('#body').value = '';
+    showHelp('app/vm', document.querySelector('#send'));
+    return;
+  }
   const cmd = /^\/zapisnik(?:\s+(on|off))?$/i.exec(body);
   if (cmd) {
     if (!cmd[1]) return alert('use /zapisnik on or /zapisnik off');
