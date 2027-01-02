@@ -1,7 +1,7 @@
 # Terg · vpl — vixen productivity lite
 
-**Vixen: nine daily helpers that share one account, one look and one database.**
-Notes, ideas, requirements, a dictionary, documents, compliance, keys, architecture. Nothing to install — Cloudflare serves the pages, Supabase holds the rows.
+**Vixen: eleven daily helpers that share one account, one look and one database.**
+Notes, ideas, requirements, a dictionary, documents, compliance, keys, architecture, files, a start page and a team chat. Nothing to install — Cloudflare serves the pages, Supabase holds the rows.
 
 No framework. No bundler. No build step. No server of ours to keep warm. **Zero euros to try it.**
 
@@ -28,9 +28,19 @@ No framework. No bundler. No build step. No server of ours to keep warm. **Zero 
 | 🔑 | **vp** | a key drawer and credit codes; one credit is one call | **<https://vp.terg.hr>** |
 | 📐 | **va** | architecture: the pile in, a box list out, as text or a drawing | **<https://va.terg.hr>** |
 | 🗂️ | **vf** | files: folders of documents, sketches and zips, shared by link | **<https://vf.terg.hr>** |
-| 🧭 | **vpl** | the start page: the nine in one wheel, one line each | **<https://vpl.terg.hr>** |
+| 🧭 | **vpl** | the start page: the ten in one wheel, one line each — and the public directory | **<https://vpl.terg.hr>** |
+| 💬 | **vm** | chat and team: channels, messages, minutes, a recording switch — and the agent | **<https://vm.terg.hr>** |
 
 One account works in all of them. Sign in at any address, open another, and you are already in.
+
+**What 0.27 adds on top of the eleven:** the language and the theme ride with the account
+across every app; **an AI client of yours can work in your account over MCP** —
+`https://api.terg.hr/mcp`, a `vplmcp_…` token made in **settings → apps**
+([the door](src/docs/api.md), [Klica](src/docs/mcp-klica.md)); a **public directory** of what
+people published, with *add to mine* ([directory](src/docs/directory.md)); a **chat agent** —
+`!do <one sentence>` in vm makes notes and ideas for you ([agent](src/docs/chat-agent.md));
+a `?` in the settings head says what the tab you are on does; and a **new account starts with
+one note**, *Start here — how vpl works*.
 
 **Run it yourself:** [`INSTALL.md`](INSTALL.md) — Docker in one command (the image ships a
 demo login `vpl` / `vpl01!`), the no-install desktop build, or from zero on free Supabase +
