@@ -26,6 +26,8 @@ export const ORIGINS = [
   'https://vp.terg.hr',
   'https://va.terg.hr',
   'https://vf.terg.hr',
+  'https://vm.terg.hr',
+  'https://vpl.terg.hr',
   /* a Pages project answers on <hash>.<project>.pages.dev and on the stable
    * <project>.pages.dev; the leading dot allows both */
   '.vpl.pages.dev',

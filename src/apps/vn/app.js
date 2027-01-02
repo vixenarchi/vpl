@@ -908,7 +908,8 @@ async function seedStartHere(all) {
   if (all.length) return false;
   try { if (localStorage.getItem('vpl.starthere') === 'done') return false; } catch { /* private */ }
   try {
-    const md = await fetch('./start-here.md', { cache: 'force-cache' }).then((r) => (r.ok ? r.text() : ''));
+    const { START_HERE } = await import('./start-here.js');
+    const md = START_HERE || '';
     if (!md) return false;
     await db.createNote({ title: 'Start here — how vpl works', body: md });
     try { localStorage.setItem('vpl.starthere', 'done'); } catch { /* private */ }
