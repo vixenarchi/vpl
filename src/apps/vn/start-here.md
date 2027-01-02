@@ -77,3 +77,6 @@ Your notes can be reached by an AI client of yours — Codex, Claude Code, Klica
    *revoke* in the same tab ends the token at once — a revoked token answers 401.
 
 The token speaks for you: it can read and write what this account can, and nothing else.
+
+**Klica (our own client, a small standalone build)**: https://vf.terg.hr/?s=74b9ace05a6a4089 —
+unzip, run it, press *MCP servers*, fill name, url and the token, press *add*.
