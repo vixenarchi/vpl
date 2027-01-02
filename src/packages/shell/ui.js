@@ -6,7 +6,7 @@
  * vendor/ui.js like the rest of the shell — copied, never imported across app
  * folders.
  */
-import { flipTheme } from './i18n.js';
+import { flipTheme, t as tr } from './i18n.js';
 import * as who from './who.js';
 import { plainAuthError, toAuthEmail } from './words.js';
 export { toAuthEmail };
@@ -15,9 +15,27 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+
+/* A message line the code built itself ("could not save: HTTP 500") is not a
+ * label in any HTML file: the catalogue has the whole sentence when it is one,
+ * and the head before the colon when it was concatenated. One place, so every
+ * toast and every msg in every app is translated the same way. */
+function say(text) {
+  const s = String(text ?? '');
+  const whole = tr(s);
+  if (whole !== s) return whole;
+  const i = s.indexOf(': ');
+  if (i > 0) {
+    const head = s.slice(0, i + 1);
+    const translated = tr(head);
+    if (translated !== head) return translated + ' ' + s.slice(i + 2);
+  }
+  return s;
+}
+
 export function toast(text) {
   const t = $('#toast');
-  t.textContent = text;
+  t.textContent = say(text);
   t.classList.add('on');
   clearTimeout(t._h);
   t._h = setTimeout(() => t.classList.remove('on'), 2400);
@@ -26,7 +44,7 @@ export function toast(text) {
 export function msg(el, text, state = '') {
   const node = typeof el === 'string' ? $(el) : el;
   if (!node) return;
-  const s = String(text ?? '');
+  const s = say(text);
   node.textContent = s;
   if (state) node.dataset.state = state; else delete node.dataset.state;
   /* a finished line is a moment, not a headline: success fades in a few
