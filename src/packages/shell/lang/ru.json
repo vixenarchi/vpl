@@ -799,5 +799,7 @@
   "what this is:": "что это такое:",
   "which app": "какое приложение",
   "wipes this browser. nothing here is ever shown again.": "очищает данные этого браузера. больше здесь ничего не появится.",
-  "you may read this folder, not add to it": "вы можете просматривать эту папку, но не добавлять в нее файлы"
+  "you may read this folder, not add to it": "вы можете просматривать эту папку, но не добавлять в нее файлы",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "это удалит {notes} заметку(и) и {links} общую(ие) ссылку(и), а также саму учетную запись.",
+  "this deletes {notes} note(s), and the account itself.": "это удалит {notes} заметку(и), а также саму учетную запись."
 }

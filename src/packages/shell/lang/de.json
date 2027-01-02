@@ -799,5 +799,7 @@
   "what this is:": "was das ist:",
   "which app": "welche App",
   "wipes this browser. nothing here is ever shown again.": "löscht diesen Browser. nichts davon wird hier jemals wieder angezeigt.",
-  "you may read this folder, not add to it": "du darfst diesen Ordner lesen, aber nichts hinzufügen"
+  "you may read this folder, not add to it": "du darfst diesen Ordner lesen, aber nichts hinzufügen",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "Dies löscht {notes} Notiz(en) und {links} geteilte(n) Link(s) sowie das Konto selbst.",
+  "this deletes {notes} note(s), and the account itself.": "Dies löscht {notes} Notiz(en) sowie das Konto selbst."
 }

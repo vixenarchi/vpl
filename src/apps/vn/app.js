@@ -13,7 +13,7 @@ import * as db from './lib/supabase.js';
 import { render as renderMd, hint, cleanHtml, safeEditorHtml, primeSanitizer } from './lib/markdown.js';
 import { mdToHtml, htmlToMd, wrapInBox } from './lib/editor.js';
 import * as who from './vendor/who.js';
-import { flipTheme } from './vendor/i18n.js';
+import { flipTheme, t as tr } from './vendor/i18n.js';
 
 import { mountRail } from './vendor/rail.js';
 
@@ -3944,9 +3944,12 @@ function wireSettings() {
       what: () => {
         const notes = S.notes.length + S.trash.length;
         const links = S.shares.filter((g) => g.owner_id === myId()).length;
-        return 'this deletes ' + notes + (notes === 1 ? ' note' : ' notes') +
-          (links ? ' and ' + links + (links === 1 ? ' shared link' : ' shared links') : '') +
-          ', and the account itself.';
+        /* a sentence with numbers in it is keys with placeholders, not a
+         * concatenation: the catalogue can then hold it in every language */
+        const s = links
+          ? 'this deletes {notes} note(s) and {links} shared link(s), and the account itself.'
+          : 'this deletes {notes} note(s), and the account itself.';
+        return tr(s).replace('{notes}', String(notes)).replace('{links}', String(links));
       },
       destroy: () => db.deleteAccount(),
       after: async () => { await db.signOut(); location.hash = '#/'; location.reload(); },

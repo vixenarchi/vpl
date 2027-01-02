@@ -799,5 +799,7 @@
   "what this is:": "czym to jest:",
   "which app": "która aplikacja",
   "wipes this browser. nothing here is ever shown again.": "czyści tę przeglądarkę. nic, co tu było, nie zostanie ponownie wyświetlone.",
-  "you may read this folder, not add to it": "możesz czytać zawartość tego folderu, ale nie możesz do niego dodawać"
+  "you may read this folder, not add to it": "możesz czytać zawartość tego folderu, ale nie możesz do niego dodawać",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "to usunie {notes} notatkę/notatek oraz {links} udostępniony link/udostępnione linki, a także samo konto.",
+  "this deletes {notes} note(s), and the account itself.": "to usunie {notes} notatkę/notatek oraz samo konto."
 }

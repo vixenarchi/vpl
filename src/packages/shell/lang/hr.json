@@ -799,5 +799,7 @@
   "what this is:": "što je ovo:",
   "which app": "koja aplikacija",
   "wipes this browser. nothing here is ever shown again.": "briše ovaj preglednik. ništa ovdje se više nikada neće prikazati.",
-  "you may read this folder, not add to it": "možete čitati ovu mapu, ali ne i dodavati u nju"
+  "you may read this folder, not add to it": "možete čitati ovu mapu, ali ne i dodavati u nju",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "ovo briše {notes} bilješke i {links} dijeljene poveznice, te sam račun.",
+  "this deletes {notes} note(s), and the account itself.": "ovo briše {notes} bilješke i sam račun."
 }

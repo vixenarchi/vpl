@@ -110,5 +110,7 @@
   "this note is not yours to delete.": "",
   "this note is not yours to remove.": "",
   "this note is read-only.": "",
-  "you may read this folder, not add to it": ""
+  "you may read this folder, not add to it": "",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "",
+  "this deletes {notes} note(s), and the account itself.": ""
 }

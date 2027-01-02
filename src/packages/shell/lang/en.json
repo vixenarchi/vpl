@@ -692,6 +692,8 @@
   "themes": "themes",
   "there is no link to send yet": "there is no link to send yet",
   "these exist only here. copy them now.": "these exist only here. copy them now.",
+  "this deletes {notes} note(s) and {links} shared link(s), and the account itself.": "this deletes {notes} note(s) and {links} shared link(s), and the account itself.",
+  "this deletes {notes} note(s), and the account itself.": "this deletes {notes} note(s), and the account itself.",
   "this folder changed somewhere else — reloaded the saved copy": "this folder changed somewhere else — reloaded the saved copy",
   "this folder is empty — upload something, or make a folder.": "this folder is empty — upload something, or make a folder.",
   "this job changed somewhere else — reloaded the saved copy": "this job changed somewhere else — reloaded the saved copy",
