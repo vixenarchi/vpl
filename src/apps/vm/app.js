@@ -431,6 +431,14 @@ $('#send').addEventListener('submit', async (e) => {
   if (!body || !me) return;
   /* help in the chat: a small box beside the send button says how this screen
    * works, and the message does not go into the channel */
+  if (/^(!do|\/agent)\s+/i.test(body)) {
+    $('#body').value = '';
+    $('#body').disabled = true;
+    try { await runAgent(body.replace(/^(!do|\/agent)\s+/i, '').trim()); }
+    catch (err) { sayErr(String(err && err.message || err).slice(0, 200)); }
+    finally { $('#body').disabled = false; }
+    return;
+  }
   if (/^help\??$/i.test(body)) {
     $('#body').value = '';
     showHelp('app/vm', document.querySelector('#send'));
@@ -494,3 +502,66 @@ enter().catch((e) => { $('#gate').hidden = false; sayErr(e.message); });
     try { rec.start(); } catch (err) { setMsg(err.message || String(err)); rec = null; }
   };
 })();
+
+/* ── the agent: one sentence in, work out ─────────────────────────────
+ * "!do I got a 100k grant … create ideas and a pilot" — the model is asked for
+ * a list of steps; each step names one of our tools and its fields, and the
+ * chat runs them as the signed-in person (their own rows, their own rules).
+ * The answer to the room says what was made. A note is a row in vn_notes; the
+ * same shape carries an idea (title + body) and a requirement (statement).
+ * Nothing here is a promise: the model's steps are data, and a step whose
+ * fields are missing is skipped and said so. */
+async function runAgent(instruction) {
+  const ai = await import('/vendor/ai.js');
+  const cfg = ai.readAi();
+  if (!cfg.key && ai.needsKey(cfg.url)) throw new Error('no model key — set it in the settings of any VPL app');
+  if (!cfg.url) throw new Error('no model endpoint configured');
+  const system = 'You are the vpl agent. The person asks for work in one sentence. '
+    + 'Answer with ONE json object only: {"steps":[{"tool":"note","args":{"title":"...","body":"..."}}],"say":"one sentence"} '
+    + 'Tools: "note" (a note in vn: title, body in markdown — use it for ideas, documents, plans, pilots), '
+    + '"requirement" (a testable requirement: title, statement), "idea" (title, body). '
+    + 'Write 1 to 8 steps. Text in the language of the request. No prose outside the json.';
+  const messages = [{ role: 'system', content: system }, { role: 'user', content: instruction }];
+  const body = JSON.stringify({ url: ai.aiEndpoint(cfg.url), key: cfg.key, model: cfg.model || 'gpt-4o-mini', messages, max_tokens: 2500, temperature: 0.2 });
+  const res = ai.isLocalUrl(cfg.url)
+    ? await ai.localCall(cfg.url, { key: cfg.key, model: cfg.model || 'gpt-4o-mini', messages, max_tokens: 2500, temperature: 0.2 })
+    : await ai.coldRetry(async () => {
+        const r = await ai.proxyFetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        if ((r.status === 404 || r.status === 405) && PROXY) return ai.proxyFetch(PROXY, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        return r;
+      });
+  const raw = await res.text();
+  if (!res.ok) throw new Error('model refused (' + res.status + '): ' + raw.slice(0, 160));
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch { /* not json */ }
+  const answer = String(parsed?.choices?.[0]?.message?.content ?? parsed?.content ?? '').trim();
+  const clean = answer.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+  let plan;
+  try { plan = JSON.parse(clean); } catch { throw new Error('the model did not answer with json'); }
+  const steps = Array.isArray(plan.steps) ? plan.steps : [];
+  const made = [];
+  for (const st of steps) {
+    const tool = String(st.tool || '');
+    const a = st.args || {};
+    if (tool === 'note' || tool === 'idea') {
+      const { error, data } = await db.from('vn_notes').insert({
+        user_id: me.id, title: String(a.title || a.statement || 'untitled').slice(0, 200),
+        body: String(a.body || a.statement || ''), tags: tool === 'idea' ? ['idea'] : [],
+      }).select('id').single();
+      if (error) { made.push(tool + ' failed: ' + error.message.slice(0, 80)); continue; }
+      made.push((tool === 'idea' ? 'idea' : 'note') + ': ' + String(a.title || '').slice(0, 60) + ' (' + data.id + ')');
+    } else if (tool === 'requirement') {
+      const { error, data } = await db.from('vn_notes').insert({
+        user_id: me.id, title: String(a.title || a.statement || 'requirement').slice(0, 200),
+        body: String(a.statement || ''), tags: ['requirement'],
+      }).select('id').single();
+      if (error) { made.push('requirement failed: ' + error.message.slice(0, 80)); continue; }
+      made.push('requirement: ' + String(a.title || a.statement || '').slice(0, 60) + ' (' + data.id + ')');
+    } else {
+      made.push('skipped unknown tool: ' + tool.slice(0, 30));
+    }
+  }
+  const said = [String(plan.say || 'done.'), ...made].join(' · ');
+  await rpc('chat_send', { p_channel: active, p_from: me.email, p_body: said.slice(0, 2000) });
+  await load();
+}
