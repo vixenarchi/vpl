@@ -12,5 +12,11 @@
  */
 try {
   var t = localStorage.getItem('vpl.theme');
+  /* one origin's memory is not the suite's: a cookie on the parent domain
+   * carries the same choice into the next app before the first paint */
+  if (!t) {
+    var m = document.cookie.match(/(?:^|;\s*)vpl_theme=([^;]+)/);
+    if (m) t = decodeURIComponent(m[1]);
+  }
   if (t) document.documentElement.dataset.theme = t;
 } catch (e) {}

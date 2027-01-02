@@ -207,7 +207,7 @@
 .dir-title { font-size: 0.82rem; letter-spacing: 0.06em; text-transform: lowercase; margin: 0 0 0.5rem; color: var(--ink-2); }
 .dir-bar { display: flex; gap: 0.4rem; margin-bottom: 0.5rem; }
 .dir-bar input { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; padding: 0.2rem 0.4rem !important; height: 1.9rem !important; }
-.dir-bar select { flex: 0 0 auto; font-size: 0.78rem; height: 1.9rem !important; min-height: 0 !important; padding: 0.2rem 0.4rem !important; }
+.dir-bar select { flex: 0 0 auto; width: auto; font-size: 0.78rem; height: 1.9rem !important; min-height: 0 !important; padding: 0.2rem 0.4rem !important; }
 .dir-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .dir-list li { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.78rem;
   border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; background: var(--paper-2); }

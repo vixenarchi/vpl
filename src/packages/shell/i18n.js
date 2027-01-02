@@ -29,9 +29,27 @@ export const LANG_KEY = 'vpl.lang';
 let dict = Object.create(null);
 let cur = 'en';
 
+/* A cookie on the parent domain: the apps are separate origins and localStorage
+ * is per origin, so the language and the theme were only right once the account
+ * answered — the next app showed English and paper for a moment. */
+function shareCookie(name, value) {
+  try {
+    const h = location.hostname;
+    if (!h.endsWith('terg.hr')) return;
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; domain=.terg.hr; max-age=31536000; SameSite=Lax`;
+  } catch { /* private mode */ }
+}
+
+function readCookie(name) {
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  } catch { return ''; }
+}
+
 export function currentLang() {
   try {
-    const l = localStorage.getItem(LANG_KEY) || 'en';
+    const l = localStorage.getItem(LANG_KEY) || readCookie('vpl_lang') || 'en';
     return LANGUAGES.some((x) => x.id === l) ? l : 'en';
   } catch { return 'en'; }
 }
@@ -107,6 +125,7 @@ export function applyI18n(root = document.body) {
 export async function setLang(id) {
   cur = LANGUAGES.some((x) => x.id === id) ? id : 'en';
   try { localStorage.setItem(LANG_KEY, cur); } catch { /* private mode */ }
+  shareCookie('vpl_lang', cur);
   await loadLang(cur);
   return applyI18n();
 }
@@ -207,6 +226,7 @@ export async function saveThemeToProfile(id) {
 function applyProfileTheme(t) {
   if (!t) return;
   try { localStorage.setItem('vpl.theme', t); } catch {}
+  shareCookie('vpl_theme', t);
   if (t === 'light') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
 }
