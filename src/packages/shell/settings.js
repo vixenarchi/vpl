@@ -142,8 +142,14 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
     </section>
 
     <section class="set-panel" data-panel="key">
+      <p class="set-note"><b>what this is:</b> the model key the apps use when a screen asks the model
+        something. it is held by your account, not by this browser, so the same key works in all
+        eleven apps and on every machine you sign in on.</p>
       <p class="set-note" id="set-acc-line">sign in and one key follows you into every browser, on every address.</p>
       <div class="set-acc" id="set-acc"></div>
+      <p class="set-note"><b>how to use it:</b> press <i>save to my account</i> — from then on every app
+        fills it in by itself. <i>replace</i> swaps it, <i>use the account's key here</i> keeps it on
+        this browser only, and <i>forget</i> wipes this browser. nothing here is ever shown again.</p>
     </section>
 
     <section class="set-panel" data-panel="theme">
@@ -196,17 +202,20 @@ export function mountSettings({ dialog, proxy, onSaved, account, team } = {}) {
       <ul id="set-team" class="set-team"></ul>
     </section>` : ''}
     ${account ? `<section class="set-panel" data-panel="apps">
-      <p class="set-note">an AI client of yours (Codex, Claude Code, any MCP client) can speak for this
-        account with a token of its own. the door: <code>https://api.terg.hr/mcp</code></p>
+      <p class="set-note"><b>what this is:</b> an AI client of yours — Codex, Claude Code, Klica, any
+        MCP client — can work in this account with a <b>token of its own</b>. the door is
+        <code>https://api.terg.hr/mcp</code> and the client sends it as
+        <code>Authorization: Bearer</code>. tools: whoami, notes_list, notes_search, notes_read, notes_write.</p>
       <div class="set-row">
         <label for="set-apps-name">name</label>
         <input id="set-apps-name" type="text" spellcheck="false" autocomplete="off" placeholder="my laptop">
-      </div>
-      <div class="set-apps-bar">
         <button type="button" class="set-act" data-a="apps-add">connect</button>
       </div>
+      <p class="set-note"><b>how to use it:</b> name the client, press <i>connect</i>, copy the token that
+        appears (it is shown once) into the client's MCP settings, and it can read and write your notes.
+        <i>revoke</i> ends it at once; a revoked token answers 401.</p>
       <pre id="set-apps-token" class="set-apps-token" hidden></pre>
-      <ul id="set-apps" class="set-team"></ul>
+      <ul id="set-apps" class="set-apps-list"></ul>
     </section>` : ''}
     </div>
 

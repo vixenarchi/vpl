@@ -839,3 +839,28 @@ button[aria-busy="true"], a[aria-busy="true"], input[aria-busy="true"] {
 }
 .vote-b:hover { border-color: var(--line-strong); color: var(--ink); }
 .vote-b.on { border-color: var(--ink); color: var(--ink); background: var(--paper-3); }
+
+/* ── the lists in the settings dialog (team, connected apps) ─────────
+ * They had no rules of their own: an <li> with three spans stacked as plain
+ * text. One shape for both: name on the left, note in the middle, the button
+ * at the right edge, one line each. */
+dialog.settings .set-team,
+dialog.settings .set-apps-list {
+  list-style: none; margin: 0.25rem 0 0; padding: 0; display: grid; gap: 0.15rem;
+}
+dialog.settings .set-team li,
+dialog.settings .set-apps-list li {
+  display: flex; align-items: center; gap: 0.45rem;
+  font-size: 0.72rem; line-height: 1.35; padding: 0.12rem 0.3rem;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--paper);
+}
+dialog.settings .set-team li .muted,
+dialog.settings .set-apps-list li .muted { color: var(--ink-3); font-size: 0.68rem; }
+dialog.settings .set-team li .set-act,
+dialog.settings .set-apps-list li .set-act { margin-left: auto; }
+dialog.settings .set-apps-token {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.66rem; line-height: 1.4; white-space: pre-wrap; word-break: break-all;
+  background: var(--paper-2); border: 1px solid var(--line); border-radius: 5px;
+  padding: 0.3rem 0.45rem; margin: 0.3rem 0 0;
+}
