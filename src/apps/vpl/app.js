@@ -12,6 +12,11 @@ import * as who from './vendor/who.js';
 import { plainAuthError } from './vendor/words.js';
 
 const $ = (sel) => document.querySelector(sel);
+/* the gate's ◐ (gate.js draws it): one press, dark or paper — and the account
+ * keeps it, like the settings dialog does in the other apps */
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'gate-theme') import('./vendor/i18n.js').then((m) => m.flipTheme());
+});
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

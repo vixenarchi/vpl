@@ -352,11 +352,13 @@ async function enter() {
   const s = await session();
   if (!s?.user) {
     $('#gate').hidden = false; $('#app').hidden = true; $('#btn-out').hidden = true;
+    document.querySelector('.bar')?.setAttribute('hidden', '');
     return;
   }
   me = s.user;
   db = await client();
   $('#gate').hidden = true; $('#app').hidden = false; $('#btn-out').hidden = false;
+  document.querySelector('.bar')?.removeAttribute('hidden');
   $('#who').textContent = me.email || me.id;
   wireSettings();
   wireNewChannel();
